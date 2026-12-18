@@ -1,4 +1,4 @@
-Const CAIRO_TZ = "Africa/Cairo";
+const CAIRO_TZ = "Africa/Cairo";
 
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyD8xystItiEOs8qA_5yr_RbzL3rTnIY0Rc",
