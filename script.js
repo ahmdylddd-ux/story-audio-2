@@ -24,21 +24,23 @@ const VAULT_META_PATH = "ahmed_nigar_vault_meta";
 const VAULT_NIGAR_DEVICES_PATH = "ahmed_nigar_known_nigar_devices";
 const VAULT_OWNER_FINGERPRINTS_PATH = "ahmed_nigar_known_owner_devices";
 const VAULT_LAST_VISIT_PATH = "ahmed_nigar_last_visit_by_fp";
+const VAULT_MESSAGES_PATH = "ahmed_nigar_messages";
 const VAULT_SESSION_KEY = "ahmed_nigar_vault_session_v1";
 const VAULT_OWNER_KEY = "ahmed_nigar_vault_owner_v1";
+const VAULT_OWNER_RESET_MIGRATION_KEY = "ahmed_nigar_owner_reset_v3_done";
 const LOCAL_NIGAR_FP_CACHE_KEY = "ahmed_nigar_known_nigar_fp_cache_v1";
 const LOCAL_LAST_VISIT_CACHE_KEY = "ahmed_nigar_last_visit_cache_v1";
 const LOCAL_TIME_SCALE_KEY = "ahmed_nigar_vault_time_scale_v1";
 const LOCAL_MAX_CAP_KEY = "ahmed_nigar_vault_max_cap_v1";
 
-// طبقة التتبع المتقدمة المنفصلة (لا تمس ahmed_nigar_messages أو ahmed_nigar_activity)
+// طبقة التتبع المتقدمة المنفصلة
 const TRACKING_EVENTS_DB_PATH = "ahmed_nigar_tracking_events";
 const TRACKING_QUEUE_STORAGE_KEY = "ahmed_nigar_tracking_queue_v1";
 const TRACKING_SEEN_IDS_STORAGE_KEY = "ahmed_nigar_tracking_seen_ids_v1";
 const TRACKING_MAX_QUEUE_SIZE = 250;
 const TRACKING_FLUSH_INTERVAL_MS = 8000;
 
-// ضبط الوقت: 0.4 يحوّل مثلاً 20 إلى 8، وسقف 10 يهدّي الأرقام العالية (مثل 20 أو 23) إلى نطاق هادئ (حتى 10)
+// ضبط الوقت
 const DEFAULT_VAULT_TIME_SCALE = 0.4;
 const DEFAULT_VAULT_MAX_SEC_CAP = 10;
 
@@ -62,6 +64,8 @@ let vaultTimeScale = loadVaultTimeScale();
 let vaultMaxSecCap = loadVaultMaxSecCap();
 let lastHourlyOwnerCleanupAtMs = 0;
 let lastMidnightResetCheckMs = 0;
+let lastMidnightDaySeen = "";
+let midnightResetInProgress = false;
 let knownNigarFingerprintsMap = loadLocalNigarFpCache();
 let knownOwnerFingerprintsMap = {};
 let lastVisitByFpMap = loadLocalLastVisitCache();
@@ -101,7 +105,6 @@ let exitLoggedForCurrentLeave = false;
 let disconnectHookedSessionId = "";
 let previousVisitCapturedForSession = false;
 
-// حالة التتبع التفصيلي للأقسام والأخطاء والمنع من التكرار
 let trackingFlushing = false;
 let trackingErrorsCount = 0;
 let trackingSectionTimeSec = {
@@ -127,17 +130,24 @@ function getCairoDayKey(dateObj = new Date()) {
   return `${p.year}-${padZero(p.month)}-${padZero(p.day)}`;
 }
 
-// تصفير تلقائي الساعة 12:00 منتصف الليل بتوقيت القاهرة
+// تصفير يومي الساعة 12:00 منتصف الليل بتوقيت القاهرة للزحمة (النشاط + الأحداث + الرسائل)
+// مع الحفاظ الكامل على قائمة أجهزة نوجا المعروفة
 function checkAndRunMidnightCairoReset(forceNow = false) {
   try {
     if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) return;
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
 
     const nowMs = Date.now();
-    if (!forceNow && nowMs - lastMidnightResetCheckMs < 30000) return;
-    lastMidnightResetCheckMs = nowMs;
+    const cairoNow = getCairoParts(new Date(nowMs));
+    const todayKey = `${cairoNow.year}-${padZero(cairoNow.month)}-${padZero(cairoNow.day)}`;
 
-    const todayKey = getCairoDayKey(new Date(nowMs));
+    const crossedMidnightInSession = Boolean(lastMidnightDaySeen && lastMidnightDaySeen !== todayKey);
+    lastMidnightDaySeen = todayKey;
+
+    if (!forceNow && !crossedMidnightInSession && nowMs - lastMidnightResetCheckMs < 25000) return;
+    if (midnightResetInProgress) return;
+
+    lastMidnightResetCheckMs = nowMs;
     const db = firebase.database();
     const metaRef = db.ref(VAULT_META_PATH);
 
@@ -146,11 +156,20 @@ function checkAndRunMidnightCairoReset(forceNow = false) {
       .then((snap) => {
         const meta = snap.val() || {};
         const lastResetDayKey = meta.lastResetDayKey || "";
-        const resetLabel = formatCairoTimestamp(new Date(nowMs));
+        const shouldReset = forceNow || crossedMidnightInSession || (lastResetDayKey && lastResetDayKey !== todayKey);
 
-        if (forceNow || (lastResetDayKey && lastResetDayKey !== todayKey)) {
+        if (shouldReset) {
+          midnightResetInProgress = true;
+          const resetLabel = formatCairoTimestamp(new Date(nowMs));
+          try {
+            localStorage.removeItem(TRACKING_QUEUE_STORAGE_KEY);
+            localStorage.removeItem(LOCAL_CACHE_KEY);
+          } catch (_) {}
+
           Promise.all([
             db.ref(VAULT_DB_PATH).remove(),
+            db.ref(TRACKING_EVENTS_DB_PATH).remove(),
+            db.ref(VAULT_MESSAGES_PATH).remove(),
             metaRef.update({
               lastResetDayKey: todayKey,
               lastResetAt: nowMs,
@@ -158,19 +177,57 @@ function checkAndRunMidnightCairoReset(forceNow = false) {
               lastWeeklyResetAt: nowMs,
               lastWeeklyResetLabel: resetLabel
             })
-          ]).catch(() => {});
+          ])
+            .then(() => {
+              renderPermanentMessages([]);
+              // إعادة تسجيل الجلسة الحالية بعد التصفير اليومي
+              sessionStartedAtMs = nowMs;
+              sessionStartedLabelStr = resetLabel;
+              onlineSinceAtMs = nowMs;
+              onlineSinceLabelStr = resetLabel;
+              lastHeartbeatTickMs = nowMs;
+              sessionTotalActiveSec = 0;
+              welcomeReadSec = 0;
+              storyStaySec = 0;
+              musicTotalListenedSec = 0;
+              currentTrackListenedSec = 0;
+              sessionSkipCount = 0;
+              sessionMusicInteractionsCount = 0;
+              sessionGiftsOpenedCount = 0;
+              sessionMessagesSentCount = 0;
+              sessionSeekCount = 0;
+              sessionMuteToggleCount = 0;
+              sessionWrongLockAttempts = 0;
+              sessionUnlockCount = 0;
+              sessionStoryOpenCount = 0;
+              sessionCompletedTracksCount = 0;
+              sessionMaxScrollPercent = 0;
+              sessionNigarDraftMaxChars = 0;
+              sessionGiftsOpenedLabels = [];
+              trackListenSecondsMap = {};
+              trackSwitchesList = [];
+              logVaultStep("heartbeat_sync", "بداية يوم جديد بعد التصفير 12:00 ص", true, false);
+            })
+            .catch(() => {})
+            .finally(() => {
+              midnightResetInProgress = false;
+            });
         } else if (!lastResetDayKey) {
           metaRef
             .update({
               lastResetDayKey: todayKey,
               lastResetAt: nowMs,
-              lastResetLabel: resetLabel
+              lastResetLabel: formatCairoTimestamp(new Date(nowMs))
             })
             .catch(() => {});
         }
       })
-      .catch(() => {});
-  } catch (_) {}
+      .catch(() => {
+        midnightResetInProgress = false;
+      });
+  } catch (_) {
+    midnightResetInProgress = false;
+  }
 }
 
 function loadTrackingSeenEventIds() {
@@ -272,6 +329,7 @@ function updateSectionScrollPercentages() {
 
 function recordTrackingEvent(eventType, details = {}, dedupeKey = "") {
   try {
+    if (midnightResetInProgress) return;
     const nowMs = Date.now();
     const sid = getVaultSessionId();
     const deviceMeta = collectDetailedDeviceFingerprint();
@@ -323,7 +381,7 @@ function recordTrackingEvent(eventType, details = {}, dedupeKey = "") {
 }
 
 function flushTrackingQueue() {
-  if (trackingFlushing) return;
+  if (trackingFlushing || midnightResetInProgress) return;
   try {
     if (typeof navigator !== "undefined" && navigator.onLine === false) return;
     if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) return;
@@ -641,6 +699,28 @@ function collectDetailedDeviceFingerprint() {
   }
 }
 
+function runOneTimeOwnerResetMigration() {
+  try {
+    if (localStorage.getItem(VAULT_OWNER_RESET_MIGRATION_KEY) === "1") return;
+    localStorage.setItem(VAULT_OWNER_RESET_MIGRATION_KEY, "1");
+
+    const wasOwnerLocal = localStorage.getItem(VAULT_OWNER_KEY) === "1";
+    localStorage.removeItem(VAULT_OWNER_KEY);
+
+    const meta = collectDetailedDeviceFingerprint();
+    if (
+      wasOwnerLocal &&
+      meta.fingerprintKey &&
+      typeof firebase !== "undefined" &&
+      FIREBASE_CONFIG.databaseURL
+    ) {
+      if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+      const db = firebase.database();
+      db.ref(`${VAULT_OWNER_FINGERPRINTS_PATH}/${meta.fingerprintKey}`).remove().catch(() => {});
+    }
+  } catch (_) {}
+}
+
 function isOwnerDeviceSaved() {
   try {
     return localStorage.getItem(VAULT_OWNER_KEY) === "1";
@@ -651,26 +731,29 @@ function isOwnerDeviceSaved() {
 
 function setOwnerDeviceSaved(val) {
   try {
-    localStorage.setItem(VAULT_OWNER_KEY, val ? "1" : "0");
     const meta = collectDetailedDeviceFingerprint();
-    if (meta.fingerprintKey) {
+    const fp = meta.fingerprintKey || "";
+
+    if (val && fp && knownNigarFingerprintsMap && knownNigarFingerprintsMap[fp]) {
+      localStorage.setItem(VAULT_OWNER_KEY, "0");
+      return;
+    }
+
+    localStorage.setItem(VAULT_OWNER_KEY, val ? "1" : "0");
+    if (fp) {
       if (val) {
-        knownOwnerFingerprintsMap[meta.fingerprintKey] = { markedAt: Date.now(), summary: meta.summary };
-        delete knownNigarFingerprintsMap[meta.fingerprintKey];
+        knownOwnerFingerprintsMap[fp] = { markedAt: Date.now(), summary: meta.summary };
+        delete knownNigarFingerprintsMap[fp];
         saveLocalNigarFpCache(knownNigarFingerprintsMap);
       } else {
-        delete knownOwnerFingerprintsMap[meta.fingerprintKey];
+        delete knownOwnerFingerprintsMap[fp];
       }
     }
-    if (
-      meta.fingerprintKey &&
-      typeof firebase !== "undefined" &&
-      FIREBASE_CONFIG.databaseURL
-    ) {
+    if (fp && typeof firebase !== "undefined" && FIREBASE_CONFIG.databaseURL) {
       if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
       const db = firebase.database();
-      const ownerRef = db.ref(`${VAULT_OWNER_FINGERPRINTS_PATH}/${meta.fingerprintKey}`);
-      const nigarRef = db.ref(`${VAULT_NIGAR_DEVICES_PATH}/${meta.fingerprintKey}`);
+      const ownerRef = db.ref(`${VAULT_OWNER_FINGERPRINTS_PATH}/${fp}`);
+      const nigarRef = db.ref(`${VAULT_NIGAR_DEVICES_PATH}/${fp}`);
       if (val) {
         ownerRef.set({ markedAt: Date.now(), summary: meta.summary }).catch(() => {});
         nigarRef.remove().catch(() => {});
@@ -681,7 +764,7 @@ function setOwnerDeviceSaved(val) {
   } catch (_) {}
 }
 
-function pinDeviceAsNigar(fingerprintKey, summaryText, sourceLabel = "manual", extraInfo = {}) {
+function pinDeviceAsNigar(fingerprintKey, summaryText, sourceLabel = "persistent_nigar", extraInfo = {}) {
   if (!fingerprintKey) return;
   try {
     const nowMs = Date.now();
@@ -697,6 +780,13 @@ function pinDeviceAsNigar(fingerprintKey, summaryText, sourceLabel = "manual", e
     delete knownOwnerFingerprintsMap[fingerprintKey];
     saveLocalNigarFpCache(knownNigarFingerprintsMap);
 
+    const currentMeta = collectDetailedDeviceFingerprint();
+    if (currentMeta.fingerprintKey === fingerprintKey) {
+      try {
+        localStorage.setItem(VAULT_OWNER_KEY, "0");
+      } catch (_) {}
+    }
+
     if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) return;
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
     const db = firebase.database();
@@ -709,9 +799,10 @@ function pinDeviceAsNigar(fingerprintKey, summaryText, sourceLabel = "manual", e
 
 function isCurrentDeviceKnownNigar(meta) {
   const fp = (meta && meta.fingerprintKey) || "";
-  if (!fp || isOwnerDeviceSaved()) return false;
-  if (knownOwnerFingerprintsMap && knownOwnerFingerprintsMap[fp]) return false;
-  return Boolean(knownNigarFingerprintsMap && knownNigarFingerprintsMap[fp]);
+  if (!fp) return false;
+  if (knownNigarFingerprintsMap && knownNigarFingerprintsMap[fp]) return true;
+  if (isOwnerDeviceSaved()) return false;
+  return Boolean(knownOwnerFingerprintsMap && knownOwnerFingerprintsMap[fp]);
 }
 
 function registerVisitAndGetPrevious(meta, nowMs, sid) {
@@ -771,24 +862,66 @@ function registerVisitAndGetPrevious(meta, nowMs, sid) {
   return previousVisitLabelStr || "";
 }
 
+// مزامنة دائمة لأجهزة نوجا المعروفة حتى بعد التصفير
 function syncKnownDevicesOnce() {
   try {
     if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) return;
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
     const db = firebase.database();
+
     Promise.all([
       db.ref(VAULT_NIGAR_DEVICES_PATH).once("value"),
-      db.ref(VAULT_OWNER_FINGERPRINTS_PATH).once("value")
+      db.ref(VAULT_OWNER_FINGERPRINTS_PATH).once("value"),
+      db.ref(VAULT_DB_PATH).once("value")
     ])
-      .then(([nigarSnap, ownerSnap]) => {
+      .then(([nigarSnap, ownerSnap, actSnap]) => {
         const remoteNigar = nigarSnap.val() || {};
         knownNigarFingerprintsMap = { ...knownNigarFingerprintsMap, ...remoteNigar };
+
+        const actVal = actSnap.val() || {};
+        Object.values(actVal).forEach((row) => {
+          if (!row || typeof row !== "object") return;
+          const fp = row.fingerprintKey || buildDeviceFingerprintKey(row.deviceMeta || {});
+          const isKnownNigarRow = Boolean(row.isIdentifiedNigar) || Boolean(row.identifiedAsNigar);
+          if (fp && isKnownNigarRow && !knownNigarFingerprintsMap[fp]) {
+            knownNigarFingerprintsMap[fp] = {
+              pinnedAt: Number(row.identifiedByMessageAt || row.lastSeenAt || Date.now()),
+              firstIdentifiedLabel:
+                row.identifiedByMessageLabel ||
+                row.lastSeenLabel ||
+                formatCairoTimestamp(new Date()),
+              firstMessagePreview: row.lastNigarMessagePreview || "",
+              label: "نوجا",
+              source: "historical_sync",
+              summary: row.deviceInfo || (row.deviceMeta && row.deviceMeta.summary) || ""
+            };
+          }
+        });
+
         saveLocalNigarFpCache(knownNigarFingerprintsMap);
-        knownOwnerFingerprintsMap = ownerSnap.val() || {};
+
+        const remoteOwners = ownerSnap.val() || {};
+        const cleanedOwners = {};
+        Object.entries(remoteOwners).forEach(([fp, val]) => {
+          if (!knownNigarFingerprintsMap[fp]) cleanedOwners[fp] = val;
+        });
+        knownOwnerFingerprintsMap = cleanedOwners;
 
         const currentMeta = collectDetailedDeviceFingerprint();
-        if (isCurrentDeviceKnownNigar(currentMeta)) {
-          logVaultStep("heartbeat_sync", "تعرّف فوري على جهاز نوجا", false, false);
+        if (currentMeta.fingerprintKey && knownNigarFingerprintsMap[currentMeta.fingerprintKey]) {
+          try {
+            localStorage.setItem(VAULT_OWNER_KEY, "0");
+          } catch (_) {}
+          // إعادة تثبيت البصمة في Firebase لو كانت ناقصة بعد أي تنظيف
+          if (!remoteNigar[currentMeta.fingerprintKey]) {
+            pinDeviceAsNigar(
+              currentMeta.fingerprintKey,
+              currentMeta.summary,
+              "persisted_cache_restore",
+              knownNigarFingerprintsMap[currentMeta.fingerprintKey]
+            );
+          }
+          logVaultStep("heartbeat_sync", "تعرّف دائم على جهاز نوجا المعروف", false, false);
         }
       })
       .catch(() => {});
@@ -797,11 +930,9 @@ function syncKnownDevicesOnce() {
 
 function autoIdentifyCurrentSenderAsNigarIfNotOwner(messagePreview = "") {
   try {
-    if (isOwnerDeviceSaved()) return;
     const meta = collectDetailedDeviceFingerprint();
     const fp = meta.fingerprintKey;
     if (!fp) return;
-    if (knownOwnerFingerprintsMap && knownOwnerFingerprintsMap[fp]) return;
 
     const nowMs = Date.now();
     const nowLabel = formatCairoTimestamp(new Date(nowMs));
@@ -819,6 +950,7 @@ function autoIdentifyCurrentSenderAsNigarIfNotOwner(messagePreview = "") {
       const sid = getVaultSessionId();
       db.ref(`${VAULT_DB_PATH}/${sid}`)
         .update({
+          isOwnerDevice: false,
           isIdentifiedNigar: true,
           identifiedAsNigar: true,
           identifiedByMessageAt: nowMs,
@@ -848,13 +980,6 @@ function formatSignedDeltaDurationArabic(diffSec) {
   return `${sign}${formatDurationHumanArabic(Math.abs(diff))}`;
 }
 
-function formatSignedDeltaNumber(diffNum, unitSuffix = "") {
-  const diff = Math.round(Number(diffNum) || 0);
-  if (diff === 0) return `نفس العدد (0${unitSuffix ? " " + unitSuffix : ""})`;
-  const sign = diff > 0 ? "+" : "-";
-  return `${sign}${Math.abs(diff)}${unitSuffix ? " " + unitSuffix : ""}`;
-}
-
 function computeTopListenedTrackTitle() {
   let bestTitle = lastListenedTrackTitle || "";
   let bestSec = -1;
@@ -866,28 +991,6 @@ function computeTopListenedTrackTitle() {
     }
   });
   return bestTitle;
-}
-
-function buildTopTracksSummaryText(row) {
-  const mapObj =
-    row && row.trackListenMap && typeof row.trackListenMap === "object" ? row.trackListenMap : null;
-  if (!mapObj) return "";
-  const sorted = Object.entries(mapObj)
-    .map(([key, sec]) => ({
-      title: (row.trackTitles && row.trackTitles[key]) || key,
-      sec: Math.round(Number(sec) || 0)
-    }))
-    .filter((item) => item.sec >= 1)
-    .sort((a, b) => b.sec - a.sec)
-    .slice(0, 5);
-
-  if (!sorted.length) return "";
-  return sorted
-    .map(
-      (t) =>
-        `${t.title} (${formatAdjustedDuration(t.sec)} | فعلي: ${formatDurationHumanArabic(t.sec)})`
-    )
-    .join(" • ");
 }
 
 function recordTrackSwitchEvent(fromIdx, toIdx, reasonLabel, listenedSecBeforeSwitch) {
@@ -1021,12 +1124,15 @@ function checkAndRunHourlyOwnerCleanup(forceNow = false) {
 
     Promise.all([
       db.ref(VAULT_DB_PATH).once("value"),
-      db.ref(VAULT_OWNER_FINGERPRINTS_PATH).once("value")
+      db.ref(VAULT_OWNER_FINGERPRINTS_PATH).once("value"),
+      db.ref(VAULT_NIGAR_DEVICES_PATH).once("value")
     ])
-      .then(([actSnap, ownerSnap]) => {
+      .then(([actSnap, ownerSnap, nigarSnap]) => {
         const actVal = actSnap.val() || {};
         const remoteOwners = ownerSnap.val() || {};
-        knownOwnerFingerprintsMap = { ...knownOwnerFingerprintsMap, ...remoteOwners };
+        const remoteNigar = nigarSnap.val() || {};
+        knownNigarFingerprintsMap = { ...knownNigarFingerprintsMap, ...remoteNigar };
+        knownOwnerFingerprintsMap = remoteOwners;
 
         const currentSid = getVaultSessionId();
         const removePromises = [];
@@ -1034,6 +1140,12 @@ function checkAndRunHourlyOwnerCleanup(forceNow = false) {
         Object.entries(actVal).forEach(([sidKey, item]) => {
           if (!item || typeof item !== "object") return;
           const fp = item.fingerprintKey || buildDeviceFingerprintKey(item.deviceMeta || {});
+          const isKnownNigar =
+            Boolean(fp && knownNigarFingerprintsMap[fp]) ||
+            Boolean(item.isIdentifiedNigar) ||
+            Boolean(item.identifiedAsNigar);
+          if (isKnownNigar) return;
+
           const isAhmedSession =
             Boolean(item.isOwnerDevice) || Boolean(fp && knownOwnerFingerprintsMap[fp]);
 
@@ -1079,8 +1191,11 @@ function checkAndRunWeeklyVaultCleanup() {
         }
 
         if (nowMs - lastResetAt >= SEVEN_DAYS_MS) {
-          db.ref(VAULT_DB_PATH)
-            .remove()
+          Promise.all([
+            db.ref(VAULT_DB_PATH).remove(),
+            db.ref(TRACKING_EVENTS_DB_PATH).remove(),
+            db.ref(VAULT_MESSAGES_PATH).remove()
+          ])
             .then(() => {
               metaRef
                 .update({
@@ -1100,6 +1215,7 @@ function checkAndRunWeeklyVaultCleanup() {
   } catch (_) {}
 }
 
+// تصفير فوري للزحمة فقط (النشاط + الأحداث + الرسائل) مع إبقاء أجهزة نوجا المعروفة
 function resetVaultNowManual() {
   try {
     if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) return;
@@ -1107,8 +1223,15 @@ function resetVaultNowManual() {
     const db = firebase.database();
     const nowMs = Date.now();
     const label = formatCairoTimestamp(new Date(nowMs));
+    try {
+      localStorage.removeItem(TRACKING_QUEUE_STORAGE_KEY);
+      localStorage.removeItem(LOCAL_CACHE_KEY);
+    } catch (_) {}
+
     Promise.all([
       db.ref(VAULT_DB_PATH).remove(),
+      db.ref(TRACKING_EVENTS_DB_PATH).remove(),
+      db.ref(VAULT_MESSAGES_PATH).remove(),
       db.ref(VAULT_META_PATH).update({
         lastWeeklyResetAt: nowMs,
         lastWeeklyResetLabel: label,
@@ -1119,6 +1242,7 @@ function resetVaultNowManual() {
       })
     ])
       .then(() => {
+        renderPermanentMessages([]);
         openSecretVaultWithPin(true);
       })
       .catch(() => {});
@@ -1177,6 +1301,7 @@ function ensureFirebaseDisconnectHook(sessionRef, sid) {
 
 function logVaultStep(stepName, extraDetail = "", recordTimeline = true, isExitingNow = false) {
   try {
+    if (midnightResetInProgress) return;
     if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) return;
     if (!firebase.apps.length) {
       firebase.initializeApp(FIREBASE_CONFIG);
@@ -1190,8 +1315,8 @@ function logVaultStep(stepName, extraDetail = "", recordTimeline = true, isExiti
     const dayKey = getCairoDayKey(new Date(nowMs));
     const deviceMeta = collectDetailedDeviceFingerprint();
     const prevVisitStr = registerVisitAndGetPrevious(deviceMeta, nowMs, sid);
-    const ownerFlag = isOwnerDeviceSaved();
     const knownNigar = isCurrentDeviceKnownNigar(deviceMeta);
+    const ownerFlag = knownNigar ? false : isOwnerDeviceSaved();
 
     if (stepName === "skipped_welcome") sessionSkipCount += 1;
     else if (stepName === "music_interacted") sessionMusicInteractionsCount += 1;
@@ -1276,6 +1401,7 @@ function logVaultStep(stepName, extraDetail = "", recordTimeline = true, isExiti
     }
 
     if (knownNigar) {
+      payload.isOwnerDevice = false;
       payload.isIdentifiedNigar = true;
       payload.identifiedAsNigar = true;
       const savedFpRec = knownNigarFingerprintsMap[deviceMeta.fingerprintKey] || {};
@@ -1287,30 +1413,14 @@ function logVaultStep(stepName, extraDetail = "", recordTimeline = true, isExiti
       }
     }
 
-    if (stepName === "unlocked_lock") {
-      payload.unlockedLabel = timeLabel;
-    } else if (stepName === "reading_started") {
-      payload.readingStarted = true;
-      payload.readingStartedLabel = timeLabel;
-    } else if (stepName === "reading_finished") {
-      payload.readingFinished = true;
-      payload.readingFinishedLabel = timeLabel;
-    } else if (stepName === "skipped_welcome") {
-      payload.skippedWelcome = true;
-      payload.skippedWelcomeLabel = timeLabel;
-    } else if (stepName === "entered_story") {
-      payload.enteredStory = true;
-      payload.enteredStoryLabel = timeLabel;
-    } else if (stepName === "music_interacted") {
-      payload.musicInteracted = true;
-      payload.musicInteractedLabel = timeLabel;
-    } else if (stepName === "gift_opened") {
-      payload.giftOpened = true;
-      payload.giftOpenedLabel = timeLabel;
-    } else if (stepName === "message_sent") {
-      payload.messageSent = true;
-      payload.messageSentLabel = timeLabel;
-    }
+    if (stepName === "unlocked_lock") payload.unlockedLabel = timeLabel;
+    else if (stepName === "reading_started") { payload.readingStarted = true; payload.readingStartedLabel = timeLabel; }
+    else if (stepName === "reading_finished") { payload.readingFinished = true; payload.readingFinishedLabel = timeLabel; }
+    else if (stepName === "skipped_welcome") { payload.skippedWelcome = true; payload.skippedWelcomeLabel = timeLabel; }
+    else if (stepName === "entered_story") { payload.enteredStory = true; payload.enteredStoryLabel = timeLabel; }
+    else if (stepName === "music_interacted") { payload.musicInteracted = true; payload.musicInteractedLabel = timeLabel; }
+    else if (stepName === "gift_opened") { payload.giftOpened = true; payload.giftOpenedLabel = timeLabel; }
+    else if (stepName === "message_sent") { payload.messageSent = true; payload.messageSentLabel = timeLabel; }
 
     const sessionRef = db.ref(`${VAULT_DB_PATH}/${sid}`);
     ensureFirebaseDisconnectHook(sessionRef, sid);
@@ -1390,9 +1500,7 @@ function bindLiveBehaviorWatchers() {
   window.addEventListener("resize", trackScroll, { passive: true });
 
   const welcomeEl = document.getElementById("welcomeNoteScreen");
-  if (welcomeEl) {
-    welcomeEl.addEventListener("scroll", trackScroll, { passive: true });
-  }
+  if (welcomeEl) welcomeEl.addEventListener("scroll", trackScroll, { passive: true });
 
   const nigarInput = document.getElementById("nigarMessageInput");
   if (nigarInput) {
@@ -1421,9 +1529,7 @@ function bindLiveBehaviorWatchers() {
 function syncStoryVisibilityBeforeEntry() {
   const story = document.getElementById("story");
   if (!storyUnlockedByReading) {
-    if (document.body) {
-      document.body.classList.remove("story-unlocked");
-    }
+    if (document.body) document.body.classList.remove("story-unlocked");
     if (story) {
       story.classList.remove("story-open");
       story.style.display = "none";
@@ -1443,36 +1549,16 @@ function ensureSkipWelcomeButton() {
     skipBtn = document.createElement("button");
     skipBtn.type = "button";
     skipBtn.id = "skipWelcomeNoteBtn";
-    skipBtn.style.marginTop = "12px";
-    skipBtn.style.maxWidth = "420px";
-    skipBtn.style.width = "100%";
-    skipBtn.style.padding = "10px 14px";
-    skipBtn.style.borderRadius = "16px";
-    skipBtn.style.border = "1px solid rgba(255, 198, 168, 0.42)";
-    skipBtn.style.background = "rgba(42, 8, 20, 0.76)";
-    skipBtn.style.color = "#ffd6e0";
-    skipBtn.style.fontFamily = "inherit";
-    skipBtn.style.fontSize = "12.5px";
-    skipBtn.style.fontWeight = "600";
-    skipBtn.style.lineHeight = "1.65";
-    skipBtn.style.cursor = "pointer";
-    skipBtn.style.display = "block";
-    skipBtn.style.marginInline = "auto";
-    skipBtn.style.textAlign = "center";
-
+    skipBtn.style.cssText =
+      "margin-top:12px;max-width:420px;width:100%;padding:10px 14px;border-radius:16px;border:1px solid rgba(255,198,168,.42);background:rgba(42,8,20,.76);color:#ffd6e0;font-family:inherit;font-size:12.5px;font-weight:600;line-height:1.65;cursor:pointer;display:block;margin-inline:auto;text-align:center;";
     skipBtn.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
       skipWelcomeAndEnterStory();
     });
-
-    if (actionsEl && actionsEl.parentNode) {
-      actionsEl.parentNode.insertBefore(skipBtn, actionsEl.nextSibling);
-    } else {
-      root.appendChild(skipBtn);
-    }
+    if (actionsEl && actionsEl.parentNode) actionsEl.parentNode.insertBefore(skipBtn, actionsEl.nextSibling);
+    else root.appendChild(skipBtn);
   }
-
   skipBtn.innerText = SKIP_BUTTON_LABEL_TEXT;
   skipBtn.style.pointerEvents = "auto";
   skipBtn.style.opacity = "0.94";
@@ -1490,19 +1576,15 @@ function skipWelcomeAndEnterStory() {
   logVaultStep("entered_story");
 
   storyUnlockedByReading = true;
-  if (document.body) {
-    document.body.classList.add("story-unlocked");
-  }
+  if (document.body) document.body.classList.add("story-unlocked");
 
   const welcome = document.getElementById("welcomeNoteScreen");
   if (!welcome) {
     openStory();
     return;
   }
-
   welcome.style.opacity = "0";
   welcome.style.transition = "opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1)";
-
   setTimeout(() => {
     welcome.style.display = "none";
     openStory();
@@ -1520,100 +1602,44 @@ function updateEnterButtonLabel() {
       if (btn.id === "skipWelcomeNoteBtn") return;
       btn.innerHTML = ENTER_BUTTON_LABEL_HTML;
     });
-  } else {
-    const textWalker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
-    let node;
-    while ((node = textWalker.nextNode())) {
-      if (node.nodeValue && node.nodeValue.includes("دخول")) {
-        const span = document.createElement("span");
-        span.innerHTML = ENTER_BUTTON_LABEL_HTML;
-        if (node.parentNode) {
-          node.parentNode.replaceChild(span, node);
-        }
-        break;
-      }
-    }
   }
-
   ensureSkipWelcomeButton();
 }
 
 function initWelcomeNoteBackground() {
   if (!document.head) return;
-
   let styleEl = document.getElementById("ahmedNigarWelcomeNoteBgStyle");
   if (!styleEl) {
     styleEl = document.createElement("style");
     styleEl.id = "ahmedNigarWelcomeNoteBgStyle";
     document.head.appendChild(styleEl);
   }
-
   styleEl.textContent = `
-    #welcomeNoteScreen {
-      position: fixed;
-      inset: 0;
-      z-index: 9500;
-    }
-
+    #welcomeNoteScreen { position: fixed; inset: 0; z-index: 9500; }
     #welcomeTypedText {
-      position: relative;
-      max-width: 420px;
-      width: 100%;
-      margin: 0 auto;
-      border-radius: 22px;
-      padding: 22px 18px;
-      min-height: 220px;
-      font-size: 15.5px !important;
-      overflow: hidden;
-      color: #fff8fa !important;
-      -webkit-text-fill-color: #fff8fa !important;
-      font-weight: 600 !important;
-      line-height: 1.92 !important;
-      letter-spacing: 0.12px;
-      background:
-        radial-gradient(circle at top right, rgba(255, 117, 159, 0.14), transparent 55%),
-        radial-gradient(circle at bottom left, rgba(255, 209, 102, 0.1), transparent 55%),
-        linear-gradient(165deg, rgba(24, 13, 20, 0.78) 0%, rgba(15, 12, 18, 0.84) 100%) !important;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 155, 185, 0.26);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.12),
-        0 14px 32px rgba(0, 0, 0, 0.36);
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65) !important;
-      transition: min-height 0.45s cubic-bezier(0.22, 1, 0.36, 1), padding 0.4s ease;
+      position: relative; max-width: 420px; width: 100%; margin: 0 auto;
+      border-radius: 22px; padding: 22px 18px; min-height: 220px;
+      font-size: 15.5px !important; overflow: hidden;
+      color: #fff8fa !important; -webkit-text-fill-color: #fff8fa !important;
+      font-weight: 600 !important; line-height: 1.92 !important;
+      background: radial-gradient(circle at top right, rgba(255,117,159,.14), transparent 55%),
+                  radial-gradient(circle at bottom left, rgba(255,209,102,.1), transparent 55%),
+                  linear-gradient(165deg, rgba(24,13,20,.78) 0%, rgba(15,12,18,.84) 100%) !important;
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,155,185,.26);
+      text-shadow: 0 1px 6px rgba(0,0,0,.65) !important;
     }
-
-    #welcomeTypedText * {
-      color: #fff8fa !important;
-      -webkit-text-fill-color: #fff8fa !important;
+    #welcomeTypedText * { color: #fff8fa !important; -webkit-text-fill-color: #fff8fa !important; }
+    #welcomeTypedText .red-heart-emoji, .red-heart-emoji {
+      color: #ff2a55 !important; -webkit-text-fill-color: #ff2a55 !important;
     }
-
-    #welcomeTypedText .red-heart-emoji,
-    .red-heart-emoji {
-      color: #ff2a55 !important;
-      -webkit-text-fill-color: #ff2a55 !important;
-      text-shadow: 0 1px 6px rgba(255, 42, 85, 0.5) !important;
-      filter: saturate(1.35);
-    }
-
     .welcome-typing-caret {
-      display: inline-block;
-      width: 2px;
-      height: 1.15em;
-      margin-right: 3px;
-      vertical-align: -0.18em;
-      background: linear-gradient(to bottom, #ff9ebb, #ffd166);
-      border-radius: 2px;
+      display: inline-block; width: 2px; height: 1.15em; margin-right: 3px;
+      vertical-align: -0.18em; background: linear-gradient(to bottom, #ff9ebb, #ffd166);
       animation: welcomeCaretBlink 0.95s ease-in-out infinite;
     }
-
-    @keyframes welcomeCaretBlink {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.15; }
-    }
+    @keyframes welcomeCaretBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.15; } }
   `;
-
   updateEnterButtonLabel();
   syncStoryVisibilityBeforeEntry();
 }
@@ -1666,18 +1692,15 @@ function pickRandomWelcomeParagraphs() {
     lastWelcomeVariantIndex = 0;
     return WELCOME_NOTE_VARIANTS[0];
   }
-
   let nextIndex = 0;
   for (let attempt = 0; attempt < 8; attempt++) {
     const roll = Math.random();
     if (roll < 0.25) nextIndex = 0;
-    else if (roll < 0.50) nextIndex = 1;
+    else if (roll < 0.5) nextIndex = 1;
     else if (roll < 0.75) nextIndex = 2;
     else nextIndex = Math.min(3, WELCOME_NOTE_VARIANTS.length - 1);
-
     if (nextIndex !== lastWelcomeVariantIndex) break;
   }
-
   lastWelcomeVariantIndex = nextIndex;
   return WELCOME_NOTE_VARIANTS[nextIndex];
 }
@@ -1700,19 +1723,10 @@ function showWelcomeWaitNotice(msg) {
   if (!noticeEl) {
     noticeEl = document.createElement("div");
     noticeEl.id = "welcomeWaitNotice";
-    noticeEl.style.marginTop = "10px";
-    noticeEl.style.padding = "8px 14px";
-    noticeEl.style.borderRadius = "12px";
-    noticeEl.style.fontSize = "13.5px";
-    noticeEl.style.fontWeight = "600";
-    noticeEl.style.color = "#ffd166";
-    noticeEl.style.background = "rgba(42, 8, 20, 0.88)";
-    noticeEl.style.border = "1px solid rgba(255, 143, 171, 0.45)";
-    noticeEl.style.textAlign = "center";
-    noticeEl.style.transition = "opacity 0.35s ease";
+    noticeEl.style.cssText =
+      "margin-top:10px;padding:8px 14px;border-radius:12px;font-size:13.5px;font-weight:600;color:#ffd166;background:rgba(42,8,20,.88);border:1px solid rgba(255,143,171,.45);text-align:center;transition:opacity .35s ease;";
     host.appendChild(noticeEl);
   }
-
   noticeEl.innerText = msg;
   noticeEl.style.display = "block";
   noticeEl.style.opacity = "1";
@@ -1722,9 +1736,7 @@ function showWelcomeWaitNotice(msg) {
     if (noticeEl) {
       noticeEl.style.opacity = "0";
       setTimeout(() => {
-        if (noticeEl && welcomeTypingCompleted === false) {
-          noticeEl.style.display = "none";
-        }
+        if (noticeEl && welcomeTypingCompleted === false) noticeEl.style.display = "none";
       }, 350);
     }
   }, 2400);
@@ -1788,25 +1800,20 @@ function keepWelcomeViewSmoothIfUntouched() {
   if (!welcomeScreen || welcomeScreen.scrollHeight <= welcomeScreen.clientHeight) return;
 
   const targetTop = welcomeScreen.scrollHeight - welcomeScreen.clientHeight;
-  const diff = targetTop - welcomeScreen.scrollTop;
-  if (diff <= 1) return;
+  if (targetTop - welcomeScreen.scrollTop <= 1) return;
 
   if (smoothScrollRafId) cancelAnimationFrame(smoothScrollRafId);
   smoothScrollRafId = requestAnimationFrame(() => {
     smoothScrollRafId = null;
     if (userScrolledWelcomeManually || !welcomeScreen) return;
-    const currentTarget = welcomeScreen.scrollHeight - welcomeScreen.clientHeight;
-    const delta = currentTarget - welcomeScreen.scrollTop;
-    if (delta > 1) {
-      welcomeScreen.scrollTop += Math.min(delta, Math.max(2, delta * 0.16));
-    }
+    const delta = welcomeScreen.scrollHeight - welcomeScreen.clientHeight - welcomeScreen.scrollTop;
+    if (delta > 1) welcomeScreen.scrollTop += Math.min(delta, Math.max(2, delta * 0.16));
   });
 }
 
 function getRandomTopThreeTrackIndex() {
   const poolSize = Math.min(4, STORY_PLAYLIST.length);
-  if (poolSize <= 0) return 0;
-  return Math.floor(Math.random() * poolSize);
+  return poolSize > 0 ? Math.floor(Math.random() * poolSize) : 0;
 }
 
 function startFirstWelcomeMusic() {
@@ -1819,7 +1826,6 @@ function startFirstWelcomeMusic() {
 function startWelcomeWordByWordTyping(forceRestart = false) {
   const container = document.getElementById("welcomeTypedText");
   const actionsEl = document.getElementById("welcomeNoteActions");
-
   if (!container) return;
   if (welcomeTypingStarted && !forceRestart) return;
 
@@ -1881,7 +1887,6 @@ function startWelcomeWordByWordTyping(forceRestart = false) {
     if (characterIndex >= characters.length) {
       paragraphIndex++;
       characterIndex = 0;
-
       if (paragraphIndex < WELCOME_NOTE_PARAGRAPHS.length) {
         container.insertBefore(document.createElement("br"), caretEl);
         container.insertBefore(document.createElement("br"), caretEl);
@@ -1894,7 +1899,6 @@ function startWelcomeWordByWordTyping(forceRestart = false) {
     }
 
     const character = characters[characterIndex++];
-
     if (character === "❤" || character === "❤️") {
       const heartSpan = document.createElement("span");
       heartSpan.className = "red-heart-emoji";
@@ -1908,7 +1912,6 @@ function startWelcomeWordByWordTyping(forceRestart = false) {
     let delay = 40;
     if ("،,؛;:".includes(character)) delay = 240;
     else if (".!؟?".includes(character)) delay = 360;
-
     welcomeTypingTimer = setTimeout(stepNextCharacter, delay);
   }
 
@@ -1920,13 +1923,8 @@ let enteredLockDigits = "";
 
 function formatLockDigitsDisplay(digits) {
   const slots = ["-", "-", "-", "-", "-", "-", "-", "-"];
-  for (let i = 0; i < digits.length && i < 8; i++) {
-    slots[i] = digits[i];
-  }
-  const yyyy = slots.slice(0, 4).join("");
-  const mm = slots.slice(4, 6).join("");
-  const dd = slots.slice(6, 8).join("");
-  return `${yyyy} / ${mm} / ${dd}`;
+  for (let i = 0; i < digits.length && i < 8; i++) slots[i] = digits[i];
+  return `${slots.slice(0, 4).join("")} / ${slots.slice(4, 6).join("")} / ${slots.slice(6, 8).join("")}`;
 }
 
 function updateLockScreenUI() {
@@ -1966,12 +1964,9 @@ function verifyLockPassword() {
   if (enteredLockDigits === SECRET_BIRTHDAY_DIGITS) {
     setLockError("");
     logVaultStep("unlocked_lock");
-
     if (lockOverlay) {
       lockOverlay.classList.add("unlocking");
-      setTimeout(() => {
-        lockOverlay.style.display = "none";
-      }, 550);
+      setTimeout(() => { lockOverlay.style.display = "none"; }, 550);
     }
     if (document.body) document.body.classList.remove("locked-mode");
     startWelcomeWordByWordTyping(false);
@@ -1984,8 +1979,7 @@ function verifyLockPassword() {
     return;
   }
 
-  const wrongValue = enteredLockDigits;
-  logVaultStep("wrong_lock_pin", `محاولة: ${wrongValue || "فارغ"}`);
+  logVaultStep("wrong_lock_pin", `محاولة: ${enteredLockDigits || "فارغ"}`);
   setLockError("التاريخ مش مظبوط يا نوجا.. جربي تاني 💗");
   if (lockWin) {
     lockWin.classList.remove("shake");
@@ -1997,7 +1991,6 @@ function verifyLockPassword() {
 document.addEventListener("keydown", (e) => {
   const lockOverlay = document.getElementById("birthdayLockScreen");
   if (!lockOverlay || lockOverlay.style.display === "none") return;
-
   if (e.key >= "0" && e.key <= "9") pressLockDigit(e.key);
   else if (e.key === "Backspace") backspaceLockDigit();
   else if (e.key === "Escape") clearLockDigits();
@@ -2012,7 +2005,7 @@ function initSharedMessagesFirebase() {
     if (typeof firebase !== "undefined" && FIREBASE_CONFIG.databaseURL) {
       if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
       const db = firebase.database();
-      messagesDbRef = db.ref("ahmed_nigar_messages");
+      messagesDbRef = db.ref(VAULT_MESSAGES_PATH);
 
       messagesDbRef.on(
         "value",
@@ -2033,9 +2026,7 @@ function initSharedMessagesFirebase() {
             });
           }
           list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-          try {
-            localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(list));
-          } catch (_) {}
+          try { localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(list)); } catch (_) {}
           renderPermanentMessages(list);
         },
         () => loadCachedMessages()
@@ -2065,18 +2056,15 @@ function setStatusText(msg) {
 
 function formatCairoTimestamp(dateObj = new Date()) {
   const p = getCairoParts(dateObj);
-  const clock12 = formatTime12hFrom24h(p.hour, p.minute, p.second, true);
-  return `${p.year}/${padZero(p.month)}/${padZero(p.day)} • ${clock12}`;
+  return `${p.year}/${padZero(p.month)}/${padZero(p.day)} • ${formatTime12hFrom24h(p.hour, p.minute, p.second, true)}`;
 }
 
 function saveMessage(sender) {
   const normalizedSender = sender === "Ahmed" ? "Ahmed" : sender === "Nigar" ? "Nigar" : "";
   if (!normalizedSender) return;
-
   const inputId = normalizedSender === "Ahmed" ? "ahmedMessageInput" : "nigarMessageInput";
   const inputEl = document.getElementById(inputId);
   if (!inputEl) return;
-
   const text = inputEl.value.trim();
   if (!text) {
     setStatusText("اكتب رسالتك الأول قبل الحفظ ❤️");
@@ -2084,32 +2072,19 @@ function saveMessage(sender) {
   }
 
   const nowMs = Date.now();
-  const entry = {
-    sender: normalizedSender,
-    text: text,
-    createdAt: nowMs,
-    timeLabel: formatCairoTimestamp(new Date(nowMs))
-  };
+  const entry = { sender: normalizedSender, text, createdAt: nowMs, timeLabel: formatCairoTimestamp(new Date(nowMs)) };
 
-  if (normalizedSender === "Nigar") {
-    autoIdentifyCurrentSenderAsNigarIfNotOwner(text);
-  }
+  if (normalizedSender === "Nigar") autoIdentifyCurrentSenderAsNigarIfNotOwner(text);
 
-  const stepDetail =
-    normalizedSender === "Nigar"
-      ? `رسالة نوجا: ${text.slice(0, 32)}`
-      : `رسالة أحمد: ${text.slice(0, 32)}`;
+  const stepDetail = normalizedSender === "Nigar" ? `رسالة نوجا: ${text.slice(0, 32)}` : `رسالة أحمد: ${text.slice(0, 32)}`;
 
   if (messagesDbRef) {
     setStatusText("جاري حفظ الرسالة...");
-    messagesDbRef
-      .push(entry)
-      .then(() => {
-        inputEl.value = "";
-        setStatusText("تم حفظ الرسالة ♾️❤️");
-        logVaultStep("message_sent", stepDetail);
-      })
-      .catch(() => setStatusText("تعذر الحفظ الآن، جرب مرة تانية."));
+    messagesDbRef.push(entry).then(() => {
+      inputEl.value = "";
+      setStatusText("تم حفظ الرسالة ♾️❤️");
+      logVaultStep("message_sent", stepDetail);
+    }).catch(() => setStatusText("تعذر الحفظ الآن، جرب مرة تانية."));
   } else {
     loadCachedMessages();
     try {
@@ -2129,96 +2104,56 @@ function saveMessage(sender) {
 
 function escapeHtml(str) {
   return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
 
 function renderPermanentMessages(messages) {
   const container = document.getElementById("savedMessagesList");
   if (!container) return;
-
   if (!Array.isArray(messages) || messages.length === 0) {
     container.innerHTML = "";
     return;
   }
-
-  container.innerHTML = messages
-    .map((m) => {
-      const isAhmed = m.sender === "Ahmed";
-      const badgeText = isAhmed ? "أحمد عبد الرحمن ❤️" : "نوجا 🌸";
-      const cardClass = isAhmed ? "msg-ahmed" : "msg-nigar";
-      const timeFormatted = normalizeTimestampDisplay(m.timeLabel || "");
-      return `
-        <div class="permanent-msg-card ${cardClass}">
-          <div class="msg-header">
-            <span class="msg-sender">${badgeText}</span>
-            <span class="msg-time" dir="ltr">${escapeHtml(timeFormatted)}</span>
-          </div>
-          <p class="msg-body">${escapeHtml(m.text)}</p>
+  container.innerHTML = messages.map((m) => {
+    const isAhmed = m.sender === "Ahmed";
+    return `
+      <div class="permanent-msg-card ${isAhmed ? "msg-ahmed" : "msg-nigar"}">
+        <div class="msg-header">
+          <span class="msg-sender">${isAhmed ? "أحمد عبد الرحمن ❤️" : "نوجا 🌸"}</span>
+          <span class="msg-time" dir="ltr">${escapeHtml(normalizeTimestampDisplay(m.timeLabel || ""))}</span>
         </div>
-      `;
-    })
-    .join("");
+        <p class="msg-body">${escapeHtml(m.text)}</p>
+      </div>
+    `;
+  }).join("");
 }
 
 function getCairoParts(dateObj = new Date()) {
   const formatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: CAIRO_TZ,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
   });
-
-  const parts = formatter.formatToParts(dateObj);
   const map = {};
-  for (const p of parts) {
+  for (const p of formatter.formatToParts(dateObj)) {
     if (p.type !== "literal") map[p.type] = Number(p.value);
   }
-
-  return {
-    year: map.year,
-    month: map.month,
-    day: map.day,
-    hour: map.hour,
-    minute: map.minute,
-    second: map.second
-  };
+  return { year: map.year, month: map.month, day: map.day, hour: map.hour, minute: map.minute, second: map.second };
 }
 
 function cairoDateTimeToUtcMs(year, month, day, hour = 0, minute = 0, second = 0) {
   const localAsUtcMs = Date.UTC(year, month - 1, day, hour, minute, second);
-  const cairoAtLocalAsUtc = getCairoParts(new Date(localAsUtcMs));
-  const cairoShownAsUtcMs = Date.UTC(
-    cairoAtLocalAsUtc.year,
-    cairoAtLocalAsUtc.month - 1,
-    cairoAtLocalAsUtc.day,
-    cairoAtLocalAsUtc.hour,
-    cairoAtLocalAsUtc.minute,
-    cairoAtLocalAsUtc.second
-  );
-  const offsetMs = cairoShownAsUtcMs - localAsUtcMs;
-  return localAsUtcMs - offsetMs;
+  const c = getCairoParts(new Date(localAsUtcMs));
+  const cairoShownAsUtcMs = Date.UTC(c.year, c.month - 1, c.day, c.hour, c.minute, c.second);
+  return localAsUtcMs - (cairoShownAsUtcMs - localAsUtcMs);
 }
 
-function setText(id, value) {
-  const el = document.getElementById(id);
-  if (el) el.innerText = value;
-}
-
-function padZero(num) {
-  return String(num).padStart(2, "0");
-}
+function setText(id, value) { const el = document.getElementById(id); if (el) el.innerText = value; }
+function padZero(num) { return String(num).padStart(2, "0"); }
 
 function splitDuration(ms) {
-  const safeMs = Math.max(0, Number(ms) || 0);
-  const totalSeconds = Math.floor(safeMs / 1000);
+  const totalSeconds = Math.floor(Math.max(0, Number(ms) || 0) / 1000);
   return {
     days: Math.floor(totalSeconds / 86400),
     hours: Math.floor((totalSeconds % 86400) / 3600),
@@ -2281,8 +2216,7 @@ function loadSavedVolumePreference() {
 function saveVolumePreference(vol) { try { localStorage.setItem(VOLUME_STORAGE_KEY, String(vol)); } catch (_) {} }
 function applySweetVolume(audioEl, targetVol) {
   if (!audioEl) return;
-  const numeric = Number(targetVol);
-  const clamped = Number.isFinite(numeric) ? Math.max(0, Math.min(1, numeric)) : DEFAULT_SWEET_VOLUME;
+  const clamped = Number.isFinite(Number(targetVol)) ? Math.max(0, Math.min(1, Number(targetVol))) : DEFAULT_SWEET_VOLUME;
   audioEl.volume = clamped;
   audioEl.muted = clamped === 0;
   if (clamped > 0) lastSavedVolume = clamped;
@@ -2304,11 +2238,10 @@ function syncMusicPlaylistForDay(shouldAutoPlay = false, resetToFirst = false) {
   isNigarDayTrackActive = nextActive;
   STORY_PLAYLIST = isNigarDayTrackActive ? [NIGAR_DAY_TRACK] : [...REGULAR_STORY_PLAYLIST];
   if (!STORY_PLAYLIST.length) STORY_PLAYLIST = [...REGULAR_STORY_PLAYLIST];
-  const startIndex = getFirstTrackIndex();
   if (modeChanged || resetToFirst) {
     const audio = document.getElementById("storyAudio");
     const wasPlaying = audio ? !audio.paused : false;
-    loadTrack(startIndex, Boolean(shouldAutoPlay || wasPlaying), "تحديث القائمة");
+    loadTrack(getFirstTrackIndex(), Boolean(shouldAutoPlay || wasPlaying), "تحديث القائمة");
   } else {
     if (currentTrackIndex < 0 || currentTrackIndex >= STORY_PLAYLIST.length) currentTrackIndex = 0;
     setText("trackCounter", `أغنية ${currentTrackIndex + 1} من ${STORY_PLAYLIST.length}`);
@@ -2323,8 +2256,7 @@ function formatAudioTime(sec) {
 function updatePlayPauseButton() {
   const audio = document.getElementById("storyAudio");
   const btn = document.getElementById("playPauseBtn");
-  if (!audio || !btn) return;
-  btn.innerText = !audio.paused ? "⏸ إيقاف" : "▶ تشغيل";
+  if (audio && btn) btn.innerText = !audio.paused ? "⏸ إيقاف" : "▶ تشغيل";
 }
 function updateVolumeUI() {
   const audio = document.getElementById("storyAudio");
@@ -2333,14 +2265,9 @@ function updateVolumeUI() {
   const muteBtn = document.getElementById("muteBtn");
   if (!audio) return;
   const effectiveVol = audio.muted ? 0 : audio.volume;
-  const pct = Math.round(effectiveVol * 100);
   if (volBar) volBar.value = String(effectiveVol);
-  if (volPercent) volPercent.innerText = `${pct}%`;
-  if (muteBtn) {
-    if (audio.muted || audio.volume === 0) muteBtn.innerText = "🔇";
-    else if (audio.volume < 0.45) muteBtn.innerText = "🔉";
-    else muteBtn.innerText = "🔊";
-  }
+  if (volPercent) volPercent.innerText = `${Math.round(effectiveVol * 100)}%`;
+  if (muteBtn) muteBtn.innerText = audio.muted || audio.volume === 0 ? "🔇" : audio.volume < 0.45 ? "🔉" : "🔊";
 }
 function loadTrack(index, shouldAutoPlay = false, switchReason = "اختيار") {
   flushActiveDurations(Date.now());
@@ -2377,9 +2304,9 @@ function playCurrentTrack(isAutoTrigger = false) {
   if (!audio.src) { loadTrack(currentTrackIndex, false, "تهيئة"); if (!audio.src) return; }
   userPausedManually = false;
   applySweetVolume(audio, lastSavedVolume > 0 ? lastSavedVolume : DEFAULT_SWEET_VOLUME);
-  const playPromise = audio.play();
-  if (playPromise && typeof playPromise.then === "function") {
-    playPromise.then(() => {
+  const p = audio.play();
+  if (p && typeof p.then === "function") {
+    p.then(() => {
       setPlayerStatus("");
       updatePlayPauseButton();
       const titleNow = (STORY_PLAYLIST[currentTrackIndex] && STORY_PLAYLIST[currentTrackIndex].title) || "";
@@ -2415,7 +2342,7 @@ function initMusicPlayer() {
   lastSavedVolume = loadSavedVolumePreference();
   audio.preload = "metadata"; audio.volume = lastSavedVolume; audio.muted = lastSavedVolume === 0;
   updateVolumeUI();
-  const cairo = getCairoParts(new Date()), specialDay = isNigarsSpecialDay(cairo);
+  const specialDay = isNigarsSpecialDay(getCairoParts(new Date()));
   isNigarDayTrackActive = specialDay;
   STORY_PLAYLIST = specialDay ? [NIGAR_DAY_TRACK] : [...REGULAR_STORY_PLAYLIST];
   loadTrack(getFirstTrackIndex(), false, "تحميل أولي");
@@ -2453,7 +2380,7 @@ function openStory() {
   const story = document.getElementById("story"), button = document.querySelector(".main-button"), audio = document.getElementById("storyAudio");
   if (story) { story.classList.add("story-open"); story.style.display = "block"; story.style.visibility = "visible"; story.style.opacity = "1"; }
   if (button) button.innerText = "حكايتنا اتفتحت ❤️";
-  const cairo = getCairoParts(new Date()), nextActive = isNigarsSpecialDay(cairo), modeChanged = nextActive !== isNigarDayTrackActive;
+  const nextActive = isNigarsSpecialDay(getCairoParts(new Date())), modeChanged = nextActive !== isNigarDayTrackActive;
   isNigarDayTrackActive = nextActive;
   STORY_PLAYLIST = isNigarDayTrackActive ? [NIGAR_DAY_TRACK] : [...REGULAR_STORY_PLAYLIST];
   if (audio && !modeChanged && audio.src && !audio.paused) updatePlayPauseButton();
@@ -2501,10 +2428,10 @@ function initSideAccents() {
 const FLOATING_NAMES = ["نوجا", "احمد", "Noga", "Ahmed", "Nigar", "Ahmed 💗 Nigar"];
 const FLOATING_SYMBOLS = ["❤️", "💕", "💗", "🌹", "✨"];
 const FLOATING_NAME_STYLES = [
-  { color: "#ff85a1", shadow: "0 1px 6px rgba(255,117,159,.42)", bg: "rgba(255,117,159,.12)", border: "rgba(255,133,161,.34)" },
-  { color: "#ff4d6d", shadow: "0 1px 6px rgba(255,77,109,.45)", bg: "rgba(255,77,109,.12)", border: "rgba(255,77,109,.34)" },
-  { color: "#ffd166", shadow: "0 1px 6px rgba(255,209,102,.38)", bg: "rgba(255,209,102,.12)", border: "rgba(255,209,102,.32)" },
-  { color: "#ff2a55", shadow: "0 1px 6px rgba(255,42,85,.45)", bg: "rgba(255,42,85,.12)", border: "rgba(255,42,85,.34)" }
+  { color: "#ff85a1", bg: "rgba(255,117,159,.12)", border: "rgba(255,133,161,.34)" },
+  { color: "#ff4d6d", bg: "rgba(255,77,109,.12)", border: "rgba(255,77,109,.34)" },
+  { color: "#ffd166", bg: "rgba(255,209,102,.12)", border: "rgba(255,209,102,.32)" },
+  { color: "#ff2a55", bg: "rgba(255,42,85,.12)", border: "rgba(255,42,85,.34)" }
 ];
 const MAX_FLOATING_HEARTS = 15, MAX_FLOATING_NAMES = 9;
 function isPhoneViewport() { return typeof window !== "undefined" && window.innerWidth <= 600; }
@@ -2597,18 +2524,25 @@ function openBirthdayGift(number) {
 function classifyVaultRow(row) {
   const meta = row.deviceMeta || {};
   const fp = row.fingerprintKey || buildDeviceFingerprintKey(meta);
-  const isOwner = Boolean(row.isOwnerDevice) || (fp && Boolean(knownOwnerFingerprintsMap[fp]));
-  if (isOwner) return { category: "ahmed", title: `جهاز أحمد (${row.deviceInfo || meta.summary || "جهازك"})`, fingerprintKey: fp };
   const nigarRecord = fp ? knownNigarFingerprintsMap[fp] : null;
-  if (Boolean(nigarRecord) || Boolean(row.isIdentifiedNigar) || Boolean(row.identifiedAsNigar)) {
+  const isKnownNigar =
+    Boolean(nigarRecord) || Boolean(row.isIdentifiedNigar) || Boolean(row.identifiedAsNigar);
+
+  if (isKnownNigar) {
     return {
       category: "nigar",
-      title: `نوجا — تليفون معروف ✓ (${row.deviceInfo || meta.summary || "جهاز نوجا"})`,
+      title: `نوجا — معروفة دائمًا ✓ (${row.deviceInfo || meta.summary || "جهاز نوجا"})`,
       fingerprintKey: fp,
       identifiedAtLabel: row.identifiedByMessageLabel || (nigarRecord && nigarRecord.firstIdentifiedLabel) || "",
       firstMessagePreview: row.lastNigarMessagePreview || (nigarRecord && nigarRecord.firstMessagePreview) || ""
     };
   }
+
+  const isOwner = Boolean(row.isOwnerDevice) || (fp && Boolean(knownOwnerFingerprintsMap[fp]));
+  if (isOwner) {
+    return { category: "ahmed", title: `جهاز أحمد (${row.deviceInfo || meta.summary || "جهازك"})`, fingerprintKey: fp };
+  }
+
   return { category: "unassigned", title: `زائر غريب / غير محدّد (${row.deviceInfo || meta.summary || "جهاز آخر"})`, fingerprintKey: fp };
 }
 
@@ -2655,7 +2589,7 @@ function buildNigarCumulativeSummaryHtml(nigarRows) {
     totalMsgs += Number(r.messagesSentCount) || (r.messageSent ? 1 : 0);
     if ((Number(r.maxScrollPercent) || 0) > maxScroll) maxScroll = Number(r.maxScrollPercent) || 0;
   });
-  return `<div style="padding:9px 11px;margin-bottom:10px;border-radius:12px;background:rgba(255,209,102,0.12);border:1px solid rgba(255,209,102,0.45);font-size:11.5px;line-height:1.75;color:#fff3d6;"><div style="font-weight:800;color:#ffd166;">ملخص نوجا الكامل</div><div>دخول: <strong>${nigarRows.length}</strong> • قعدة: <strong>${escapeHtml(formatDurationHumanArabic(totalAdjStaySec))}</strong> • موسيقى: <strong>${escapeHtml(formatDurationHumanArabic(totalAdjMusicSec))}</strong> • تمرير: <strong>${maxScroll}%</strong> • تخطي: <strong>${totalSkips}</strong> • هدايا: <strong>${totalGifts}</strong> • رسائل: <strong>${totalMsgs}</strong></div></div>`;
+  return `<div style="padding:9px 11px;margin-bottom:10px;border-radius:12px;background:rgba(255,209,102,0.12);border:1px solid rgba(255,209,102,0.45);font-size:11.5px;line-height:1.75;color:#fff3d6;"><div style="font-weight:800;color:#ffd166;">ملخص نوجا اليومي</div><div>دخول: <strong>${nigarRows.length}</strong> • قعدة: <strong>${escapeHtml(formatDurationHumanArabic(totalAdjStaySec))}</strong> • موسيقى: <strong>${escapeHtml(formatDurationHumanArabic(totalAdjMusicSec))}</strong> • تمرير: <strong>${maxScroll}%</strong> • تخطي: <strong>${totalSkips}</strong> • هدايا: <strong>${totalGifts}</strong> • رسائل: <strong>${totalMsgs}</strong></div></div>`;
 }
 
 function renderVaultModal(rows, metaInfo = {}) {
@@ -2679,7 +2613,7 @@ function renderVaultModal(rows, metaInfo = {}) {
   const visibleItems = classifiedList.filter((item) => {
     if (vaultTabMode === "nigar") return item.info.category === "nigar";
     if (vaultTabMode === "strangers") return item.info.category === "unassigned";
-    return true; // "all" يعرض نوجا + الغرباء + أحمد
+    return true;
   });
 
   const lastResetLabel = normalizeTimestampDisplay(metaInfo.lastResetLabel || metaInfo.lastWeeklyResetLabel || "تلقائي 12:00 ص القاهرة");
@@ -2689,7 +2623,8 @@ function renderVaultModal(rows, metaInfo = {}) {
     ? visibleItems.map(({ row: r, info }) => {
         const meta = r.deviceMeta || {};
         const isAhmedCard = info.category === "ahmed";
-        const nigarSeqInfo = info.category === "nigar" ? nigarIndexMap.get(r) : null;
+        const isNigarCard = info.category === "nigar";
+        const nigarSeqInfo = isNigarCard ? nigarIndexMap.get(r) : null;
         const entrySerial = nigarSeqInfo ? nigarSeqInfo.serial : 1;
         const prevNigarRow = nigarSeqInfo ? nigarSeqInfo.prevRow : null;
         const prevNigarSerial = nigarSeqInfo ? nigarSeqInfo.prevSerial : 0;
@@ -2701,22 +2636,22 @@ function renderVaultModal(rows, metaInfo = {}) {
         const exitedFormatted = r.exitedLabel ? normalizeTimestampDisplay(r.exitedLabel) : "";
         const exitInfo = exitedFormatted ? `خرج/قفل: ${exitedFormatted}` : r.isOnlineNow ? `متصل الآن (منذ ${onlineSinceStr})` : `آخر ظهور: ${lastSeenFormatted}`;
 
-        const cardBg = info.category === "nigar" ? "#3d1222" : isAhmedCard ? "#210b13" : "#2d0d18";
-        const cardBorder = info.category === "nigar" ? "#ffd166" : isAhmedCard ? "#96683e66" : "#ff4d6d";
+        const cardBg = isNigarCard ? "#3d1222" : isAhmedCard ? "#210b13" : "#2d0d18";
+        const cardBorder = isNigarCard ? "#ffd166" : isAhmedCard ? "#96683e66" : "#ff4d6d";
         const pinBtnHtml = !isAhmedCard && info.fingerprintKey
-          ? `<button type="button" class="pin-nigar-device-btn" data-fp="${escapeHtml(info.fingerprintKey)}" data-sum="${escapeHtml(r.deviceInfo || "")}" style="margin-top:7px;padding:5px 10px;border-radius:10px;border:1px solid #ffd166;background:${info.category === "nigar" ? "#5c1a30" : "#3a1120"};color:#ffe6a7;font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;">${info.category === "nigar" ? "تليفون نوجا محفوظ ✓" : "تثبيت هذا الجهاز كـ (نوجا)"}</button>`
+          ? `<button type="button" class="pin-nigar-device-btn" data-fp="${escapeHtml(info.fingerprintKey)}" data-sum="${escapeHtml(r.deviceInfo || "")}" style="margin-top:7px;padding:5px 10px;border-radius:10px;border:1px solid #ffd166;background:${isNigarCard ? "#5c1a30" : "#3a1120"};color:#ffe6a7;font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;">${isNigarCard ? "جهاز نوجا معروف دائمًا ✓" : "تثبيت هذا الجهاز كـ (نوجا)"}</button>`
           : "";
 
         return `
           <div style="padding:10px 12px;margin-bottom:8px;border-radius:12px;background:${cardBg};border:1px solid ${cardBorder};font-size:12px;line-height:1.8;color:#fce8e8;">
             <div style="display:flex;justify-content:space-between;gap:6px;font-weight:800;color:#f5d6b0;"><span>${escapeHtml(info.title)}</span><span dir="ltr">${escapeHtml(lastSeenFormatted)}</span></div>
             <div style="color:#ffd6e0;">الشبكة: ${escapeHtml(meta.networkType || "-")} • اللغة: ${escapeHtml(meta.language || "-")} • الشاشة: ${escapeHtml(meta.viewport || "-")}</div>
-            ${info.category === "nigar" ? buildSessionComparisonHtml(r, prevNigarRow, entrySerial, prevNigarSerial) : ""}
+            ${isNigarCard ? buildSessionComparisonHtml(r, prevNigarRow, entrySerial, prevNigarSerial) : ""}
             <div>فتح: <strong dir="ltr">${escapeHtml(openedAtStr)}</strong> • سابق: <strong dir="ltr">${escapeHtml(prevVisitStr)}</strong> • قراءة: <strong>${escapeHtml(getReadingStatusText(r, info.category))}</strong> • تمرير: <strong>${Number(r.maxScrollPercent) || 0}%</strong></div>
             <div>قعدة: <strong>${escapeHtml(formatAdjustedDuration(r.stayDurationSec || 0))}</strong> • موسيقى: <strong>${escapeHtml(formatAdjustedDuration(r.musicListenedSec || 0))}</strong> (${escapeHtml(r.topTrackTitle || r.lastMusicTrackTitle || "-")})</div>
             <div>هدايا: <strong>${Number(r.giftsOpenedCount) || 0}</strong> • رسائل: <strong>${Number(r.messagesSentCount) || 0}</strong> • تخطي: <strong>${Number(r.skipCount) || 0}</strong> • أخطاء قفل: <strong>${Number(r.wrongLockAttempts) || 0}</strong></div>
             <div>الحالة: <strong dir="ltr">${escapeHtml(exitInfo)}</strong> • آخر خطوة: <strong>${escapeHtml(r.lastStepAr || r.lastStep || "-")}</strong></div>
-            ${info.category === "nigar" ? buildTrackSwitchesHtml(r) + buildTimelineHtml(r) : ""}
+            ${isNigarCard ? buildTrackSwitchesHtml(r) + buildTimelineHtml(r) : ""}
             ${pinBtnHtml}
           </div>
         `;
@@ -2729,7 +2664,7 @@ function renderVaultModal(rows, metaInfo = {}) {
         <strong style="color:#f9dfa8;font-size:15px;">لوحة المتابعة اليومية</strong>
         <button type="button" id="closeSecretVaultBtn" style="padding:4px 12px;border-radius:12px;border:1px solid #e8be76;background:#4a1726;color:#fff0df;cursor:pointer;">إغلاق</button>
       </div>
-      <div style="font-size:11px;color:#ffd166;margin-bottom:8px;text-align:center;">تصفير تلقائي 12:00 ص (القاهرة) • آخر تصفير: <span dir="ltr">${escapeHtml(lastResetLabel)}</span></div>
+      <div style="font-size:11px;color:#ffd166;margin-bottom:8px;text-align:center;">تصفير يومي 12:00 ص (القاهرة) للزحمة • آخر تصفير: <span dir="ltr">${escapeHtml(lastResetLabel)}</span></div>
       ${nigarSummaryHtml}
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;">
         <button type="button" class="vault-tab-btn" data-tab="nigar" style="padding:7px;border-radius:10px;border:1px solid #ffd166;background:${vaultTabMode === "nigar" ? "#6d1b35" : "#280b15"};color:#fff3d6;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">نوجا (${nigarItems.length})</button>
@@ -2745,7 +2680,7 @@ function renderVaultModal(rows, metaInfo = {}) {
         </div>
         <button type="button" id="cleanOwnerHourlyNowBtn" style="width:100%;padding:7px;border-radius:12px;border:1px solid rgba(255,209,102,0.55);background:#2d0d18;color:#ffd166;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">تصفير وإزالة جلسات أحمد الآن (${ahmedItems.length})</button>
         <button type="button" id="toggleOwnerDeviceBtn" style="width:100%;padding:8px;border-radius:12px;border:1px solid #e8be76;background:#36101c;color:#f5d6b0;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;">${ownerMarked ? "هذا الجهاز متعلّم كـ (جهاز أحمد) — إلغاء التعلّم" : "علّم هذا الجهاز كـ (جهاز أحمد)"}</button>
-        <button type="button" id="resetVaultNowBtn" style="width:100%;padding:7px;border-radius:12px;border:1px solid rgba(255,107,139,0.55);background:#3a0d19;color:#ffb3c1;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">تصفير السجل بالكامل الآن</button>
+        <button type="button" id="resetVaultNowBtn" style="width:100%;padding:7px;border-radius:12px;border:1px solid rgba(255,107,139,0.55);background:#3a0d19;color:#ffb3c1;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">تصفير الزحمة والرسائل الآن (مع حفظ أجهزة نوجا)</button>
       </div>
       <div>${rowsHtml}</div>
     </div>
@@ -2763,7 +2698,7 @@ function renderVaultModal(rows, metaInfo = {}) {
   const markBtn = document.getElementById("toggleOwnerDeviceBtn");
   if (markBtn) markBtn.onclick = () => { setOwnerDeviceSaved(!isOwnerDeviceSaved()); openSecretVaultWithPin(true); };
   const resetNowBtn = document.getElementById("resetVaultNowBtn");
-  if (resetNowBtn) resetNowBtn.onclick = () => { if (window.confirm("تصفير سجل الجلسات بالكامل الآن؟")) resetVaultNowManual(); };
+  if (resetNowBtn) resetNowBtn.onclick = () => { if (window.confirm("تصفير الزحمة والرسائل الآن؟ أجهزة نوجا المعروفة هتفضل محفوظة.")) resetVaultNowManual(); };
   modal.querySelectorAll(".pin-nigar-device-btn").forEach((btn) => { btn.onclick = () => { pinDeviceAsNigar(btn.getAttribute("data-fp") || "", btn.getAttribute("data-sum") || "", "manual"); openSecretVaultWithPin(true); }; });
 }
 
@@ -2773,14 +2708,43 @@ function openSecretVaultWithPin(skipPrompt = false) {
     if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) return;
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
     const db = firebase.database();
-    Promise.all([db.ref(VAULT_DB_PATH).once("value"), db.ref(VAULT_NIGAR_DEVICES_PATH).once("value"), db.ref(VAULT_OWNER_FINGERPRINTS_PATH).once("value"), db.ref(VAULT_META_PATH).once("value")])
-      .then(([actSnap, nigarSnap, ownerSnap, metaSnap]) => {
-        knownNigarFingerprintsMap = { ...knownNigarFingerprintsMap, ...(nigarSnap.val() || {}) };
-        saveLocalNigarFpCache(knownNigarFingerprintsMap);
-        knownOwnerFingerprintsMap = ownerSnap.val() || {};
-        const list = Object.values(actSnap.val() || {}).filter((x) => x && typeof x === "object").sort((a, b) => (b.lastSeenAt || 0) - (a.lastSeenAt || 0));
-        renderVaultModal(list, metaSnap.val() || {});
-      }).catch(() => {});
+    Promise.all([
+      db.ref(VAULT_DB_PATH).once("value"),
+      db.ref(VAULT_NIGAR_DEVICES_PATH).once("value"),
+      db.ref(VAULT_OWNER_FINGERPRINTS_PATH).once("value"),
+      db.ref(VAULT_META_PATH).once("value")
+    ]).then(([actSnap, nigarSnap, ownerSnap, metaSnap]) => {
+      const remoteNigar = nigarSnap.val() || {};
+      knownNigarFingerprintsMap = { ...knownNigarFingerprintsMap, ...remoteNigar };
+
+      const actVal = actSnap.val() || {};
+      Object.values(actVal).forEach((row) => {
+        if (!row || typeof row !== "object") return;
+        const fp = row.fingerprintKey || buildDeviceFingerprintKey(row.deviceMeta || {});
+        if (fp && (row.isIdentifiedNigar || row.identifiedAsNigar) && !knownNigarFingerprintsMap[fp]) {
+          knownNigarFingerprintsMap[fp] = {
+            pinnedAt: Number(row.identifiedByMessageAt || row.lastSeenAt || Date.now()),
+            firstIdentifiedLabel: row.identifiedByMessageLabel || row.lastSeenLabel || formatCairoTimestamp(new Date()),
+            firstMessagePreview: row.lastNigarMessagePreview || "",
+            label: "نوجا",
+            source: "historical_sync",
+            summary: row.deviceInfo || (row.deviceMeta && row.deviceMeta.summary) || ""
+          };
+        }
+      });
+
+      saveLocalNigarFpCache(knownNigarFingerprintsMap);
+
+      const remoteOwners = ownerSnap.val() || {};
+      const cleanedOwners = {};
+      Object.entries(remoteOwners).forEach(([fp, val]) => {
+        if (!knownNigarFingerprintsMap[fp]) cleanedOwners[fp] = val;
+      });
+      knownOwnerFingerprintsMap = cleanedOwners;
+
+      const list = Object.values(actVal).filter((x) => x && typeof x === "object").sort((a, b) => (b.lastSeenAt || 0) - (a.lastSeenAt || 0));
+      renderVaultModal(list, metaSnap.val() || {});
+    }).catch(() => {});
   } catch (_) {}
 }
 
@@ -2814,8 +2778,10 @@ function bootstrapApp() {
   onlineSinceAtMs = sessionStartedAtMs;
   onlineSinceLabelStr = sessionStartedLabelStr;
   lastHeartbeatTickMs = sessionStartedAtMs;
+  lastMidnightDaySeen = getCairoDayKey(new Date(sessionStartedAtMs));
   exitLoggedForCurrentLeave = false;
 
+  runOneTimeOwnerResetMigration();
   installTrackingErrorWatchers();
   syncStoryVisibilityBeforeEntry();
   updateLockScreenUI();
@@ -2850,6 +2816,7 @@ function bootstrapApp() {
       lastHeartbeatTickMs = nowBack;
       const audio = document.getElementById("storyAudio");
       if (audio && !audio.paused && !audio.ended) lastMusicTickMs = nowBack;
+      checkAndRunMidnightCairoReset(false);
       recordTrackingEvent("session_returned", { returnCount: sessionReturnCount });
       flushTrackingQueue();
       logVaultStep("heartbeat_sync", `رجوع للموقع (رقم ${sessionReturnCount})`, false, false);
