@@ -1,4 +1,4 @@
-hereconst CAIRO_TZ = "Africa/Cairo";
+const CAIRO_TZ = "Africa/Cairo";
 
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyD8xystItiEOs8qA_5yr_RbzL3rTnIY0Rc",
@@ -1655,6 +1655,36 @@ function verifyLockPassword() {
     void lockWin.offsetWidth;
     lockWin.classList.add("shake");
   }
+}
+
+window.pressLockDigit = pressLockDigit;
+window.backspaceLockDigit = backspaceLockDigit;
+window.clearLockDigits = clearLockDigits;
+window.verifyLockPassword = verifyLockPassword;
+
+function bindLockKeypadFallback() {
+  const lockOverlay = document.getElementById("birthdayLockScreen");
+  if (!lockOverlay || lockOverlay.dataset.keypadBound === "1") return;
+  lockOverlay.dataset.keypadBound = "1";
+
+  lockOverlay.addEventListener("click", (e) => {
+    const btn = e.target && typeof e.target.closest === "function"
+      ? e.target.closest("button")
+      : null;
+    if (!btn) return;
+    if (btn.hasAttribute("onclick")) return;
+
+    const txt = (btn.innerText || btn.textContent || "").trim();
+    if (/^[0-9]$/.test(txt)) {
+      pressLockDigit(txt);
+    } else if (/^c$/i.test(txt)) {
+      clearLockDigits();
+    } else if (txt.includes("⌫") || txt.includes("✖") || btn.classList.contains("backspace")) {
+      backspaceLockDigit();
+    } else if (txt.includes("مفاجأتك") || txt.includes("افتح") || btn.classList.contains("unlock-btn")) {
+      verifyLockPassword();
+    }
+  });
 }
 
 document.addEventListener("keydown", (e) => {
@@ -3535,6 +3565,7 @@ function bootstrapApp() {
 
   syncStoryVisibilityBeforeEntry();
   updateLockScreenUI();
+  bindLockKeypadFallback();
   initWelcomeNoteBackground();
   initUltraCrispVisuals();
   initSoftCounterColors();
