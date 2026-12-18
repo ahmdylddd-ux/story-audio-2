@@ -1,4 +1,4 @@
-const CAIRO_TZ = "Africa/Cairo";
+Const CAIRO_TZ = "Africa/Cairo";
 
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyD8xystItiEOs8qA_5yr_RbzL3rTnIY0Rc",
@@ -1893,6 +1893,7 @@ function splitDuration(ms) {
 const REGULAR_STORY_PLAYLIST = [
   { title: "يااجمل حلم ❤ حبك رزق _تامر عاشور", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/Albumaty.Com_tamr_aashwr_hbk_rzk.mp3" },
   { title: "حبيبي يا _محمد فؤاد", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/02.Habibi_Ya.MP3" },
+  { title: "أنا لحبيبي - فيروز", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/86ZW81qn.mp3" },
   { title: "بحس بيه_ رامي صبري", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/09.Bahess_Beeh.mp3" },
   { title: "أنا بعشقه — شاهيناز ضياء", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio/main/esm3.com.199873.mp3" },
   { title: "بيت كبير _ تامر عاشور", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/m224415.mp3" },
@@ -3593,4 +3594,3 @@ if (document.readyState === "loading") {
 } else {
   bootstrapApp();
 }
-
