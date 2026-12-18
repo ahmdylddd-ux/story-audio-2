@@ -1907,7 +1907,8 @@ const REGULAR_STORY_PLAYLIST = [
   { title: "بقيت معاك — محمد حماقي", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/m280700.mp3" },
   { title: "عشان عيونك", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/esm3.com.275444%20(1).mp3" },
   { title: "عينيا بتحبك", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/tamer7osny3inayabat7abk%20(1).mp3" },
-  { title: "الخصام ممنوع _رامز جلال", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/elkhosam-mamnoo.mp3" }
+  { title: "الخصام ممنوع _رامز جلال", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/elkhosam-mamnoo.mp3" },
+  { title: "ضحكتها مبتهزرش - تامر حسنى", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/Albumaty.Com_tamr_hsni_dhktha_mbthzrsh.mp3" }
 ];
 
 const NIGAR_DAY_TRACK = {
