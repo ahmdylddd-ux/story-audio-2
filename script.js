@@ -55,11 +55,13 @@ const SKIP_BUTTON_LABEL_TEXT =
 let storyUnlockedByReading = false;
 let daysTapCount = 0;
 let daysTapTimer = null;
+let vaultTabMode = "nigar"; // "nigar" | "strangers" | "all"
 let hideUnassignedInVault = true;
 let onlyShowNigarInVault = true;
 let vaultTimeScale = loadVaultTimeScale();
 let vaultMaxSecCap = loadVaultMaxSecCap();
 let lastHourlyOwnerCleanupAtMs = 0;
+let lastMidnightResetCheckMs = 0;
 let knownNigarFingerprintsMap = loadLocalNigarFpCache();
 let knownOwnerFingerprintsMap = {};
 let lastVisitByFpMap = loadLocalLastVisitCache();
@@ -119,6 +121,57 @@ let trackingSectionMaxScroll = {
 let trackingLastScrollBucketReported = -1;
 let trackingSeenEventIdsSet = loadTrackingSeenEventIds();
 let trackingErrorWatchersInstalled = false;
+
+function getCairoDayKey(dateObj = new Date()) {
+  const p = getCairoParts(dateObj);
+  return `${p.year}-${padZero(p.month)}-${padZero(p.day)}`;
+}
+
+// تصفير تلقائي الساعة 12:00 منتصف الليل بتوقيت القاهرة
+function checkAndRunMidnightCairoReset(forceNow = false) {
+  try {
+    if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) return;
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+
+    const nowMs = Date.now();
+    if (!forceNow && nowMs - lastMidnightResetCheckMs < 30000) return;
+    lastMidnightResetCheckMs = nowMs;
+
+    const todayKey = getCairoDayKey(new Date(nowMs));
+    const db = firebase.database();
+    const metaRef = db.ref(VAULT_META_PATH);
+
+    metaRef
+      .once("value")
+      .then((snap) => {
+        const meta = snap.val() || {};
+        const lastResetDayKey = meta.lastResetDayKey || "";
+        const resetLabel = formatCairoTimestamp(new Date(nowMs));
+
+        if (forceNow || (lastResetDayKey && lastResetDayKey !== todayKey)) {
+          Promise.all([
+            db.ref(VAULT_DB_PATH).remove(),
+            metaRef.update({
+              lastResetDayKey: todayKey,
+              lastResetAt: nowMs,
+              lastResetLabel: resetLabel,
+              lastWeeklyResetAt: nowMs,
+              lastWeeklyResetLabel: resetLabel
+            })
+          ]).catch(() => {});
+        } else if (!lastResetDayKey) {
+          metaRef
+            .update({
+              lastResetDayKey: todayKey,
+              lastResetAt: nowMs,
+              lastResetLabel: resetLabel
+            })
+            .catch(() => {});
+        }
+      })
+      .catch(() => {});
+  } catch (_) {}
+}
 
 function loadTrackingSeenEventIds() {
   try {
@@ -389,7 +442,6 @@ function saveVaultMaxSecCap(capVal) {
   return clean;
 }
 
-// يضبط أي مدة زمنية: يطبق المعامل (مثل 0.4 لتحويل 20 إلى 8) ثم يهدّي الأرقام العالية (مثل 20 أو 23) تحت السقف (مثل 10 أو 8 أو 7)
 function normalizeVaultDurationSec(secVal) {
   const baseSec = Math.max(0, Math.round(Number(secVal) || 0));
   if (baseSec === 0) return 0;
@@ -955,7 +1007,6 @@ function flushActiveDurations(nowMs = Date.now()) {
   }
 }
 
-// تصفير وإزالة جلسات/رسائل متابعة أحمد كل ساعة لتجنب الزحمة (بدون مسح الرسائل الدائمة)
 function checkAndRunHourlyOwnerCleanup(forceNow = false) {
   try {
     if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) return;
@@ -1019,7 +1070,7 @@ function checkAndRunWeeklyVaultCleanup() {
 
         if (!lastResetAt) {
           metaRef
-            .set({
+            .update({
               lastWeeklyResetAt: nowMs,
               lastWeeklyResetLabel: formatCairoTimestamp(new Date(nowMs))
             })
@@ -1032,9 +1083,12 @@ function checkAndRunWeeklyVaultCleanup() {
             .remove()
             .then(() => {
               metaRef
-                .set({
+                .update({
                   lastWeeklyResetAt: nowMs,
                   lastWeeklyResetLabel: formatCairoTimestamp(new Date(nowMs)),
+                  lastResetDayKey: getCairoDayKey(new Date(nowMs)),
+                  lastResetAt: nowMs,
+                  lastResetLabel: formatCairoTimestamp(new Date(nowMs)),
                   autoCleanedAt: nowMs
                 })
                 .catch(() => {});
@@ -1052,11 +1106,15 @@ function resetVaultNowManual() {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
     const db = firebase.database();
     const nowMs = Date.now();
+    const label = formatCairoTimestamp(new Date(nowMs));
     Promise.all([
       db.ref(VAULT_DB_PATH).remove(),
-      db.ref(VAULT_META_PATH).set({
+      db.ref(VAULT_META_PATH).update({
         lastWeeklyResetAt: nowMs,
-        lastWeeklyResetLabel: formatCairoTimestamp(new Date(nowMs)),
+        lastWeeklyResetLabel: label,
+        lastResetDayKey: getCairoDayKey(new Date(nowMs)),
+        lastResetAt: nowMs,
+        lastResetLabel: label,
         manualResetAt: nowMs
       })
     ])
@@ -1129,6 +1187,7 @@ function logVaultStep(stepName, extraDetail = "", recordTimeline = true, isExiti
     flushActiveDurations(nowMs);
 
     const timeLabel = formatCairoTimestamp(new Date(nowMs));
+    const dayKey = getCairoDayKey(new Date(nowMs));
     const deviceMeta = collectDetailedDeviceFingerprint();
     const prevVisitStr = registerVisitAndGetPrevious(deviceMeta, nowMs, sid);
     const ownerFlag = isOwnerDeviceSaved();
@@ -1165,6 +1224,7 @@ function logVaultStep(stepName, extraDetail = "", recordTimeline = true, isExiti
 
     const payload = {
       sessionId: sid,
+      dayKey,
       isOwnerDevice: ownerFlag,
       fingerprintKey: deviceMeta.fingerprintKey,
       deviceInfo: deviceMeta.summary,
@@ -1285,6 +1345,7 @@ function recordSessionLeaveOnce() {
 
 function startSessionMonitorHeartbeat() {
   setInterval(() => {
+    checkAndRunMidnightCairoReset(false);
     checkAndRunHourlyOwnerCleanup(false);
     flushTrackingQueue();
     if (typeof document !== "undefined" && document.hidden) return;
@@ -2206,10 +2267,7 @@ let seekTouchStartX = 0;
 let seekTouchStartY = 0;
 let isVerticalScrollGesture = false;
 
-function getFirstTrackIndex() {
-  return 0;
-}
-
+function getFirstTrackIndex() { return 0; }
 function loadSavedVolumePreference() {
   try {
     const raw = localStorage.getItem(VOLUME_STORAGE_KEY);
@@ -2220,13 +2278,7 @@ function loadSavedVolumePreference() {
   } catch (_) {}
   return DEFAULT_SWEET_VOLUME;
 }
-
-function saveVolumePreference(vol) {
-  try {
-    localStorage.setItem(VOLUME_STORAGE_KEY, String(vol));
-  } catch (_) {}
-}
-
+function saveVolumePreference(vol) { try { localStorage.setItem(VOLUME_STORAGE_KEY, String(vol)); } catch (_) {} }
 function applySweetVolume(audioEl, targetVol) {
   if (!audioEl) return;
   const numeric = Number(targetVol);
@@ -2237,26 +2289,21 @@ function applySweetVolume(audioEl, targetVol) {
   saveVolumePreference(clamped);
   updateVolumeUI();
 }
-
 function isNigarsSpecialDay(cairo) {
   if (TEST_TODAY_MODE === true) return true;
   return Boolean(cairo && isSameMonthDay(cairo, NIGAR_BDAY.month, NIGAR_BDAY.day));
 }
-
 function isAhmedsSpecialDay(cairo) {
   if (TEST_TODAY_MODE === true) return true;
   return Boolean(cairo && isSameMonthDay(cairo, AHMED_BDAY.month, AHMED_BDAY.day));
 }
-
 function syncMusicPlaylistForDay(shouldAutoPlay = false, resetToFirst = false) {
   const cairo = getCairoParts(new Date());
   const nextActive = isNigarsSpecialDay(cairo);
   const modeChanged = nextActive !== isNigarDayTrackActive;
   isNigarDayTrackActive = nextActive;
-
   STORY_PLAYLIST = isNigarDayTrackActive ? [NIGAR_DAY_TRACK] : [...REGULAR_STORY_PLAYLIST];
   if (!STORY_PLAYLIST.length) STORY_PLAYLIST = [...REGULAR_STORY_PLAYLIST];
-
   const startIndex = getFirstTrackIndex();
   if (modeChanged || resetToFirst) {
     const audio = document.getElementById("storyAudio");
@@ -2267,37 +2314,26 @@ function syncMusicPlaylistForDay(shouldAutoPlay = false, resetToFirst = false) {
     setText("trackCounter", `أغنية ${currentTrackIndex + 1} من ${STORY_PLAYLIST.length}`);
   }
 }
-
-function setPlayerStatus(text) {
-  const el = document.getElementById("playerStatusText");
-  if (el) el.innerText = text || "";
-}
-
+function setPlayerStatus(text) { const el = document.getElementById("playerStatusText"); if (el) el.innerText = text || ""; }
 function formatAudioTime(sec) {
   if (!Number.isFinite(sec) || sec < 0) return "00:00";
   const total = Math.floor(sec);
-  const mins = Math.floor(total / 60);
-  const secs = total % 60;
-  return `${padZero(mins)}:${padZero(secs)}`;
+  return `${padZero(Math.floor(total / 60))}:${padZero(total % 60)}`;
 }
-
 function updatePlayPauseButton() {
   const audio = document.getElementById("storyAudio");
   const btn = document.getElementById("playPauseBtn");
   if (!audio || !btn) return;
   btn.innerText = !audio.paused ? "⏸ إيقاف" : "▶ تشغيل";
 }
-
 function updateVolumeUI() {
   const audio = document.getElementById("storyAudio");
   const volBar = document.getElementById("playerVolumeBar");
   const volPercent = document.getElementById("volumePercent");
   const muteBtn = document.getElementById("muteBtn");
   if (!audio) return;
-
   const effectiveVol = audio.muted ? 0 : audio.volume;
   const pct = Math.round(effectiveVol * 100);
-
   if (volBar) volBar.value = String(effectiveVol);
   if (volPercent) volPercent.innerText = `${pct}%`;
   if (muteBtn) {
@@ -2306,905 +2342,254 @@ function updateVolumeUI() {
     else muteBtn.innerText = "🔊";
   }
 }
-
 function loadTrack(index, shouldAutoPlay = false, switchReason = "اختيار") {
   flushActiveDurations(Date.now());
   const audio = document.getElementById("storyAudio");
   if (!audio || !STORY_PLAYLIST.length) return;
-
   const total = STORY_PLAYLIST.length;
   const prevIdx = currentTrackIndex;
   const hadPreviousTrack = Boolean(audio.src || lastListenedTrackTitle);
   const listenedBeforeThisSwitch = Math.round(currentTrackListenedSec);
-
   const nextIdx = ((index % total) + total) % total;
   currentTrackIndex = nextIdx;
   const track = STORY_PLAYLIST[currentTrackIndex];
   if (!track || !track.src) return;
-
-  if (hadPreviousTrack && prevIdx !== nextIdx) {
-    recordTrackSwitchEvent(prevIdx, nextIdx, switchReason, listenedBeforeThisSwitch);
-  } else {
-    currentTrackListenedSec = 0;
-  }
-
-  if (shouldAutoPlay && track.title) {
-    lastListenedTrackTitle = track.title;
-  }
-
+  if (hadPreviousTrack && prevIdx !== nextIdx) recordTrackSwitchEvent(prevIdx, nextIdx, switchReason, listenedBeforeThisSwitch);
+  else currentTrackListenedSec = 0;
+  if (shouldAutoPlay && track.title) lastListenedTrackTitle = track.title;
   setText("trackCounter", `أغنية ${currentTrackIndex + 1} من ${total}`);
   setText("currentTrackTitle", track.title || "");
   setText("playerCurrentTime", "00:00");
   setText("playerDuration", "00:00");
   setPlayerStatus("");
-
   const seekBar = document.getElementById("playerSeekBar");
   if (seekBar) seekBar.value = "0";
-
   if (shouldAutoPlay) userPausedManually = false;
-
   audio.preload = "metadata";
-  if (audio.src !== track.src) {
-    audio.src = track.src;
-    audio.load();
-  } else if (shouldAutoPlay && audio.paused) {
-    try {
-      audio.currentTime = 0;
-    } catch (_) {}
-  }
-
+  if (audio.src !== track.src) { audio.src = track.src; audio.load(); }
+  else if (shouldAutoPlay && audio.paused) { try { audio.currentTime = 0; } catch (_) {} }
   if (shouldAutoPlay) playCurrentTrack(true);
   else updatePlayPauseButton();
 }
-
 function playCurrentTrack(isAutoTrigger = false) {
   const audio = document.getElementById("storyAudio");
   if (!audio) return;
-
-  if (!audio.src) {
-    loadTrack(currentTrackIndex, false, "تهيئة");
-    if (!audio.src) return;
-  }
-
+  if (!audio.src) { loadTrack(currentTrackIndex, false, "تهيئة"); if (!audio.src) return; }
   userPausedManually = false;
-  const targetVol = lastSavedVolume > 0 ? lastSavedVolume : DEFAULT_SWEET_VOLUME;
-  applySweetVolume(audio, targetVol);
-
+  applySweetVolume(audio, lastSavedVolume > 0 ? lastSavedVolume : DEFAULT_SWEET_VOLUME);
   const playPromise = audio.play();
   if (playPromise && typeof playPromise.then === "function") {
-    playPromise
-      .then(() => {
-        setPlayerStatus("");
-        updatePlayPauseButton();
-        const titleNow =
-          (STORY_PLAYLIST[currentTrackIndex] && STORY_PLAYLIST[currentTrackIndex].title) || "";
-        if (titleNow) lastListenedTrackTitle = titleNow;
-        lastMusicTickMs = Date.now();
-        recordTrackingEvent("track_play_started", {
-          isAutoTrigger: Boolean(isAutoTrigger),
-          trackIndex: currentTrackIndex + 1,
-          trackTitle: titleNow
-        });
-        logVaultStep("heartbeat_sync", "", false);
-      })
-      .catch(() => {
-        updatePlayPauseButton();
-        if (isAutoTrigger) setPlayerStatus("اضغطي على ▶ تشغيل لبدء الموسيقى ❤️");
-      });
-  } else {
-    updatePlayPauseButton();
-  }
+    playPromise.then(() => {
+      setPlayerStatus("");
+      updatePlayPauseButton();
+      const titleNow = (STORY_PLAYLIST[currentTrackIndex] && STORY_PLAYLIST[currentTrackIndex].title) || "";
+      if (titleNow) lastListenedTrackTitle = titleNow;
+      lastMusicTickMs = Date.now();
+      recordTrackingEvent("track_play_started", { isAutoTrigger: Boolean(isAutoTrigger), trackIndex: currentTrackIndex + 1, trackTitle: titleNow });
+      logVaultStep("heartbeat_sync", "", false);
+    }).catch(() => {
+      updatePlayPauseButton();
+      if (isAutoTrigger) setPlayerStatus("اضغطي على ▶ تشغيل لبدء الموسيقى ❤️");
+    });
+  } else updatePlayPauseButton();
 }
-
 function togglePlayPause() {
   const audio = document.getElementById("storyAudio");
   if (!audio) return;
-
-  if (!audio.src) {
-    loadTrack(currentTrackIndex, true, "تشغيل أولي");
-    return;
-  }
-
-  if (audio.paused) {
-    playCurrentTrack(false);
-    logVaultStep("music_interacted", `تشغيل #${currentTrackIndex + 1}: ${STORY_PLAYLIST[currentTrackIndex]?.title || ""}`);
-  } else {
-    flushActiveDurations(Date.now());
-    userPausedManually = true;
-    audio.pause();
-    updatePlayPauseButton();
-    recordTrackingEvent("track_paused", {
-      trackIndex: currentTrackIndex + 1,
-      trackTitle: STORY_PLAYLIST[currentTrackIndex]?.title || "",
-      positionSec: Math.round(Number(audio.currentTime) || 0)
-    });
-    logVaultStep("music_interacted", `إيقاف #${currentTrackIndex + 1}: ${STORY_PLAYLIST[currentTrackIndex]?.title || ""}`);
-  }
+  if (!audio.src) { loadTrack(currentTrackIndex, true, "تشغيل أولي"); return; }
+  if (audio.paused) { playCurrentTrack(false); logVaultStep("music_interacted", `تشغيل #${currentTrackIndex + 1}`); }
+  else { flushActiveDurations(Date.now()); userPausedManually = true; audio.pause(); updatePlayPauseButton(); logVaultStep("music_interacted", `إيقاف #${currentTrackIndex + 1}`); }
 }
-
-function nextTrack() {
-  flushActiveDurations(Date.now());
-  const audio = document.getElementById("storyAudio");
-  const keepPlaying = audio ? !audio.paused || !userPausedManually : true;
-  loadTrack(currentTrackIndex + 1, keepPlaying, "التالي");
-}
-
-function prevTrack() {
-  flushActiveDurations(Date.now());
-  const audio = document.getElementById("storyAudio");
-  const keepPlaying = audio ? !audio.paused || !userPausedManually : true;
-  loadTrack(currentTrackIndex - 1, keepPlaying, "السابق");
-}
-
+function nextTrack() { flushActiveDurations(Date.now()); const audio = document.getElementById("storyAudio"); loadTrack(currentTrackIndex + 1, audio ? !audio.paused || !userPausedManually : true, "التالي"); }
+function prevTrack() { flushActiveDurations(Date.now()); const audio = document.getElementById("storyAudio"); loadTrack(currentTrackIndex - 1, audio ? !audio.paused || !userPausedManually : true, "السابق"); }
 function toggleMute() {
   const audio = document.getElementById("storyAudio");
   if (!audio) return;
-
   sessionMuteToggleCount += 1;
-  if (!audio.muted && audio.volume > 0) {
-    lastSavedVolume = audio.volume;
-    audio.muted = true;
-    updateVolumeUI();
-    recordTrackingEvent("track_muted", { muted: true });
-    logVaultStep("music_interacted", "كتم الصوت");
-  } else {
-    const restoreVol = lastSavedVolume > 0 ? lastSavedVolume : DEFAULT_SWEET_VOLUME;
-    applySweetVolume(audio, restoreVol);
-    recordTrackingEvent("track_muted", { muted: false, volume: restoreVol });
-    logVaultStep("music_interacted", "فك كتم الصوت");
-  }
+  if (!audio.muted && audio.volume > 0) { lastSavedVolume = audio.volume; audio.muted = true; updateVolumeUI(); logVaultStep("music_interacted", "كتم الصوت"); }
+  else { applySweetVolume(audio, lastSavedVolume > 0 ? lastSavedVolume : DEFAULT_SWEET_VOLUME); logVaultStep("music_interacted", "فك كتم الصوت"); }
 }
-
 function initMusicPlayer() {
-  const audio = document.getElementById("storyAudio");
-  const seekBar = document.getElementById("playerSeekBar");
-  const volBar = document.getElementById("playerVolumeBar");
+  const audio = document.getElementById("storyAudio"), seekBar = document.getElementById("playerSeekBar"), volBar = document.getElementById("playerVolumeBar");
   if (!audio) return;
-
   lastSavedVolume = loadSavedVolumePreference();
-  audio.preload = "metadata";
-  audio.volume = lastSavedVolume;
-  audio.muted = lastSavedVolume === 0;
+  audio.preload = "metadata"; audio.volume = lastSavedVolume; audio.muted = lastSavedVolume === 0;
   updateVolumeUI();
-
-  const cairo = getCairoParts(new Date());
-  const specialDay = isNigarsSpecialDay(cairo);
+  const cairo = getCairoParts(new Date()), specialDay = isNigarsSpecialDay(cairo);
   isNigarDayTrackActive = specialDay;
   STORY_PLAYLIST = specialDay ? [NIGAR_DAY_TRACK] : [...REGULAR_STORY_PLAYLIST];
-  const initialIndex = getFirstTrackIndex();
-  loadTrack(initialIndex, false, "تحميل أولي");
-
-  audio.addEventListener("loadedmetadata", () => {
-    setText("playerDuration", formatAudioTime(audio.duration));
-  });
-
-  audio.addEventListener("playing", () => {
-    setPlayerStatus("");
-    updatePlayPauseButton();
-    const titleNow =
-      (STORY_PLAYLIST[currentTrackIndex] && STORY_PLAYLIST[currentTrackIndex].title) || "";
-    if (titleNow) lastListenedTrackTitle = titleNow;
-    lastMusicTickMs = Date.now();
-  });
-
+  loadTrack(getFirstTrackIndex(), false, "تحميل أولي");
+  audio.addEventListener("loadedmetadata", () => setText("playerDuration", formatAudioTime(audio.duration)));
+  audio.addEventListener("playing", () => { setPlayerStatus(""); updatePlayPauseButton(); lastMusicTickMs = Date.now(); });
   audio.addEventListener("timeupdate", () => {
     flushActiveDurations(Date.now());
     if (isSeekingTrack) return;
     setText("playerCurrentTime", formatAudioTime(audio.currentTime));
-    if (seekBar && Number.isFinite(audio.duration) && audio.duration > 0) {
-      seekBar.value = String((audio.currentTime / audio.duration) * 100);
-    }
+    if (seekBar && Number.isFinite(audio.duration) && audio.duration > 0) seekBar.value = String((audio.currentTime / audio.duration) * 100);
   });
-
-  audio.addEventListener("play", () => {
-    lastMusicTickMs = Date.now();
-    updatePlayPauseButton();
-  });
-
-  audio.addEventListener("pause", () => {
-    flushActiveDurations(Date.now());
-    updatePlayPauseButton();
-  });
-
-  audio.addEventListener("ended", () => {
-    flushActiveDurations(Date.now());
-    sessionCompletedTracksCount += 1;
-    recordTrackingEvent("track_completed", {
-      trackIndex: currentTrackIndex + 1,
-      trackTitle: STORY_PLAYLIST[currentTrackIndex]?.title || lastListenedTrackTitle || "",
-      completedTracksCount: sessionCompletedTracksCount
-    });
-    if (isNigarDayTrackActive) {
-      loadTrack(0, true, "انتهت وأُعيدت");
-      return;
-    }
-    loadTrack(currentTrackIndex + 1, true, "انتهت وانتقل تلقائيًا");
-  });
-
-  audio.addEventListener("error", () => {
-    flushActiveDurations(Date.now());
-    updatePlayPauseButton();
-    trackingErrorsCount += 1;
-    recordTrackingEvent("audio_error", {
-      trackIndex: currentTrackIndex + 1,
-      src: String(audio.currentSrc || audio.src || ""),
-      code: Number((audio.error && audio.error.code) || 0)
-    });
-  });
-
+  audio.addEventListener("play", () => { lastMusicTickMs = Date.now(); updatePlayPauseButton(); });
+  audio.addEventListener("pause", () => { flushActiveDurations(Date.now()); updatePlayPauseButton(); });
+  audio.addEventListener("ended", () => { flushActiveDurations(Date.now()); sessionCompletedTracksCount += 1; loadTrack(isNigarDayTrackActive ? 0 : currentTrackIndex + 1, true, "انتهت"); });
   if (seekBar) {
-    seekBar.addEventListener(
-      "touchstart",
-      (e) => {
-        if (!e.touches || !e.touches.length) return;
-        seekTouchStartX = e.touches[0].clientX;
-        seekTouchStartY = e.touches[0].clientY;
-        isVerticalScrollGesture = false;
-      },
-      { passive: true }
-    );
-
-    seekBar.addEventListener(
-      "touchmove",
-      (e) => {
-        if (!e.touches || !e.touches.length) return;
-        const dx = Math.abs(e.touches[0].clientX - seekTouchStartX);
-        const dy = Math.abs(e.touches[0].clientY - seekTouchStartY);
-
-        if (dy > dx + 8) {
-          isVerticalScrollGesture = true;
-          isSeekingTrack = false;
-          if (Number.isFinite(audio.duration) && audio.duration > 0) {
-            seekBar.value = String((audio.currentTime / audio.duration) * 100);
-          }
-        }
-      },
-      { passive: true }
-    );
-
-    seekBar.addEventListener("input", () => {
-      if (isVerticalScrollGesture) {
-        if (Number.isFinite(audio.duration) && audio.duration > 0) {
-          seekBar.value = String((audio.currentTime / audio.duration) * 100);
-        }
-        return;
-      }
-      isSeekingTrack = true;
-      if (Number.isFinite(audio.duration) && audio.duration > 0) {
-        const previewTime = (Number(seekBar.value) / 100) * audio.duration;
-        setText("playerCurrentTime", formatAudioTime(previewTime));
-      }
-    });
-
+    seekBar.addEventListener("touchstart", (e) => { if (e.touches && e.touches.length) { seekTouchStartX = e.touches[0].clientX; seekTouchStartY = e.touches[0].clientY; isVerticalScrollGesture = false; } }, { passive: true });
+    seekBar.addEventListener("touchmove", (e) => { if (e.touches && e.touches.length && Math.abs(e.touches[0].clientY - seekTouchStartY) > Math.abs(e.touches[0].clientX - seekTouchStartX) + 8) { isVerticalScrollGesture = true; isSeekingTrack = false; } }, { passive: true });
+    seekBar.addEventListener("input", () => { if (!isVerticalScrollGesture) isSeekingTrack = true; });
     seekBar.addEventListener("change", () => {
-      if (isVerticalScrollGesture) {
-        isVerticalScrollGesture = false;
-        isSeekingTrack = false;
-        if (Number.isFinite(audio.duration) && audio.duration > 0) {
-          seekBar.value = String((audio.currentTime / audio.duration) * 100);
-        }
-        return;
-      }
-      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+      if (!isVerticalScrollGesture && Number.isFinite(audio.duration) && audio.duration > 0) {
         const pctVal = Number(seekBar.value);
-        const targetTime = Math.max(
-          0,
-          Math.min(Math.max(0, audio.duration - 0.3), (pctVal / 100) * audio.duration)
-        );
-        try {
-          audio.currentTime = targetTime;
-        } catch (_) {}
+        audio.currentTime = Math.max(0, Math.min(Math.max(0, audio.duration - 0.3), (pctVal / 100) * audio.duration));
         sessionSeekCount += 1;
-        recordTrackingEvent("track_seek", { percent: Math.round(pctVal), targetSec: Math.round(targetTime) });
         logVaultStep("music_interacted", `تقديم/إرجاع لـ ${Math.round(pctVal)}%`);
-        if (!userPausedManually && audio.paused) audio.play().catch(() => {});
       }
-      isSeekingTrack = false;
-    });
-
-    seekBar.addEventListener("touchend", () => {
-      setTimeout(() => {
-        isVerticalScrollGesture = false;
-      }, 60);
+      isVerticalScrollGesture = false; isSeekingTrack = false;
     });
   }
-
-  if (volBar) {
-    volBar.addEventListener("input", () => {
-      const nextVol = Math.max(0, Math.min(1, Number(volBar.value)));
-      applySweetVolume(audio, nextVol);
-    });
-  }
+  if (volBar) volBar.addEventListener("input", () => applySweetVolume(audio, Number(volBar.value)));
 }
 
 function openStory() {
-  if (!storyUnlockedByReading) {
-    syncStoryVisibilityBeforeEntry();
-    return;
-  }
-
+  if (!storyUnlockedByReading) { syncStoryVisibilityBeforeEntry(); return; }
   if (document.body) document.body.classList.add("story-unlocked");
-
-  const story = document.getElementById("story");
-  const button = document.querySelector(".main-button");
-  const audio = document.getElementById("storyAudio");
-
-  if (story) {
-    story.classList.add("story-open");
-    story.style.display = "block";
-    story.style.visibility = "visible";
-    story.style.opacity = "1";
-  }
-
+  const story = document.getElementById("story"), button = document.querySelector(".main-button"), audio = document.getElementById("storyAudio");
+  if (story) { story.classList.add("story-open"); story.style.display = "block"; story.style.visibility = "visible"; story.style.opacity = "1"; }
   if (button) button.innerText = "حكايتنا اتفتحت ❤️";
-
-  const cairo = getCairoParts(new Date());
-  const nextActive = isNigarsSpecialDay(cairo);
-  const modeChanged = nextActive !== isNigarDayTrackActive;
+  const cairo = getCairoParts(new Date()), nextActive = isNigarsSpecialDay(cairo), modeChanged = nextActive !== isNigarDayTrackActive;
   isNigarDayTrackActive = nextActive;
   STORY_PLAYLIST = isNigarDayTrackActive ? [NIGAR_DAY_TRACK] : [...REGULAR_STORY_PLAYLIST];
-
-  if (audio && !modeChanged && audio.src && !audio.paused) {
-    setText("trackCounter", `أغنية ${currentTrackIndex + 1} من ${STORY_PLAYLIST.length}`);
-    setText("currentTrackTitle", STORY_PLAYLIST[currentTrackIndex]?.title || "");
-    updatePlayPauseButton();
-  } else if (audio && !modeChanged && audio.src && !userPausedManually) {
-    playCurrentTrack(true);
-  } else {
-    syncMusicPlaylistForDay(true, true);
-  }
-
-  setTimeout(() => {
-    if (story) story.scrollIntoView({ behavior: "smooth", block: "start" });
-    updateCurrentScrollMetrics();
-  }, 150);
+  if (audio && !modeChanged && audio.src && !audio.paused) updatePlayPauseButton();
+  else if (audio && !modeChanged && audio.src && !userPausedManually) playCurrentTrack(true);
+  else syncMusicPlaylistForDay(true, true);
+  setTimeout(() => { if (story) story.scrollIntoView({ behavior: "smooth", block: "start" }); updateCurrentScrollMetrics(); }, 150);
 }
-
 function enterOurStory() {
-  if (welcomeTypingStarted && !welcomeTypingCompleted) {
-    showWelcomeWaitNotice("استني يا روحي لما الكلام يخلص وتقريه كله الأول ❤️");
-    return;
-  }
-
-  if (welcomeTypingTimer) {
-    clearTimeout(welcomeTypingTimer);
-    welcomeTypingTimer = null;
-  }
-
-  stopSmoothWelcomeScroll();
-  logVaultStep("entered_story");
-  storyUnlockedByReading = true;
+  if (welcomeTypingStarted && !welcomeTypingCompleted) { showWelcomeWaitNotice("استني يا روحي لما الكلام يخلص وتقريه كله الأول ❤️"); return; }
+  if (welcomeTypingTimer) { clearTimeout(welcomeTypingTimer); welcomeTypingTimer = null; }
+  stopSmoothWelcomeScroll(); logVaultStep("entered_story"); storyUnlockedByReading = true;
   if (document.body) document.body.classList.add("story-unlocked");
-
   const welcome = document.getElementById("welcomeNoteScreen");
-  if (!welcome) {
-    openStory();
-    return;
-  }
-
-  welcome.style.opacity = "0";
-  welcome.style.transition = "opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1)";
-
-  setTimeout(() => {
-    welcome.style.display = "none";
-    openStory();
-  }, 750);
+  if (!welcome) { openStory(); return; }
+  welcome.style.opacity = "0"; welcome.style.transition = "opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1)";
+  setTimeout(() => { welcome.style.display = "none"; openStory(); }, 750);
 }
 
 const FIRST_MEETING_UTC_MS = cairoDateTimeToUtcMs(2026, 8, 11, 0, 0, 0);
-
-function updateTimer() {
-  const nowMs = Date.now();
-  const elapsed = Math.max(0, nowMs - FIRST_MEETING_UTC_MS);
-  const t = splitDuration(elapsed);
-
-  setText("days", t.days);
-  setText("hours", padZero(t.hours));
-  setText("minutes", padZero(t.minutes));
-  setText("seconds", padZero(t.seconds));
-}
-
-function initUltraCrispVisuals() {
-  if (!document.body) return;
-  document.body.style.textRendering = "geometricPrecision";
-  document.body.style.webkitFontSmoothing = "antialiased";
-}
-
+function updateTimer() { const t = splitDuration(Math.max(0, Date.now() - FIRST_MEETING_UTC_MS)); setText("days", t.days); setText("hours", padZero(t.hours)); setText("minutes", padZero(t.minutes)); setText("seconds", padZero(t.seconds)); }
+function initUltraCrispVisuals() { if (document.body) { document.body.style.textRendering = "geometricPrecision"; document.body.style.webkitFontSmoothing = "antialiased"; } }
 function initSoftCounterColors() {
   if (!document.head || document.getElementById("ahmedNigarSoftCounterColors")) return;
-
-  const styleEl = document.createElement("style");
-  styleEl.id = "ahmedNigarSoftCounterColors";
-  styleEl.textContent = `
-    #days,
-    #birthdayDays,
-    #ahmedBirthdayDays {
-      color: #ffd166 !important;
-      text-shadow: 0 2px 10px rgba(255, 209, 102, 0.34);
-    }
-
-    #hours,
-    #birthdayHours,
-    #ahmedBirthdayHours {
-      color: #ff8fab !important;
-      text-shadow: 0 2px 10px rgba(255, 143, 171, 0.32);
-    }
-
-    #minutes,
-    #birthdayMinutes,
-    #ahmedBirthdayMinutes {
-      color: #ffc6a8 !important;
-      text-shadow: 0 2px 10px rgba(255, 198, 168, 0.28);
-    }
-
-    #seconds,
-    #birthdaySeconds,
-    #ahmedBirthdaySeconds {
-      color: #ff6b8b !important;
-      text-shadow: 0 2px 10px rgba(255, 107, 139, 0.34);
-    }
-  `;
-  document.head.appendChild(styleEl);
+  const s = document.createElement("style"); s.id = "ahmedNigarSoftCounterColors";
+  s.textContent = `#days,#birthdayDays,#ahmedBirthdayDays{color:#ffd166!important}#hours,#birthdayHours,#ahmedBirthdayHours{color:#ff8fab!important}#minutes,#birthdayMinutes,#ahmedBirthdayMinutes{color:#ffc6a8!important}#seconds,#birthdaySeconds,#ahmedBirthdaySeconds{color:#ff6b8b!important}`;
+  document.head.appendChild(s);
 }
-
 function buildSideRail(sideClass, isLeft) {
-  const rail = document.createElement("div");
-  rail.className = sideClass;
-  rail.style.position = "fixed";
-  rail.style.top = "10%";
-  rail.style.bottom = "10%";
-  rail.style[isLeft ? "left" : "right"] = "3px";
-  rail.style.width = "18px";
-  rail.style.display = "flex";
-  rail.style.flexDirection = "column";
-  rail.style.alignItems = "center";
-  rail.style.justifyContent = "space-between";
-  rail.style.padding = "6px 0";
-  rail.style.zIndex = "2";
-  rail.style.pointerEvents = "none";
-
-  const spine = document.createElement("div");
-  spine.style.position = "absolute";
-  spine.style.top = "4px";
-  spine.style.bottom = "4px";
-  spine.style.width = "2px";
-  spine.style.borderRadius = "999px";
-  spine.style.background = isLeft
-    ? "linear-gradient(to bottom, rgba(255, 143, 171, 0.25), rgba(255, 117, 159, 0.95), rgba(255, 209, 102, 0.9), rgba(255, 77, 109, 0.25))"
-    : "linear-gradient(to bottom, rgba(255, 77, 109, 0.25), rgba(255, 209, 102, 0.9), rgba(255, 117, 159, 0.95), rgba(255, 77, 109, 0.25))";
+  const rail = document.createElement("div"); rail.className = sideClass;
+  rail.style.cssText = `position:fixed;top:10%;bottom:10%;${isLeft ? "left:3px" : "right:3px"};width:18px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:6px 0;z-index:2;pointer-events:none;`;
+  const spine = document.createElement("div"); spine.style.cssText = "position:absolute;top:4px;bottom:4px;width:2px;border-radius:999px;background:linear-gradient(to bottom,rgba(255,143,171,.25),rgba(255,209,102,.9),rgba(255,77,109,.25));";
   rail.appendChild(spine);
-
-  const sideBadges = isLeft
-    ? ["💗", "✦", "🌹", "✦", "💕"]
-    : ["🌹", "✦", "💗", "✦", "❤️"];
-
-  sideBadges.forEach((glyph, idx) => {
-    const badge = document.createElement("div");
-    const isCenter = idx === 2;
-    badge.innerText = glyph;
-    badge.style.position = "relative";
-    badge.style.width = isCenter ? "16px" : "13px";
-    badge.style.height = isCenter ? "16px" : "13px";
-    badge.style.borderRadius = "50%";
-    badge.style.display = "flex";
-    badge.style.alignItems = "center";
-    badge.style.justifyContent = "center";
-    badge.style.fontSize = isCenter ? "10px" : "8px";
-    badge.style.lineHeight = "1";
-    badge.style.color = idx % 2 === 1 ? "#ffd166" : "#ff85a1";
-    badge.style.background = "rgba(42, 8, 20, 0.92)";
-    badge.style.border = isCenter
-      ? "1px solid rgba(255, 143, 171, 0.85)"
-      : "1px solid rgba(255, 209, 102, 0.65)";
-    badge.style.boxShadow = "0 0 8px rgba(255, 77, 109, 0.45)";
-    rail.appendChild(badge);
+  (isLeft ? ["💗", "✦", "🌹", "✦", "💕"] : ["🌹", "✦", "💗", "✦", "❤️"]).forEach((glyph) => {
+    const b = document.createElement("div"); b.innerText = glyph; b.style.cssText = "position:relative;width:15px;height:15px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;background:rgba(42,8,20,.92);border:1px solid rgba(255,209,102,.65);";
+    rail.appendChild(b);
   });
-
   return rail;
 }
-
 function initSideAccents() {
   if (!document.body || document.getElementById("ahmedNigarSideAccents")) return;
-
-  const wrapper = document.createElement("div");
-  wrapper.id = "ahmedNigarSideAccents";
-  wrapper.style.position = "fixed";
-  wrapper.style.inset = "0";
-  wrapper.style.pointerEvents = "none";
-  wrapper.style.userSelect = "none";
-  wrapper.style.zIndex = "2";
-  wrapper.style.overflow = "hidden";
-
-  const leftRail = buildSideRail("side-accent-left", true);
-  const rightRail = buildSideRail("side-accent-right", false);
-
-  wrapper.appendChild(leftRail);
-  wrapper.appendChild(rightRail);
-  document.body.appendChild(wrapper);
-
-  const applyResponsiveSpacing = () => {
-    const isCompact = window.innerWidth <= 480;
-    leftRail.style.left = isCompact ? "2px" : "4px";
-    rightRail.style.right = isCompact ? "2px" : "4px";
-  };
-
-  applyResponsiveSpacing();
-  window.addEventListener("resize", applyResponsiveSpacing);
+  const w = document.createElement("div"); w.id = "ahmedNigarSideAccents"; w.style.cssText = "position:fixed;inset:0;pointer-events:none;user-select:none;z-index:2;overflow:hidden;";
+  w.appendChild(buildSideRail("side-accent-left", true)); w.appendChild(buildSideRail("side-accent-right", false));
+  document.body.appendChild(w);
 }
-
 const FLOATING_NAMES = ["نوجا", "احمد", "Noga", "Ahmed", "Nigar", "Ahmed 💗 Nigar"];
 const FLOATING_SYMBOLS = ["❤️", "💕", "💗", "🌹", "✨"];
 const FLOATING_NAME_STYLES = [
-  { color: "#ff85a1", shadow: "0 1px 6px rgba(255, 117, 159, 0.42)", bg: "rgba(255, 117, 159, 0.12)", border: "rgba(255, 133, 161, 0.34)" },
-  { color: "#ff4d6d", shadow: "0 1px 6px rgba(255, 77, 109, 0.45)", bg: "rgba(255, 77, 109, 0.12)", border: "rgba(255, 77, 109, 0.34)" },
-  { color: "#ffd166", shadow: "0 1px 6px rgba(255, 209, 102, 0.38)", bg: "rgba(255, 209, 102, 0.12)", border: "rgba(255, 209, 102, 0.32)" },
-  { color: "#ff2a55", shadow: "0 1px 6px rgba(255, 42, 85, 0.45)", bg: "rgba(255, 42, 85, 0.12)", border: "rgba(255, 42, 85, 0.34)" }
+  { color: "#ff85a1", shadow: "0 1px 6px rgba(255,117,159,.42)", bg: "rgba(255,117,159,.12)", border: "rgba(255,133,161,.34)" },
+  { color: "#ff4d6d", shadow: "0 1px 6px rgba(255,77,109,.45)", bg: "rgba(255,77,109,.12)", border: "rgba(255,77,109,.34)" },
+  { color: "#ffd166", shadow: "0 1px 6px rgba(255,209,102,.38)", bg: "rgba(255,209,102,.12)", border: "rgba(255,209,102,.32)" },
+  { color: "#ff2a55", shadow: "0 1px 6px rgba(255,42,85,.45)", bg: "rgba(255,42,85,.12)", border: "rgba(255,42,85,.34)" }
 ];
-
-const MAX_FLOATING_HEARTS = 15;
-const MAX_FLOATING_NAMES = 9;
-
-function isPhoneViewport() {
-  return typeof window !== "undefined" && window.innerWidth <= 600;
-}
-
+const MAX_FLOATING_HEARTS = 15, MAX_FLOATING_NAMES = 9;
+function isPhoneViewport() { return typeof window !== "undefined" && window.innerWidth <= 600; }
 function createHeart() {
-  if (!document.body) return;
-  const activeHearts = document.querySelectorAll(".floating-heart");
-  if (activeHearts.length >= MAX_FLOATING_HEARTS) return;
-
-  const isPhone = isPhoneViewport();
-  const heart = document.createElement("div");
-
-  heart.className = "floating-heart";
-  heart.innerText = FLOATING_SYMBOLS[Math.floor(Math.random() * FLOATING_SYMBOLS.length)];
-  heart.style.left = (isPhone ? 7 + Math.random() * 82 : Math.random() * 94) + "vw";
-  heart.style.fontSize = (isPhone ? 15 + Math.random() * 10 : 15 + Math.random() * 17) + "px";
-  heart.style.zIndex = "1";
-  heart.style.pointerEvents = "none";
-  heart.style.userSelect = "none";
-
-  document.body.appendChild(heart);
-  setTimeout(() => heart.remove(), 6000);
+  if (!document.body || document.querySelectorAll(".floating-heart").length >= MAX_FLOATING_HEARTS) return;
+  const h = document.createElement("div"); h.className = "floating-heart";
+  h.innerText = FLOATING_SYMBOLS[Math.floor(Math.random() * FLOATING_SYMBOLS.length)];
+  h.style.cssText = `left:${isPhoneViewport() ? 7 + Math.random() * 82 : Math.random() * 94}vw;font-size:${15 + Math.random() * 14}px;z-index:1;pointer-events:none;user-select:none;`;
+  document.body.appendChild(h); setTimeout(() => h.remove(), 6000);
 }
-
-function buildColoredCoupleLabel(containerEl) {
-  const ahmedSpan = document.createElement("span");
-  ahmedSpan.innerText = "Ahmed";
-  ahmedSpan.style.color = "#ff9ebb";
-  ahmedSpan.style.fontWeight = "700";
-
-  const heartSpan = document.createElement("span");
-  heartSpan.innerText = " 💗 ";
-  heartSpan.style.color = "#ff2a55";
-
-  const nigarSpan = document.createElement("span");
-  nigarSpan.innerText = "Nigar";
-  nigarSpan.style.color = "#ffd166";
-  nigarSpan.style.fontWeight = "700";
-
-  containerEl.appendChild(ahmedSpan);
-  containerEl.appendChild(heartSpan);
-  containerEl.appendChild(nigarSpan);
-}
-
 function createFloatingName() {
-  if (!document.body) return;
-  const activeNames = document.querySelectorAll(".floating-name");
-  if (activeNames.length >= MAX_FLOATING_NAMES) return;
-
-  const isPhone = isPhoneViewport();
-  const nameEl = document.createElement("div");
+  if (!document.body || document.querySelectorAll(".floating-name").length >= MAX_FLOATING_NAMES) return;
+  const isPhone = isPhoneViewport(), nameEl = document.createElement("div");
   const pickedName = FLOATING_NAMES[Math.floor(Math.random() * FLOATING_NAMES.length)];
   const pickedStyle = FLOATING_NAME_STYLES[Math.floor(Math.random() * FLOATING_NAME_STYLES.length)];
-  const isCoupleCombo = pickedName === "Ahmed 💗 Nigar";
-
-  const minLeft = isPhone ? 9 : 8;
-  const maxSpan = isPhone ? (isCoupleCombo ? 46 : 58) : 76;
-  const startLeft = minLeft + Math.random() * maxSpan;
-  const driftX = (Math.random() > 0.5 ? 1 : -1) * (isPhone ? 4 + Math.random() * 6 : 8 + Math.random() * 12);
-  const tiltDeg = (Math.random() > 0.5 ? 1 : -1) * (isPhone ? 1 + Math.random() * 2 : 1.5 + Math.random() * 2.5);
   const durationMs = 7000 + Math.random() * 1800;
-
-  nameEl.className = "floating-name";
-  nameEl.dir = "ltr";
-
-  if (isCoupleCombo) {
-    buildColoredCoupleLabel(nameEl);
-  } else {
-    nameEl.innerText = pickedName;
-    nameEl.style.color = pickedStyle.color;
-  }
-
-  nameEl.style.position = "fixed";
-  nameEl.style.bottom = "-38px";
-  nameEl.style.left = startLeft + "vw";
-  nameEl.style.maxWidth = isPhone ? "76vw" : "none";
-  nameEl.style.padding = isPhone ? (isCoupleCombo ? "3px 9px" : "2px 8px") : (isCoupleCombo ? "3px 10px" : "2px 9px");
-  nameEl.style.borderRadius = "999px";
-  nameEl.style.background = pickedStyle.bg;
-  nameEl.style.border = `1px solid ${pickedStyle.border}`;
-  nameEl.style.fontSize = (isPhone ? (isCoupleCombo ? 15.5 : 13.5 + Math.random() * 1.5) : (isCoupleCombo ? 15 : 13.5)) + "px";
-  nameEl.style.fontWeight = "600";
-  nameEl.style.letterSpacing = isPhone ? "0.3px" : "0.4px";
-  nameEl.style.textShadow = pickedStyle.shadow;
-  nameEl.style.pointerEvents = "none";
-  nameEl.style.userSelect = "none";
-  nameEl.style.whiteSpace = "nowrap";
-  nameEl.style.zIndex = "1";
-  nameEl.style.opacity = "0";
-  nameEl.style.willChange = "transform, opacity";
-  nameEl.style.transform = "translate3d(0, 0, 0) rotate(0deg)";
-  nameEl.style.transition = `transform ${durationMs}ms linear, opacity ${Math.round(durationMs * 0.2)}ms ease-in-out`;
-
+  nameEl.className = "floating-name"; nameEl.dir = "ltr"; nameEl.innerText = pickedName; nameEl.style.color = pickedStyle.color;
+  nameEl.style.cssText += `position:fixed;bottom:-38px;left:${(isPhone ? 9 : 8) + Math.random() * (isPhone ? 55 : 76)}vw;padding:2px 9px;border-radius:999px;background:${pickedStyle.bg};border:1px solid ${pickedStyle.border};font-size:14px;font-weight:600;pointer-events:none;z-index:1;opacity:0;transition:transform ${durationMs}ms linear,opacity ${Math.round(durationMs * 0.2)}ms ease-in-out;`;
   document.body.appendChild(nameEl);
-
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      nameEl.style.opacity = "0.62";
-      nameEl.style.transform = `translate3d(${driftX}px, -112vh, 0) rotate(${tiltDeg}deg)`;
-
-      setTimeout(() => {
-        nameEl.style.opacity = "0";
-      }, Math.round(durationMs * 0.8));
-    });
-  });
-
+  requestAnimationFrame(() => requestAnimationFrame(() => { nameEl.style.opacity = "0.62"; nameEl.style.transform = "translate3d(0,-112vh,0)"; setTimeout(() => { nameEl.style.opacity = "0"; }, Math.round(durationMs * 0.8)); }));
   setTimeout(() => nameEl.remove(), durationMs + 250);
 }
-
-function isSameMonthDay(cairo, month, day) {
-  return Boolean(cairo && cairo.month === month && cairo.day === day);
-}
-
+function isSameMonthDay(cairo, m, d) { return Boolean(cairo && cairo.month === m && cairo.day === d); }
 function getNextAnnualDateUtcMs(nowMs, cairo, month, day) {
-  let targetYear = cairo.year;
-  if (cairo.month > month || (cairo.month === month && cairo.day > day)) {
-    targetYear = cairo.year + 1;
-  }
-  return {
-    year: targetYear,
-    utcMs: cairoDateTimeToUtcMs(targetYear, month, day, 0, 0, 0)
-  };
+  const year = cairo.month > month || (cairo.month === month && cairo.day > day) ? cairo.year + 1 : cairo.year;
+  return { year, utcMs: cairoDateTimeToUtcMs(year, month, day, 0, 0, 0) };
 }
 
-let celebrationActive = false;
-let celebrationCanvas = null;
-let celebrationCtx = null;
-let rockets = [];
-let sparks = [];
-let confettiPieces = [];
-let celebrationLoopId = null;
-let lastRocketLaunchMs = 0;
-
+let celebrationActive = false, celebrationCanvas = null, celebrationCtx = null, rockets = [], sparks = [], confettiPieces = [], celebrationLoopId = null, lastRocketLaunchMs = 0;
 const CELEBRATION_COLORS = ["#ff2a55", "#ffb703", "#ffd6b0", "#ff759f", "#ffd166", "#ff4d6d"];
-
-function initCelebrationCanvas() {
-  celebrationCanvas = document.getElementById("celebrationCanvas");
-  if (!celebrationCanvas || typeof celebrationCanvas.getContext !== "function") return;
-  celebrationCtx = celebrationCanvas.getContext("2d");
-  resizeCelebrationCanvas();
-  window.addEventListener("resize", resizeCelebrationCanvas);
-}
-
-function resizeCelebrationCanvas() {
-  if (!celebrationCanvas || !celebrationCtx) return;
-  const dpr = Math.min(2, Number(window.devicePixelRatio) || 1);
-  const cssWidth = window.innerWidth;
-  const cssHeight = window.innerHeight;
-  celebrationCanvas.width = Math.round(cssWidth * dpr);
-  celebrationCanvas.height = Math.round(cssHeight * dpr);
-  celebrationCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-}
-
-function spawnRocket() {
-  if (!celebrationCanvas) return;
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  rockets.push({
-    x: w * (0.15 + Math.random() * 0.7),
-    y: h + 10,
-    vx: (Math.random() - 0.5) * 2.2,
-    vy: -(7.5 + Math.random() * 3.5),
-    targetY: h * (0.16 + Math.random() * 0.34),
-    color: CELEBRATION_COLORS[Math.floor(Math.random() * CELEBRATION_COLORS.length)]
-  });
-}
-
-function explodeRocket(rocket) {
-  const count = 34;
-  for (let i = 0; i < count; i++) {
-    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.2;
-    const speed = 1.8 + Math.random() * 4.2;
-    sparks.push({
-      x: rocket.x,
-      y: rocket.y,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-      alpha: 1,
-      decay: 0.015 + Math.random() * 0.015,
-      color: rocket.color,
-      size: 2 + Math.random() * 2.2
-    });
-  }
-}
-
-function spawnConfettiBatch(amount = 14) {
-  if (!celebrationCanvas) return;
-  const w = window.innerWidth;
-  for (let i = 0; i < amount; i++) {
-    confettiPieces.push({
-      x: Math.random() * w,
-      y: -15 - Math.random() * 40,
-      w: 6 + Math.random() * 6,
-      h: 4 + Math.random() * 5,
-      vy: 1.8 + Math.random() * 2.6,
-      vx: (Math.random() - 0.5) * 1.8,
-      angle: Math.random() * Math.PI * 2,
-      spin: (Math.random() - 0.5) * 0.14,
-      color: CELEBRATION_COLORS[Math.floor(Math.random() * CELEBRATION_COLORS.length)]
-    });
-  }
-}
-
+function initCelebrationCanvas() { celebrationCanvas = document.getElementById("celebrationCanvas"); if (celebrationCanvas && typeof celebrationCanvas.getContext === "function") { celebrationCtx = celebrationCanvas.getContext("2d"); resizeCelebrationCanvas(); window.addEventListener("resize", resizeCelebrationCanvas); } }
+function resizeCelebrationCanvas() { if (!celebrationCanvas || !celebrationCtx) return; const dpr = Math.min(2, Number(window.devicePixelRatio) || 1); celebrationCanvas.width = Math.round(window.innerWidth * dpr); celebrationCanvas.height = Math.round(window.innerHeight * dpr); celebrationCtx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+function spawnRocket() { if (!celebrationCanvas) return; rockets.push({ x: window.innerWidth * (0.15 + Math.random() * 0.7), y: window.innerHeight + 10, vx: (Math.random() - 0.5) * 2.2, vy: -(7.5 + Math.random() * 3.5), targetY: window.innerHeight * (0.16 + Math.random() * 0.34), color: CELEBRATION_COLORS[Math.floor(Math.random() * CELEBRATION_COLORS.length)] }); }
+function explodeRocket(r) { for (let i = 0; i < 34; i++) { const a = (Math.PI * 2 * i) / 34, sp = 1.8 + Math.random() * 4.2; sparks.push({ x: r.x, y: r.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, alpha: 1, decay: 0.015 + Math.random() * 0.015, color: r.color, size: 2 + Math.random() * 2.2 }); } }
+function spawnConfettiBatch(amount = 14) { if (!celebrationCanvas) return; for (let i = 0; i < amount; i++) confettiPieces.push({ x: Math.random() * window.innerWidth, y: -15 - Math.random() * 40, w: 6 + Math.random() * 6, h: 4 + Math.random() * 5, vy: 1.8 + Math.random() * 2.6, vx: (Math.random() - 0.5) * 1.8, angle: Math.random() * Math.PI * 2, spin: (Math.random() - 0.5) * 0.14, color: CELEBRATION_COLORS[Math.floor(Math.random() * CELEBRATION_COLORS.length)] }); }
 function renderCelebrationFrame(nowMs) {
   if (!celebrationCanvas || !celebrationCtx) return;
-
-  const w = window.innerWidth;
-  const h = window.innerHeight;
+  const w = window.innerWidth, h = window.innerHeight;
   celebrationCtx.clearRect(0, 0, w, h);
-
-  if (celebrationActive && nowMs - lastRocketLaunchMs > 1100) {
-    spawnRocket();
-    if (confettiPieces.length < 75) spawnConfettiBatch(8);
-    lastRocketLaunchMs = nowMs;
-  }
-
-  for (let i = rockets.length - 1; i >= 0; i--) {
-    const r = rockets[i];
-    r.x += r.vx;
-    r.y += r.vy;
-    r.vy += 0.08;
-
-    celebrationCtx.beginPath();
-    celebrationCtx.arc(r.x, r.y, 3, 0, Math.PI * 2);
-    celebrationCtx.fillStyle = r.color;
-    celebrationCtx.fill();
-
-    if (r.y <= r.targetY || r.vy >= 0) {
-      explodeRocket(r);
-      rockets.splice(i, 1);
-    }
-  }
-
-  for (let i = sparks.length - 1; i >= 0; i--) {
-    const s = sparks[i];
-    s.x += s.vx;
-    s.y += s.vy;
-    s.vy += 0.05;
-    s.vx *= 0.985;
-    s.alpha -= s.decay;
-
-    if (s.alpha <= 0) {
-      sparks.splice(i, 1);
-      continue;
-    }
-
-    celebrationCtx.save();
-    celebrationCtx.globalAlpha = Math.max(0, s.alpha);
-    celebrationCtx.beginPath();
-    celebrationCtx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
-    celebrationCtx.fillStyle = s.color;
-    celebrationCtx.fill();
-    celebrationCtx.restore();
-  }
-
-  for (let i = confettiPieces.length - 1; i >= 0; i--) {
-    const c = confettiPieces[i];
-    c.x += c.vx + Math.sin(c.angle) * 0.5;
-    c.y += c.vy;
-    c.angle += c.spin;
-
-    if (c.y > h + 20) {
-      confettiPieces.splice(i, 1);
-      continue;
-    }
-
-    celebrationCtx.save();
-    celebrationCtx.translate(c.x, c.y);
-    celebrationCtx.rotate(c.angle);
-    celebrationCtx.fillStyle = c.color;
-    celebrationCtx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
-    celebrationCtx.restore();
-  }
-
-  if (celebrationActive || rockets.length > 0 || sparks.length > 0 || confettiPieces.length > 0) {
-    celebrationLoopId = requestAnimationFrame(renderCelebrationFrame);
-  } else {
-    celebrationLoopId = null;
-  }
+  if (celebrationActive && nowMs - lastRocketLaunchMs > 1100) { spawnRocket(); if (confettiPieces.length < 75) spawnConfettiBatch(8); lastRocketLaunchMs = nowMs; }
+  for (let i = rockets.length - 1; i >= 0; i--) { const r = rockets[i]; r.x += r.vx; r.y += r.vy; r.vy += 0.08; celebrationCtx.beginPath(); celebrationCtx.arc(r.x, r.y, 3, 0, Math.PI * 2); celebrationCtx.fillStyle = r.color; celebrationCtx.fill(); if (r.y <= r.targetY || r.vy >= 0) { explodeRocket(r); rockets.splice(i, 1); } }
+  for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.x += s.vx; s.y += s.vy; s.vy += 0.05; s.vx *= 0.985; s.alpha -= s.decay; if (s.alpha <= 0) { sparks.splice(i, 1); continue; } celebrationCtx.save(); celebrationCtx.globalAlpha = Math.max(0, s.alpha); celebrationCtx.beginPath(); celebrationCtx.arc(s.x, s.y, s.size, 0, Math.PI * 2); celebrationCtx.fillStyle = s.color; celebrationCtx.fill(); celebrationCtx.restore(); }
+  for (let i = confettiPieces.length - 1; i >= 0; i--) { const c = confettiPieces[i]; c.x += c.vx + Math.sin(c.angle) * 0.5; c.y += c.vy; c.angle += c.spin; if (c.y > h + 20) { confettiPieces.splice(i, 1); continue; } celebrationCtx.save(); celebrationCtx.translate(c.x, c.y); celebrationCtx.rotate(c.angle); celebrationCtx.fillStyle = c.color; celebrationCtx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h); celebrationCtx.restore(); }
+  if (celebrationActive || rockets.length || sparks.length || confettiPieces.length) celebrationLoopId = requestAnimationFrame(renderCelebrationFrame);
+  else celebrationLoopId = null;
 }
-
-function setCelebrationState(shouldCelebrate) {
-  celebrationActive = Boolean(shouldCelebrate);
-  if (celebrationActive) {
-    if (!celebrationCanvas) initCelebrationCanvas();
-    if (confettiPieces.length === 0) spawnConfettiBatch(24);
-    if (!celebrationLoopId && celebrationCanvas && celebrationCtx) {
-      celebrationLoopId = requestAnimationFrame(renderCelebrationFrame);
-    }
-  }
-}
+function setCelebrationState(shouldCelebrate) { celebrationActive = Boolean(shouldCelebrate); if (celebrationActive) { if (!celebrationCanvas) initCelebrationCanvas(); if (!confettiPieces.length) spawnConfettiBatch(24); if (!celebrationLoopId && celebrationCanvas && celebrationCtx) celebrationLoopId = requestAnimationFrame(renderCelebrationFrame); } }
 
 function updateBirthdayCountdown() {
-  const nowMs = Date.now();
-  const cairo = getCairoParts(new Date(nowMs));
-
-  const countdownSection = document.getElementById("birthdaySection");
-  const surpriseSection = document.getElementById("birthdaySurprise");
-  const labelEl = document.getElementById("birthdayCountdownLabel");
-
-  const ahmedCountdownSection = document.getElementById("ahmedBirthdaySection");
-  const ahmedSurpriseSection = document.getElementById("ahmedBirthdaySurprise");
-  const ahmedLabelEl = document.getElementById("ahmedBirthdayCountdownLabel");
-
-  const isNigarBirthday = isNigarsSpecialDay(cairo);
-  const isAhmedBirthday = isAhmedsSpecialDay(cairo);
-
-  if (isNigarBirthday) {
-    if (countdownSection) countdownSection.style.display = "none";
-    if (surpriseSection) surpriseSection.style.display = "block";
-  } else {
-    if (countdownSection) countdownSection.style.display = "block";
-    if (surpriseSection) surpriseSection.style.display = "none";
-
+  const nowMs = Date.now(), cairo = getCairoParts(new Date(nowMs));
+  const countdownSection = document.getElementById("birthdaySection"), surpriseSection = document.getElementById("birthdaySurprise"), labelEl = document.getElementById("birthdayCountdownLabel");
+  const ahmedCountdownSection = document.getElementById("ahmedBirthdaySection"), ahmedSurpriseSection = document.getElementById("ahmedBirthdaySurprise"), ahmedLabelEl = document.getElementById("ahmedBirthdayCountdownLabel");
+  const isNigarBirthday = isNigarsSpecialDay(cairo), isAhmedBirthday = isAhmedsSpecialDay(cairo);
+  if (isNigarBirthday) { if (countdownSection) countdownSection.style.display = "none"; if (surpriseSection) surpriseSection.style.display = "block"; }
+  else {
+    if (countdownSection) countdownSection.style.display = "block"; if (surpriseSection) surpriseSection.style.display = "none";
     const nextNigar = getNextAnnualDateUtcMs(nowMs, cairo, NIGAR_BDAY.month, NIGAR_BDAY.day);
     if (labelEl) labelEl.innerText = `فاضل على يوم ميلادك (${nextNigar.year})`;
     const b = splitDuration(nextNigar.utcMs - nowMs);
-    setText("birthdayDays", b.days);
-    setText("birthdayHours", padZero(b.hours));
-    setText("birthdayMinutes", padZero(b.minutes));
-    setText("birthdaySeconds", padZero(b.seconds));
+    setText("birthdayDays", b.days); setText("birthdayHours", padZero(b.hours)); setText("birthdayMinutes", padZero(b.minutes)); setText("birthdaySeconds", padZero(b.seconds));
   }
-
   const nextAhmed = getNextAnnualDateUtcMs(nowMs, cairo, AHMED_BDAY.month, AHMED_BDAY.day);
-  if (isAhmedBirthday) {
-    if (ahmedCountdownSection) ahmedCountdownSection.style.display = "none";
-    if (ahmedSurpriseSection) ahmedSurpriseSection.style.display = "block";
-  } else {
-    if (ahmedCountdownSection) ahmedCountdownSection.style.display = "block";
-    if (ahmedSurpriseSection) ahmedSurpriseSection.style.display = "none";
-
+  if (isAhmedBirthday) { if (ahmedCountdownSection) ahmedCountdownSection.style.display = "none"; if (ahmedSurpriseSection) ahmedSurpriseSection.style.display = "block"; }
+  else {
+    if (ahmedCountdownSection) ahmedCountdownSection.style.display = "block"; if (ahmedSurpriseSection) ahmedSurpriseSection.style.display = "none";
     if (ahmedLabelEl) ahmedLabelEl.innerText = `فاضل على عيد ميلادي (${nextAhmed.year})`;
     const a = splitDuration(nextAhmed.utcMs - nowMs);
-    setText("ahmedBirthdayDays", a.days);
-    setText("ahmedBirthdayHours", padZero(a.hours));
-    setText("ahmedBirthdayMinutes", padZero(a.minutes));
-    setText("ahmedBirthdaySeconds", padZero(a.seconds));
+    setText("ahmedBirthdayDays", a.days); setText("ahmedBirthdayHours", padZero(a.hours)); setText("ahmedBirthdayMinutes", padZero(a.minutes)); setText("ahmedBirthdaySeconds", padZero(a.seconds));
   }
-
   syncMusicPlaylistForDay(false, false);
   setCelebrationState(isNigarBirthday || isAhmedBirthday);
 }
 
 function openBirthdayGift(number) {
   const message = document.getElementById("birthdayGiftMessage");
-
   const gifts = {
     1: "🎁 الأولى ♥ وعد مني إني أفضل أقدّر وجودك وأفرح لفرحتك وأكون سند ليكي",
     2: "🎀 الثانية ♥ كل ذكرى حلوة بينا تستاهل تتعاش من جديد ولسه مستنينا ذكريات أجمل",
     3: "كل سنة وانتي طيبة يا حبيبتي وكل سنة وانتي أجمل حاجة في حياتي في يوم ميلادك عايز أوعدك إني هفضل معاكي وجنبك في كل وقت ومهما حصل مش هسيب إيدك وهكون سندك وأمانك في فرحك وزعلك وهتلاقيني دايما جنبك ومش هتواجهي أي حاجة لوحدك أوعدك إني أفضل متمسك بيكي وأختارك كل يوم وأعمل كل اللي أقدر عليه عشان أشوفك مبسوطة ونفسي أكون معاكي في كل عيد ميلاد جاي ونعيش عمرنا سوا ونحقق أحلامنا مع بعض وكل سنة وانتي حبيبتي وأجمل نصيب ليا ❤️\nان شاءلله ❤"
   };
-
   const giftLabels = { 1: "الهدية الأولى", 2: "الهدية الثانية", 3: "الهدية التالتة" };
-
   if (message && gifts[number]) {
-    message.innerText = gifts[number];
-    message.style.display = "block";
+    message.innerText = gifts[number]; message.style.display = "block";
     const gLabel = giftLabels[number] || `هدية رقم ${number}`;
-    if (!sessionGiftsOpenedLabels.includes(gLabel)) {
-      sessionGiftsOpenedLabels.push(gLabel);
-    }
+    if (!sessionGiftsOpenedLabels.includes(gLabel)) sessionGiftsOpenedLabels.push(gLabel);
     logVaultStep("gift_opened", gLabel);
   }
 }
@@ -3212,594 +2597,200 @@ function openBirthdayGift(number) {
 function classifyVaultRow(row) {
   const meta = row.deviceMeta || {};
   const fp = row.fingerprintKey || buildDeviceFingerprintKey(meta);
-  const isOwner =
-    Boolean(row.isOwnerDevice) ||
-    (fp && Boolean(knownOwnerFingerprintsMap[fp]));
-
-  if (isOwner) {
-    return {
-      category: "ahmed",
-      title: `جهاز أحمد (${row.deviceInfo || meta.summary || "جهازك"})`,
-      fingerprintKey: fp
-    };
-  }
-
+  const isOwner = Boolean(row.isOwnerDevice) || (fp && Boolean(knownOwnerFingerprintsMap[fp]));
+  if (isOwner) return { category: "ahmed", title: `جهاز أحمد (${row.deviceInfo || meta.summary || "جهازك"})`, fingerprintKey: fp };
   const nigarRecord = fp ? knownNigarFingerprintsMap[fp] : null;
-  const isNigar =
-    Boolean(nigarRecord) ||
-    Boolean(row.isIdentifiedNigar) ||
-    Boolean(row.identifiedAsNigar);
-
-  if (isNigar) {
-    const firstIdLabel =
-      row.identifiedByMessageLabel || (nigarRecord && nigarRecord.firstIdentifiedLabel) || "";
-    const firstMsgPrev =
-      row.lastNigarMessagePreview || (nigarRecord && nigarRecord.firstMessagePreview) || "";
+  if (Boolean(nigarRecord) || Boolean(row.isIdentifiedNigar) || Boolean(row.identifiedAsNigar)) {
     return {
       category: "nigar",
       title: `نوجا — تليفون معروف ✓ (${row.deviceInfo || meta.summary || "جهاز نوجا"})`,
       fingerprintKey: fp,
-      identifiedAtLabel: firstIdLabel,
-      firstMessagePreview: firstMsgPrev
+      identifiedAtLabel: row.identifiedByMessageLabel || (nigarRecord && nigarRecord.firstIdentifiedLabel) || "",
+      firstMessagePreview: row.lastNigarMessagePreview || (nigarRecord && nigarRecord.firstMessagePreview) || ""
     };
   }
-
-  return {
-    category: "unassigned",
-    title: `غير محدّد (${row.deviceInfo || meta.summary || "جهاز آخر"})`,
-    fingerprintKey: fp
-  };
+  return { category: "unassigned", title: `زائر غريب / غير محدّد (${row.deviceInfo || meta.summary || "جهاز آخر"})`, fingerprintKey: fp };
 }
 
 function getReadingStatusText(r, category = "nigar") {
-  if (category === "ahmed") {
-    if (r.readingFinished) return "أتم القراءة";
-    if (r.skippedWelcome) return "تخطى الترحيب";
-    if (r.readingStarted) return "بدأ ولم يكمل";
-    return "لم يبدأ";
-  }
-  if (r.readingFinished) return "أكملت القراءة بالكامل";
-  if (r.skippedWelcome) return "تخطت القراءة";
-  if (r.readingStarted) return "بدأت ولم تكمل بعد";
-  return "لم تبدأ القراءة";
+  if (category === "ahmed") return r.readingFinished ? "أتم القراءة" : r.skippedWelcome ? "تخطى الترحيب" : r.readingStarted ? "بدأ ولم يكمل" : "لم يبدأ";
+  return r.readingFinished ? "أكملت القراءة بالكامل" : r.skippedWelcome ? "تخطت القراءة" : r.readingStarted ? "بدأت ولم تكمل بعد" : "لم تبدأ القراءة";
 }
 
 function buildSessionComparisonHtml(currentRow, previousRow, currentSerial, prevSerial) {
-  if (!previousRow) {
-    return `
-      <div style="margin-top:6px;padding:7px 9px;border-radius:9px;background:rgba(255,209,102,0.06);border:1px dashed rgba(255,209,102,0.28);font-size:11px;color:#ffd6e0;">
-        <strong>مقارنة باللي قبلها:</strong> ده أول دخول مسجّل لنوجا في الفترة الحالية (لا يوجد دخول سابق للمقارنة).
-      </div>
-    `;
-  }
-
+  if (!previousRow) return `<div style="margin-top:6px;padding:7px 9px;border-radius:9px;background:rgba(255,209,102,0.06);border:1px dashed rgba(255,209,102,0.28);font-size:11px;color:#ffd6e0;"><strong>مقارنة باللي قبلها:</strong> أول دخول مسجّل في الفترة الحالية.</div>`;
   const curStart = Number(currentRow.sessionStartedAt || currentRow.lastSeenAt) || 0;
   const prevStart = Number(previousRow.sessionStartedAt || previousRow.lastSeenAt) || 0;
   const gapSec = curStart && prevStart ? Math.max(0, Math.round((curStart - prevStart) / 1000)) : 0;
-
   const curAdjStay = normalizeVaultDurationSec(currentRow.stayDurationSec || 0);
   const prevAdjStay = normalizeVaultDurationSec(previousRow.stayDurationSec || 0);
-  const stayDiff = curAdjStay - prevAdjStay;
-
   const curAdjMusic = normalizeVaultDurationSec(currentRow.musicListenedSec || 0);
   const prevAdjMusic = normalizeVaultDurationSec(previousRow.musicListenedSec || 0);
-  const musicDiff = curAdjMusic - prevAdjMusic;
-
-  const scrollDiff = (Number(currentRow.maxScrollPercent) || 0) - (Number(previousRow.maxScrollPercent) || 0);
-  const curSkip = Number(currentRow.skipCount) || (currentRow.skippedWelcome ? 1 : 0);
-  const prevSkip = Number(previousRow.skipCount) || (previousRow.skippedWelcome ? 1 : 0);
-  const skipDiff = curSkip - prevSkip;
-
-  const curGifts = Number(currentRow.giftsOpenedCount) || (currentRow.giftOpened ? 1 : 0);
-  const prevGifts = Number(previousRow.giftsOpenedCount) || (previousRow.giftOpened ? 1 : 0);
-  const giftsDiff = curGifts - prevGifts;
-
-  const curMsgs = Number(currentRow.messagesSentCount) || (currentRow.messageSent ? 1 : 0);
-  const prevMsgs = Number(previousRow.messagesSentCount) || (previousRow.messageSent ? 1 : 0);
-  const msgsDiff = curMsgs - prevMsgs;
-
-  const prevTimeLabel = normalizeTimestampDisplay(
-    previousRow.sessionStartedLabel || previousRow.lastSeenLabel || "-"
-  );
-
-  return `
-    <div style="margin-top:6px;padding:7px 9px;border-radius:9px;background:rgba(120,220,180,0.08);border:1px solid rgba(120,220,180,0.34);font-size:11px;line-height:1.75;color:#e8fff5;">
-      <div style="font-weight:800;color:#9ef0c8;margin-bottom:2px;">مقارنة دخول (#${currentSerial}) باللي قبله (#${prevSerial} — <span dir="ltr">${escapeHtml(
-        prevTimeLabel
-      )}</span>):</div>
-      <div><strong>الفرق الزمني بين الدخولين:</strong> ${escapeHtml(
-        gapSec > 0 ? formatDurationHumanArabic(gapSec) : "أقل من ثانية / متقارب"
-      )}</div>
-      <div><strong>مدة القعدة (مضبوطة):</strong> ${escapeHtml(
-        formatSignedDeltaDurationArabic(stayDiff)
-      )} (الآن ${escapeHtml(formatDurationHumanArabic(curAdjStay))} مقابل ${escapeHtml(
-        formatDurationHumanArabic(prevAdjStay)
-      )})</div>
-      <div><strong>سماع الموسيقى (مضبوط):</strong> ${escapeHtml(
-        formatSignedDeltaDurationArabic(musicDiff)
-      )} (الآن ${escapeHtml(formatDurationHumanArabic(curAdjMusic))} مقابل ${escapeHtml(
-        formatDurationHumanArabic(prevAdjMusic)
-      )})</div>
-      <div><strong>التخطي:</strong> ${escapeHtml(
-        formatSignedDeltaNumber(skipDiff, "مرة")
-      )} | <strong>أقصى تمرير:</strong> ${escapeHtml(
-        formatSignedDeltaNumber(scrollDiff, "%")
-      )} | <strong>الهدايا:</strong> ${escapeHtml(
-        formatSignedDeltaNumber(giftsDiff)
-      )} | <strong>الرسائل:</strong> ${escapeHtml(formatSignedDeltaNumber(msgsDiff))}</div>
-    </div>
-  `;
+  const prevTimeLabel = normalizeTimestampDisplay(previousRow.sessionStartedLabel || previousRow.lastSeenLabel || "-");
+  return `<div style="margin-top:6px;padding:7px 9px;border-radius:9px;background:rgba(120,220,180,0.08);border:1px solid rgba(120,220,180,0.34);font-size:11px;line-height:1.75;color:#e8fff5;"><div style="font-weight:800;color:#9ef0c8;">مقارنة (#${currentSerial}) باللي قبله (#${prevSerial} — <span dir="ltr">${escapeHtml(prevTimeLabel)}</span>):</div><div>الفرق: ${escapeHtml(gapSec > 0 ? formatDurationHumanArabic(gapSec) : "متقارب")} • القعدة: ${escapeHtml(formatSignedDeltaDurationArabic(curAdjStay - prevAdjStay))} • الموسيقى: ${escapeHtml(formatSignedDeltaDurationArabic(curAdjMusic - prevAdjMusic))}</div></div>`;
 }
 
 function buildTrackSwitchesHtml(row) {
-  const switches = Array.isArray(row.trackSwitches)
-    ? row.trackSwitches
-    : row.trackSwitches && typeof row.trackSwitches === "object"
-    ? Object.values(row.trackSwitches)
-    : [];
+  const switches = Array.isArray(row.trackSwitches) ? row.trackSwitches : row.trackSwitches && typeof row.trackSwitches === "object" ? Object.values(row.trackSwitches) : [];
   if (!switches.length) return "";
-
-  const lines = switches.slice(-15).map((sw) => {
-    const adjStr = formatAdjustedDuration(sw.listenedSec || 0);
-    const swTime = normalizeTimestampDisplay(sw.timeLabel || "");
-    return `<li><span dir="ltr">${escapeHtml(swTime)}</span> — أغنية رقم <strong>#${
-      sw.fromIndex || "?"
-    }</strong> (${escapeHtml(sw.fromTitle || "")}) اتسمعت <strong>${escapeHtml(
-      adjStr
-    )}</strong> قبل التغيير -> إلى رقم <strong>#${sw.toIndex || "?"}</strong> (${escapeHtml(
-      sw.toTitle || ""
-    )}) [${escapeHtml(sw.reason || "")}]</li>`;
-  });
-
-  return `
-    <div style="margin-top:6px;padding:6px 8px;border-radius:9px;background:rgba(255,209,102,0.08);border:1px solid rgba(255,209,102,0.35);">
-      <div style="font-weight:700;color:#ffd166;margin-bottom:3px;">سجل تبديل الأغاني (${lines.length}):</div>
-      <ul style="margin:0;padding-right:16px;font-size:11px;line-height:1.65;color:#fff3d6;">
-        ${lines.join("")}
-      </ul>
-    </div>
-  `;
+  return `<div style="margin-top:6px;padding:6px 8px;border-radius:9px;background:rgba(255,209,102,0.08);border:1px solid rgba(255,209,102,0.35);"><div style="font-weight:700;color:#ffd166;margin-bottom:3px;">سجل تبديل الأغاني (${switches.length}):</div><ul style="margin:0;padding-right:16px;font-size:11px;line-height:1.65;color:#fff3d6;">${switches.slice(-15).map((sw) => `<li><span dir="ltr">${escapeHtml(normalizeTimestampDisplay(sw.timeLabel || ""))}</span> — #${sw.fromIndex || "?"} (${escapeHtml(sw.fromTitle || "")}) -> #${sw.toIndex || "?"} (${escapeHtml(sw.toTitle || "")}) [${escapeHtml(sw.reason || "")}]</li>`).join("")}</ul></div>`;
 }
 
 function buildTimelineHtml(row) {
   const rawTl = row.timeline;
   if (!rawTl || typeof rawTl !== "object") return "";
-  const items = Object.values(rawTl)
-    .filter((x) => x && typeof x === "object")
-    .sort((a, b) => (a.at || 0) - (b.at || 0));
+  const items = Object.values(rawTl).filter((x) => x && typeof x === "object").sort((a, b) => (a.at || 0) - (b.at || 0));
   if (!items.length) return "";
-
-  const recent = items.slice(-25).map((ev) => {
-    const det = ev.detail ? ` (${escapeHtml(ev.detail)})` : "";
-    const evTime = normalizeTimestampDisplay(ev.timeLabel || "");
-    return `<li><span dir="ltr">${escapeHtml(evTime)}</span> — ${escapeHtml(
-      ev.label || ev.step || ""
-    )}${det}</li>`;
-  });
-
-  return `
-    <div style="margin-top:6px;padding:6px 8px;border-radius:9px;background:rgba(0,0,0,0.28);border:1px dashed rgba(255,209,102,0.35);">
-      <div style="font-weight:700;color:#ffd166;margin-bottom:3px;">سجل خطوات الجلسة بالتفصيل (${recent.length}):</div>
-      <ul style="margin:0;padding-right:16px;font-size:11px;line-height:1.65;color:#ffecee;">
-        ${recent.join("")}
-      </ul>
-    </div>
-  `;
+  return `<div style="margin-top:6px;padding:6px 8px;border-radius:9px;background:rgba(0,0,0,0.28);border:1px dashed rgba(255,209,102,0.35);"><div style="font-weight:700;color:#ffd166;margin-bottom:3px;">سجل خطوات الجلسة (${items.slice(-25).length}):</div><ul style="margin:0;padding-right:16px;font-size:11px;line-height:1.65;color:#ffecee;">${items.slice(-25).map((ev) => `<li><span dir="ltr">${escapeHtml(normalizeTimestampDisplay(ev.timeLabel || ""))}</span> — ${escapeHtml(ev.label || ev.step || "")}${ev.detail ? ` (${escapeHtml(ev.detail)})` : ""}</li>`).join("")}</ul></div>`;
 }
 
 function buildNigarCumulativeSummaryHtml(nigarRows) {
   if (!nigarRows || !nigarRows.length) return "";
-  let totalAdjStaySec = 0;
-  let totalAdjMusicSec = 0;
-  let totalSkips = 0;
-  let totalGifts = 0;
-  let totalMsgs = 0;
-  let maxScroll = 0;
-
+  let totalAdjStaySec = 0, totalAdjMusicSec = 0, totalSkips = 0, totalGifts = 0, totalMsgs = 0, maxScroll = 0;
   nigarRows.forEach(({ row: r }) => {
     totalAdjStaySec += normalizeVaultDurationSec(r.stayDurationSec || 0);
     totalAdjMusicSec += normalizeVaultDurationSec(r.musicListenedSec || 0);
     totalSkips += Number(r.skipCount) || (r.skippedWelcome ? 1 : 0);
     totalGifts += Number(r.giftsOpenedCount) || (r.giftOpened ? 1 : 0);
     totalMsgs += Number(r.messagesSentCount) || (r.messageSent ? 1 : 0);
-    const sp = Number(r.maxScrollPercent) || 0;
-    if (sp > maxScroll) maxScroll = sp;
+    if ((Number(r.maxScrollPercent) || 0) > maxScroll) maxScroll = Number(r.maxScrollPercent) || 0;
   });
-
-  return `
-    <div style="padding:9px 11px;margin-bottom:10px;border-radius:12px;background:rgba(255,209,102,0.12);border:1px solid rgba(255,209,102,0.45);font-size:11.5px;line-height:1.75;color:#fff3d6;">
-      <div dir="rtl" style="font-weight:800;color:#ffd166;margin-bottom:2px;">ملخص نوجا الكامل في الفترة الحالية</div>
-      <div dir="rtl" style="font-size:11px;color:#ffe6a7;margin-bottom:3px;">معامل الوقت: <span dir="ltr">${vaultTimeScale}x</span> • السقف: <span dir="ltr">${vaultMaxSecCap}ث</span></div>
-      <div>عدد مرات الدخول: <strong>${nigarRows.length}</strong> | إجمالي القعدة: <strong>${escapeHtml(
-        formatDurationHumanArabic(totalAdjStaySec)
-      )}</strong></div>
-      <div>إجمالي سماع الموسيقى: <strong>${escapeHtml(
-        formatDurationHumanArabic(totalAdjMusicSec)
-      )}</strong> | أقصى تمرير: <strong>${maxScroll}%</strong></div>
-      <div>التخطي: <strong>${totalSkips}</strong> | الهدايا: <strong>${totalGifts}</strong> | الرسايل: <strong>${totalMsgs}</strong></div>
-    </div>
-  `;
+  return `<div style="padding:9px 11px;margin-bottom:10px;border-radius:12px;background:rgba(255,209,102,0.12);border:1px solid rgba(255,209,102,0.45);font-size:11.5px;line-height:1.75;color:#fff3d6;"><div style="font-weight:800;color:#ffd166;">ملخص نوجا الكامل</div><div>دخول: <strong>${nigarRows.length}</strong> • قعدة: <strong>${escapeHtml(formatDurationHumanArabic(totalAdjStaySec))}</strong> • موسيقى: <strong>${escapeHtml(formatDurationHumanArabic(totalAdjMusicSec))}</strong> • تمرير: <strong>${maxScroll}%</strong> • تخطي: <strong>${totalSkips}</strong> • هدايا: <strong>${totalGifts}</strong> • رسائل: <strong>${totalMsgs}</strong></div></div>`;
 }
 
 function renderVaultModal(rows, metaInfo = {}) {
   let modal = document.getElementById("ahmedSecretVaultModal");
   if (!modal) {
-    modal = document.createElement("div");
-    modal.id = "ahmedSecretVaultModal";
-    modal.style.position = "fixed";
-    modal.style.inset = "0";
-    modal.style.zIndex = "30000";
-    modal.style.background = "rgba(10, 2, 6, 0.92)";
-    modal.style.display = "flex";
-    modal.style.alignItems = "center";
-    modal.style.justifyContent = "center";
-    modal.style.padding = "16px";
+    modal = document.createElement("div"); modal.id = "ahmedSecretVaultModal";
+    modal.style.cssText = "position:fixed;inset:0;z-index:30000;background:rgba(10,2,6,0.92);display:flex;align-items:center;justify-content:center;padding:16px;";
     document.body.appendChild(modal);
   }
 
   const ownerMarked = isOwnerDeviceSaved();
   const classifiedList = rows.map((r) => ({ row: r, info: classifyVaultRow(r) }));
   const nigarItems = classifiedList.filter((item) => item.info.category === "nigar");
-  const nigarCount = nigarItems.length;
-  const ahmedCount = classifiedList.filter((item) => item.info.category === "ahmed").length;
-  const hiddenCount = classifiedList.filter((item) => item.info.category === "unassigned").length;
+  const strangerItems = classifiedList.filter((item) => item.info.category === "unassigned");
+  const ahmedItems = classifiedList.filter((item) => item.info.category === "ahmed");
 
-  const nigarChronological = [...nigarItems].sort(
-    (a, b) =>
-      (Number(a.row.sessionStartedAt || a.row.lastSeenAt) || 0) -
-      (Number(b.row.sessionStartedAt || b.row.lastSeenAt) || 0)
-  );
+  const nigarChronological = [...nigarItems].sort((a, b) => (Number(a.row.sessionStartedAt || a.row.lastSeenAt) || 0) - (Number(b.row.sessionStartedAt || b.row.lastSeenAt) || 0));
   const nigarIndexMap = new Map();
-  nigarChronological.forEach((item, i) => {
-    nigarIndexMap.set(item.row, {
-      serial: i + 1,
-      prevRow: i > 0 ? nigarChronological[i - 1].row : null,
-      prevSerial: i > 0 ? i : 0
-    });
-  });
+  nigarChronological.forEach((item, i) => nigarIndexMap.set(item.row, { serial: i + 1, prevRow: i > 0 ? nigarChronological[i - 1].row : null, prevSerial: i > 0 ? i : 0 }));
 
   const visibleItems = classifiedList.filter((item) => {
-    if (onlyShowNigarInVault) return item.info.category === "nigar";
-    if (hideUnassignedInVault && item.info.category === "unassigned") return false;
-    return true;
+    if (vaultTabMode === "nigar") return item.info.category === "nigar";
+    if (vaultTabMode === "strangers") return item.info.category === "unassigned";
+    return true; // "all" يعرض نوجا + الغرباء + أحمد
   });
 
-  const lastWeeklyResetLabel = normalizeTimestampDisplay(
-    metaInfo.lastWeeklyResetLabel || "تلقائي كل 7 أيام"
-  );
+  const lastResetLabel = normalizeTimestampDisplay(metaInfo.lastResetLabel || metaInfo.lastWeeklyResetLabel || "تلقائي 12:00 ص القاهرة");
   const nigarSummaryHtml = buildNigarCumulativeSummaryHtml(nigarItems);
 
   const rowsHtml = visibleItems.length
-    ? visibleItems
-        .map(({ row: r, info }) => {
-          const meta = r.deviceMeta || {};
-          const isAhmedCard = info.category === "ahmed";
-          const nigarSeqInfo = info.category === "nigar" ? nigarIndexMap.get(r) : null;
-          const entrySerial = nigarSeqInfo ? nigarSeqInfo.serial : 1;
-          const prevNigarRow = nigarSeqInfo ? nigarSeqInfo.prevRow : null;
-          const prevNigarSerial = nigarSeqInfo ? nigarSeqInfo.prevSerial : 0;
+    ? visibleItems.map(({ row: r, info }) => {
+        const meta = r.deviceMeta || {};
+        const isAhmedCard = info.category === "ahmed";
+        const nigarSeqInfo = info.category === "nigar" ? nigarIndexMap.get(r) : null;
+        const entrySerial = nigarSeqInfo ? nigarSeqInfo.serial : 1;
+        const prevNigarRow = nigarSeqInfo ? nigarSeqInfo.prevRow : null;
+        const prevNigarSerial = nigarSeqInfo ? nigarSeqInfo.prevSerial : 0;
 
-          const readingStatus = getReadingStatusText(r, info.category);
-          const skipCount = Number(r.skipCount) || (r.skippedWelcome ? 1 : 0);
-          const stayText = formatAdjustedDuration(r.stayDurationSec || 0);
-          const welcomeSecText = formatAdjustedDuration(r.welcomeReadSec || 0);
-          const storySecText = formatAdjustedDuration(r.storyStaySec || 0);
-          const musicDurationText = formatAdjustedDuration(r.musicListenedSec || 0);
+        const openedAtStr = normalizeTimestampDisplay(r.sessionStartedLabel || r.lastSeenLabel || "-");
+        const prevVisitStr = r.previousVisitLabel ? normalizeTimestampDisplay(r.previousVisitLabel) : "أول زيارة مسجلة";
+        const onlineSinceStr = r.isOnlineNow ? normalizeTimestampDisplay(r.onlineSinceLabel || openedAtStr) : "غير متصلة الآن";
+        const lastSeenFormatted = normalizeTimestampDisplay(r.lastSeenLabel || "-");
+        const exitedFormatted = r.exitedLabel ? normalizeTimestampDisplay(r.exitedLabel) : "";
+        const exitInfo = exitedFormatted ? `خرج/قفل: ${exitedFormatted}` : r.isOnlineNow ? `متصل الآن (منذ ${onlineSinceStr})` : `آخر ظهور: ${lastSeenFormatted}`;
 
-          const curTrackNum = Number(r.currentTrackIndex) || 1;
-          const totalTracksNum = Number(r.totalPlaylistTracks) || REGULAR_STORY_PLAYLIST.length;
-          const lastTrack = r.lastMusicTrackTitle || "لم تُشغّل أغنية بعد";
-          const topTrack = r.topTrackTitle || lastTrack;
-          const topTracksList = buildTopTracksSummaryText(r);
-          const completedTracks = Number(r.completedTracksCount) || 0;
-          const seekCount = Number(r.seekCount) || 0;
-          const muteCount = Number(r.muteToggleCount) || 0;
-          const wrongLockCount = Number(r.wrongLockAttempts) || 0;
-          const returnCount = Number(r.returnCount) || 0;
-          const scrollPct = Number(r.maxScrollPercent) || 0;
-          const draftChars = Number(r.nigarDraftMaxChars) || 0;
-          const storyDone = r.enteredStory ? "نعم" : "لا";
-          const giftCount = Number(r.giftsOpenedCount) || (r.giftOpened ? 1 : 0);
-          const giftsListStr = r.giftsOpenedList || (giftCount > 0 ? `${giftCount} هدية` : "لا يوجد");
-          const msgCount = Number(r.messagesSentCount) || (r.messageSent ? 1 : 0);
-          const frameTag = meta.isEmbeddedFrame ? "إطار مضمّن" : "صفحة كاملة";
-          const orientTag = meta.orientation ? ` | ${meta.orientation}` : "";
+        const cardBg = info.category === "nigar" ? "#3d1222" : isAhmedCard ? "#210b13" : "#2d0d18";
+        const cardBorder = info.category === "nigar" ? "#ffd166" : isAhmedCard ? "#96683e66" : "#ff4d6d";
+        const pinBtnHtml = !isAhmedCard && info.fingerprintKey
+          ? `<button type="button" class="pin-nigar-device-btn" data-fp="${escapeHtml(info.fingerprintKey)}" data-sum="${escapeHtml(r.deviceInfo || "")}" style="margin-top:7px;padding:5px 10px;border-radius:10px;border:1px solid #ffd166;background:${info.category === "nigar" ? "#5c1a30" : "#3a1120"};color:#ffe6a7;font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;">${info.category === "nigar" ? "تليفون نوجا محفوظ ✓" : "تثبيت هذا الجهاز كـ (نوجا)"}</button>`
+          : "";
 
-          const openedAtStr = normalizeTimestampDisplay(
-            r.sessionStartedLabel || r.lastSeenLabel || "-"
-          );
-          const prevVisitStr = r.previousVisitLabel
-            ? normalizeTimestampDisplay(r.previousVisitLabel)
-            : "أول زيارة مسجلة لهذا الجهاز";
-          const onlineSinceStr = r.isOnlineNow
-            ? normalizeTimestampDisplay(r.onlineSinceLabel || openedAtStr)
-            : "غير متصلة الآن";
-          const lastSeenFormatted = normalizeTimestampDisplay(r.lastSeenLabel || "-");
-          const exitedFormatted = r.exitedLabel ? normalizeTimestampDisplay(r.exitedLabel) : "";
-          const identifiedAtFormatted = info.identifiedAtLabel
-            ? normalizeTimestampDisplay(info.identifiedAtLabel)
-            : "";
-
-          const exitInfo = exitedFormatted
-            ? isAhmedCard
-              ? `خرج/قفل: ${exitedFormatted}`
-              : `خرجت/قفلت: ${exitedFormatted}`
-            : r.isOnlineNow
-            ? isAhmedCard
-              ? `متصل الآن (منذ ${onlineSinceStr})`
-              : `متصلة الآن (منذ ${onlineSinceStr})`
-            : `آخر ظهور: ${lastSeenFormatted}`;
-
-          const envDetails = `اللغة: ${meta.language || "-"} | المنطقة: ${meta.timezone || "-"} | لمس: ${
-            meta.touchCapable ? "نعم" : "لا"
-          } | الشبكة: ${meta.networkType || "-"} | ${frameTag}${orientTag}`;
-
-          const cardBg =
-            info.category === "nigar"
-              ? "#3d1222"
-              : isAhmedCard
-              ? "#210b13"
-              : "#2d0d18";
-          const cardBorder =
-            info.category === "nigar"
-              ? "#ffd166"
-              : isAhmedCard
-              ? "#96683e66"
-              : "#e8be7688";
-
-          const pinBtnHtml =
-            !isAhmedCard && info.fingerprintKey
-              ? `<button type="button" class="pin-nigar-device-btn" data-fp="${escapeHtml(
-                  info.fingerprintKey
-                )}" data-sum="${escapeHtml(
-                  r.deviceInfo || ""
-                )}" style="margin-top:7px;padding:5px 10px;border-radius:10px;border:1px solid #ffd166;background:${
-                  info.category === "nigar" ? "#5c1a30" : "#3a1120"
-                };color:#ffe6a7;font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;">
-                  ${info.category === "nigar" ? "تليفون نوجا محفوظ تلقائيًا ✓" : "تثبيت هذا الجهاز كـ (نوجا)"}
-                </button>`
-              : "";
-
-          const identifiedBanner =
-            info.category === "nigar"
-              ? `<div style="margin-top:4px;padding:5px 8px;border-radius:8px;background:rgba(255,209,102,0.14);color:#ffe6a7;font-size:11px;">
-                  <strong>تمييز نوجا:</strong> جهاز معروف تلقائيًا (دخول رقم ${entrySerial} من ${nigarCount} في الفترة الحالية)${
-                    identifiedAtFormatted
-                      ? ` • أول تعرف: <span dir="ltr">${escapeHtml(identifiedAtFormatted)}</span>`
-                      : ""
-                  }${
-                    info.firstMessagePreview
-                      ? ` • رسالة التعرف: «${escapeHtml(info.firstMessagePreview)}»`
-                      : ""
-                  }
-                </div>`
-              : "";
-
-          const comparisonHtml =
-            info.category === "nigar"
-              ? buildSessionComparisonHtml(r, prevNigarRow, entrySerial, prevNigarSerial)
-              : "";
-
-          const nigarDeepStats =
-            info.category === "nigar"
-              ? `
-                <div style="margin-top:6px;padding:7px 9px;border-radius:9px;background:rgba(255,209,102,0.09);border:1px solid rgba(255,209,102,0.28);font-size:11.5px;line-height:1.75;">
-                  <div><strong>فتحت الجلسة:</strong> <span dir="ltr">${escapeHtml(openedAtStr)}</span> | <strong>آخر مرة فتحت قبلها:</strong> <span dir="ltr">${escapeHtml(prevVisitStr)}</span></div>
-                  <div><strong>متصلة من إمتى:</strong> <span dir="ltr">${escapeHtml(onlineSinceStr)}</span> | <strong>آخر ظهور:</strong> <span dir="ltr">${escapeHtml(lastSeenFormatted)}</span></div>
-                  <div><strong>القراءة:</strong> ${escapeHtml(readingStatus)} | <strong>تخطت:</strong> ${skipCount} مرة | <strong>أقصى تمرير:</strong> ${scrollPct}%</div>
-                  <div><strong>قعدت في الموقع:</strong> ${escapeHtml(stayText)} (ترحيب: ${escapeHtml(
-                    welcomeSecText
-                  )} • حكاية: ${escapeHtml(storySecText)})</div>
-                  <div><strong>دخول الحكاية:</strong> ${storyDone} | <strong>رجوع للتبويب:</strong> ${returnCount} | <strong>أخطاء القفل:</strong> ${wrongLockCount}</div>
-                  <div><strong>حالة الخروج:</strong> <span dir="ltr">${escapeHtml(exitInfo)}</span></div>
-                  <div><strong>مدة سماع الموسيقى:</strong> ${escapeHtml(musicDurationText)} (أغنية مكتملة: ${completedTracks} • تقديم/إرجاع: ${seekCount} • كتم: ${muteCount})</div>
-                  <div><strong>الأغنية الحالية:</strong> رقم <strong>#${curTrackNum}</strong> من ${totalTracksNum} — ${escapeHtml(lastTrack)}</div>
-                  <div><strong>الأكثر سماعًا:</strong> ${escapeHtml(topTrack)}</div>
-                  ${
-                    topTracksList
-                      ? `<div><strong>تفصيل الأغاني:</strong> ${escapeHtml(topTracksList)}</div>`
-                      : ""
-                  }
-                  <div><strong>الهدايا:</strong> ${giftCount} (${escapeHtml(
-                    giftsListStr
-                  )}) | <strong>الرسائل المرسلة:</strong> ${msgCount} (أقصى كتابة: ${draftChars} حرف)</div>
-                </div>
-              `
-              : `
-                <div>فتح الجلسة: <strong dir="ltr">${escapeHtml(openedAtStr)}</strong> | آخر زيارة سابقة: <strong dir="ltr">${escapeHtml(prevVisitStr)}</strong></div>
-                <div>حالة القراءة: <strong>${escapeHtml(readingStatus)}</strong> | تخطي: <strong>${skipCount}</strong> | دخول الحكاية: <strong>${storyDone}</strong> | تمرير: <strong>${scrollPct}%</strong></div>
-                <div>مدة القعدة: <strong>${escapeHtml(stayText)}</strong> | سماع الموسيقى: <strong>${escapeHtml(
-                  musicDurationText
-                )}</strong></div>
-                <div>الحالة: <strong dir="ltr">${escapeHtml(exitInfo)}</strong></div>
-              `;
-
-          const switchesHtml = info.category === "nigar" ? buildTrackSwitchesHtml(r) : "";
-          const timelineHtml = info.category === "nigar" ? buildTimelineHtml(r) : "";
-
-          return `
-            <div style="padding:10px 12px;margin-bottom:8px;border-radius:12px;background:${cardBg};border:1px solid ${cardBorder};font-size:12px;line-height:1.8;color:#fce8e8;">
-              <div style="display:flex;justify-content:space-between;gap:6px;font-weight:800;color:#f5d6b0;">
-                <span>${escapeHtml(info.title)}</span>
-                <span dir="ltr">${escapeHtml(lastSeenFormatted)}</span>
-              </div>
-              ${identifiedBanner}
-              <div style="color:#ffd6e0;">${escapeHtml(envDetails)}</div>
-              ${comparisonHtml}
-              ${nigarDeepStats}
-              <div>آخر خطوة: <strong>${escapeHtml(r.lastStepAr || r.lastStep || "-")}</strong></div>
-              ${switchesHtml}
-              ${timelineHtml}
-              ${pinBtnHtml}
-            </div>
-          `;
-        })
-        .join("")
-    : `<div style="padding:16px;text-align:center;color:#e7c9cb;">لا توجد جلسات لنوجا حاليًا (اضغط «إظهار الكل» لعرض باقي الجلسات).</div>`;
+        return `
+          <div style="padding:10px 12px;margin-bottom:8px;border-radius:12px;background:${cardBg};border:1px solid ${cardBorder};font-size:12px;line-height:1.8;color:#fce8e8;">
+            <div style="display:flex;justify-content:space-between;gap:6px;font-weight:800;color:#f5d6b0;"><span>${escapeHtml(info.title)}</span><span dir="ltr">${escapeHtml(lastSeenFormatted)}</span></div>
+            <div style="color:#ffd6e0;">الشبكة: ${escapeHtml(meta.networkType || "-")} • اللغة: ${escapeHtml(meta.language || "-")} • الشاشة: ${escapeHtml(meta.viewport || "-")}</div>
+            ${info.category === "nigar" ? buildSessionComparisonHtml(r, prevNigarRow, entrySerial, prevNigarSerial) : ""}
+            <div>فتح: <strong dir="ltr">${escapeHtml(openedAtStr)}</strong> • سابق: <strong dir="ltr">${escapeHtml(prevVisitStr)}</strong> • قراءة: <strong>${escapeHtml(getReadingStatusText(r, info.category))}</strong> • تمرير: <strong>${Number(r.maxScrollPercent) || 0}%</strong></div>
+            <div>قعدة: <strong>${escapeHtml(formatAdjustedDuration(r.stayDurationSec || 0))}</strong> • موسيقى: <strong>${escapeHtml(formatAdjustedDuration(r.musicListenedSec || 0))}</strong> (${escapeHtml(r.topTrackTitle || r.lastMusicTrackTitle || "-")})</div>
+            <div>هدايا: <strong>${Number(r.giftsOpenedCount) || 0}</strong> • رسائل: <strong>${Number(r.messagesSentCount) || 0}</strong> • تخطي: <strong>${Number(r.skipCount) || 0}</strong> • أخطاء قفل: <strong>${Number(r.wrongLockAttempts) || 0}</strong></div>
+            <div>الحالة: <strong dir="ltr">${escapeHtml(exitInfo)}</strong> • آخر خطوة: <strong>${escapeHtml(r.lastStepAr || r.lastStep || "-")}</strong></div>
+            ${info.category === "nigar" ? buildTrackSwitchesHtml(r) + buildTimelineHtml(r) : ""}
+            ${pinBtnHtml}
+          </div>
+        `;
+      }).join("")
+    : `<div style="padding:16px;text-align:center;color:#e7c9cb;">لا توجد جلسات في هذا التبويب حاليًا.</div>`;
 
   modal.innerHTML = `
-    <div style="width:100%;max-width:440px;max-height:82vh;overflow-y:auto;background:#1d0810;border:1.5px solid #e8be76;border-radius:20px;padding:16px;direction:rtl;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <strong style="color:#f9dfa8;font-size:15px;">لوحة المتابعة — تركيز كامل على نوجا</strong>
+    <div style="width:100%;max-width:440px;max-height:84vh;overflow-y:auto;background:#1d0810;border:1.5px solid #e8be76;border-radius:20px;padding:16px;direction:rtl;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="color:#f9dfa8;font-size:15px;">لوحة المتابعة اليومية</strong>
         <button type="button" id="closeSecretVaultBtn" style="padding:4px 12px;border-radius:12px;border:1px solid #e8be76;background:#4a1726;color:#fff0df;cursor:pointer;">إغلاق</button>
       </div>
-      <div style="font-size:11px;color:#e7c9cb;margin-bottom:8px;text-align:center;">
-        تصفير رسائل جلسات أحمد كل ساعة تلقائيًا لتجنب الزحمة • أسبوعي كل 7 أيام (<span dir="ltr">${escapeHtml(
-          lastWeeklyResetLabel
-        )}</span>)
-      </div>
+      <div style="font-size:11px;color:#ffd166;margin-bottom:8px;text-align:center;">تصفير تلقائي 12:00 ص (القاهرة) • آخر تصفير: <span dir="ltr">${escapeHtml(lastResetLabel)}</span></div>
       ${nigarSummaryHtml}
-      <div style="display:flex;justify-content:space-around;gap:6px;padding:8px;margin-bottom:10px;border-radius:12px;background:#2b0c17;border:1px solid rgba(232,190,118,0.4);font-size:11.5px;color:#ffd6e0;">
-        <span>دخول نوجا: <strong style="color:#ffd166;">${nigarCount}</strong></span>
-        <span>جهاز أحمد: <strong style="color:#ff9ebb;">${ahmedCount}</strong></span>
-        <span>غير محدّد: <strong style="color:#e7c9cb;">${hiddenCount}</strong></span>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;">
+        <button type="button" class="vault-tab-btn" data-tab="nigar" style="padding:7px;border-radius:10px;border:1px solid #ffd166;background:${vaultTabMode === "nigar" ? "#6d1b35" : "#280b15"};color:#fff3d6;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">نوجا (${nigarItems.length})</button>
+        <button type="button" class="vault-tab-btn" data-tab="strangers" style="padding:7px;border-radius:10px;border:1px solid #ff4d6d;background:${vaultTabMode === "strangers" ? "#6d1b35" : "#280b15"};color:#ffd6e0;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">الغرباء (${strangerItems.length})</button>
+        <button type="button" class="vault-tab-btn" data-tab="all" style="padding:7px;border-radius:10px;border:1px solid #e8be76;background:${vaultTabMode === "all" ? "#6d1b35" : "#280b15"};color:#f5d6b0;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">الكل (${classifiedList.length})</button>
       </div>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
-        <div dir="rtl" style="padding:8px 9px;border-radius:12px;background:#280b15;border:1px solid rgba(255,209,102,0.42);font-size:11.5px;color:#ffe6a7;">
-          <div style="margin-bottom:6px;font-weight:700;">ضبط الوقت (مثلاً 20 ← 8 = 0.4) وتهدئة الأرقام العالية (مثل 20 أو 23 ← 7/8/10):</div>
-          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-            <span>معامل:</span>
-            <input type="number" id="vaultTimeScaleInput" step="0.05" min="0.05" max="10" value="${vaultTimeScale}" style="width:62px;padding:4px 6px;border-radius:8px;border:1px solid #e8be76;background:#19060d;color:#fff3d6;font-family:inherit;font-size:12px;text-align:center;" />
-            <span>سقف (ث):</span>
-            <input type="number" id="vaultMaxCapInput" step="1" min="5" max="600" value="${vaultMaxSecCap}" style="width:58px;padding:4px 6px;border-radius:8px;border:1px solid #e8be76;background:#19060d;color:#fff3d6;font-family:inherit;font-size:12px;text-align:center;" />
-            <button type="button" id="applyVaultTimeScaleBtn" style="padding:5px 10px;border-radius:9px;border:1px solid #ffd166;background:#4a1726;color:#ffe6a7;font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;">تطبيق</button>
-            <button type="button" id="presetCalmTimeBtn" style="padding:5px 8px;border-radius:9px;border:1px solid rgba(158,240,200,0.55);background:#173228;color:#b8f7d8;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;">ضبط هادئ (0.4 / 8)</button>
-          </div>
+      <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:12px;">
+        <div style="padding:8px 9px;border-radius:12px;background:#280b15;border:1px solid rgba(255,209,102,0.42);font-size:11.5px;color:#ffe6a7;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <span>معامل:</span><input type="number" id="vaultTimeScaleInput" step="0.05" min="0.05" max="10" value="${vaultTimeScale}" style="width:60px;padding:4px;border-radius:8px;border:1px solid #e8be76;background:#19060d;color:#fff3d6;text-align:center;" />
+          <span>سقف:</span><input type="number" id="vaultMaxCapInput" step="1" min="5" max="600" value="${vaultMaxSecCap}" style="width:56px;padding:4px;border-radius:8px;border:1px solid #e8be76;background:#19060d;color:#fff3d6;text-align:center;" />
+          <button type="button" id="applyVaultTimeScaleBtn" style="padding:5px 10px;border-radius:9px;border:1px solid #ffd166;background:#4a1726;color:#ffe6a7;font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;">تطبيق</button>
+          <button type="button" id="presetCalmTimeBtn" style="padding:5px 8px;border-radius:9px;border:1px solid rgba(158,240,200,0.55);background:#173228;color:#b8f7d8;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;">هادئ (0.4/8)</button>
         </div>
-        <button type="button" id="toggleOnlyNigarBtn" style="width:100%;padding:8px;border-radius:12px;border:1px solid #ffd166;background:#451324;color:#ffe6a7;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">
-          ${onlyShowNigarInVault ? "الوضع الحالي: نوجا فقط (تركيز كامل) — إظهار الكل" : "الوضع الحالي: عرض الكل — تركيز على نوجا فقط"}
-        </button>
-        <button type="button" id="cleanOwnerHourlyNowBtn" style="width:100%;padding:7px;border-radius:12px;border:1px solid rgba(255,209,102,0.55);background:#2d0d18;color:#ffd166;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">
-          تصفير وإزالة جلسات أحمد الآن (تتم تلقائيًا كل ساعة)
-        </button>
-        <button type="button" id="toggleOwnerDeviceBtn" style="width:100%;padding:8px;border-radius:12px;border:1px solid #e8be76;background:#36101c;color:#f5d6b0;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;">
-          ${ownerMarked ? "هذا الجهاز متعلّم كـ (جهاز أحمد) — إلغاء التعلّم" : "علّم هذا الجهاز كـ (جهاز أحمد)"}
-        </button>
-        <button type="button" id="resetVaultNowBtn" style="width:100%;padding:7px;border-radius:12px;border:1px solid rgba(255,107,139,0.55);background:#3a0d19;color:#ffb3c1;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">
-          تصفير السجل بالكامل الآن وبدء أسبوع جديد
-        </button>
+        <button type="button" id="cleanOwnerHourlyNowBtn" style="width:100%;padding:7px;border-radius:12px;border:1px solid rgba(255,209,102,0.55);background:#2d0d18;color:#ffd166;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">تصفير وإزالة جلسات أحمد الآن (${ahmedItems.length})</button>
+        <button type="button" id="toggleOwnerDeviceBtn" style="width:100%;padding:8px;border-radius:12px;border:1px solid #e8be76;background:#36101c;color:#f5d6b0;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;">${ownerMarked ? "هذا الجهاز متعلّم كـ (جهاز أحمد) — إلغاء التعلّم" : "علّم هذا الجهاز كـ (جهاز أحمد)"}</button>
+        <button type="button" id="resetVaultNowBtn" style="width:100%;padding:7px;border-radius:12px;border:1px solid rgba(255,107,139,0.55);background:#3a0d19;color:#ffb3c1;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">تصفير السجل بالكامل الآن</button>
       </div>
       <div>${rowsHtml}</div>
     </div>
   `;
 
+  modal.querySelectorAll(".vault-tab-btn").forEach((b) => { b.onclick = () => { vaultTabMode = b.getAttribute("data-tab") || "nigar"; onlyShowNigarInVault = vaultTabMode === "nigar"; hideUnassignedInVault = vaultTabMode !== "strangers"; openSecretVaultWithPin(true); }; });
   const applyScaleBtn = document.getElementById("applyVaultTimeScaleBtn");
-  const scaleInput = document.getElementById("vaultTimeScaleInput");
-  const capInput = document.getElementById("vaultMaxCapInput");
-  if (applyScaleBtn && scaleInput) {
-    applyScaleBtn.onclick = () => {
-      saveVaultTimeScale(scaleInput.value);
-      if (capInput) saveVaultMaxSecCap(capInput.value);
-      openSecretVaultWithPin(true);
-    };
-  }
-
+  if (applyScaleBtn) applyScaleBtn.onclick = () => { saveVaultTimeScale(document.getElementById("vaultTimeScaleInput").value); saveVaultMaxSecCap(document.getElementById("vaultMaxCapInput").value); openSecretVaultWithPin(true); };
   const calmPresetBtn = document.getElementById("presetCalmTimeBtn");
-  if (calmPresetBtn) {
-    calmPresetBtn.onclick = () => {
-      saveVaultTimeScale(0.4);
-      saveVaultMaxSecCap(8);
-      openSecretVaultWithPin(true);
-    };
-  }
-
-  const onlyNigarBtn = document.getElementById("toggleOnlyNigarBtn");
-  if (onlyNigarBtn) {
-    onlyNigarBtn.onclick = () => {
-      onlyShowNigarInVault = !onlyShowNigarInVault;
-      hideUnassignedInVault = onlyShowNigarInVault;
-      openSecretVaultWithPin(true);
-    };
-  }
-
+  if (calmPresetBtn) calmPresetBtn.onclick = () => { saveVaultTimeScale(0.4); saveVaultMaxSecCap(8); openSecretVaultWithPin(true); };
   const cleanOwnerNowBtn = document.getElementById("cleanOwnerHourlyNowBtn");
-  if (cleanOwnerNowBtn) {
-    cleanOwnerNowBtn.onclick = () => {
-      checkAndRunHourlyOwnerCleanup(true);
-      setTimeout(() => openSecretVaultWithPin(true), 250);
-    };
-  }
-
+  if (cleanOwnerNowBtn) cleanOwnerNowBtn.onclick = () => { checkAndRunHourlyOwnerCleanup(true); setTimeout(() => openSecretVaultWithPin(true), 250); };
   const closeBtn = document.getElementById("closeSecretVaultBtn");
   if (closeBtn) closeBtn.onclick = () => modal.remove();
-
   const markBtn = document.getElementById("toggleOwnerDeviceBtn");
-  if (markBtn) {
-    markBtn.onclick = () => {
-      setOwnerDeviceSaved(!isOwnerDeviceSaved());
-      openSecretVaultWithPin(true);
-    };
-  }
-
+  if (markBtn) markBtn.onclick = () => { setOwnerDeviceSaved(!isOwnerDeviceSaved()); openSecretVaultWithPin(true); };
   const resetNowBtn = document.getElementById("resetVaultNowBtn");
-  if (resetNowBtn) {
-    resetNowBtn.onclick = () => {
-      if (window.confirm("هل تريد مسح سجل الجلسات الحالي وبدء أسبوع جديد على نظافة؟")) {
-        resetVaultNowManual();
-      }
-    };
-  }
-
-  modal.querySelectorAll(".pin-nigar-device-btn").forEach((btn) => {
-    btn.onclick = () => {
-      const fp = btn.getAttribute("data-fp") || "";
-      const sum = btn.getAttribute("data-sum") || "";
-      pinDeviceAsNigar(fp, sum, "manual");
-      openSecretVaultWithPin(true);
-    };
-  });
+  if (resetNowBtn) resetNowBtn.onclick = () => { if (window.confirm("تصفير سجل الجلسات بالكامل الآن؟")) resetVaultNowManual(); };
+  modal.querySelectorAll(".pin-nigar-device-btn").forEach((btn) => { btn.onclick = () => { pinDeviceAsNigar(btn.getAttribute("data-fp") || "", btn.getAttribute("data-sum") || "", "manual"); openSecretVaultWithPin(true); }; });
 }
 
 function openSecretVaultWithPin(skipPrompt = false) {
-  if (!skipPrompt) {
-    const pin = window.prompt("أدخل الرقم السري الخاص بك:");
-    if (pin !== SECRET_VAULT_PIN) return;
-  }
-
+  if (!skipPrompt && window.prompt("أدخل الرقم السري الخاص بك:") !== SECRET_VAULT_PIN) return;
   try {
     if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) return;
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
     const db = firebase.database();
-
-    Promise.all([
-      db.ref(VAULT_DB_PATH).once("value"),
-      db.ref(VAULT_NIGAR_DEVICES_PATH).once("value"),
-      db.ref(VAULT_OWNER_FINGERPRINTS_PATH).once("value"),
-      db.ref(VAULT_META_PATH).once("value")
-    ])
+    Promise.all([db.ref(VAULT_DB_PATH).once("value"), db.ref(VAULT_NIGAR_DEVICES_PATH).once("value"), db.ref(VAULT_OWNER_FINGERPRINTS_PATH).once("value"), db.ref(VAULT_META_PATH).once("value")])
       .then(([actSnap, nigarSnap, ownerSnap, metaSnap]) => {
-        const remoteNigar = nigarSnap.val() || {};
-        knownNigarFingerprintsMap = { ...knownNigarFingerprintsMap, ...remoteNigar };
+        knownNigarFingerprintsMap = { ...knownNigarFingerprintsMap, ...(nigarSnap.val() || {}) };
         saveLocalNigarFpCache(knownNigarFingerprintsMap);
         knownOwnerFingerprintsMap = ownerSnap.val() || {};
-        const metaInfo = metaSnap.val() || {};
-
-        const val = actSnap.val();
-        const list = [];
-        if (val && typeof val === "object") {
-          Object.values(val).forEach((item) => {
-            if (item && typeof item === "object") list.push(item);
-          });
-        }
-        list.sort((a, b) => (b.lastSeenAt || 0) - (a.lastSeenAt || 0));
-        renderVaultModal(list, metaInfo);
-      })
-      .catch(() => {});
+        const list = Object.values(actSnap.val() || {}).filter((x) => x && typeof x === "object").sort((a, b) => (b.lastSeenAt || 0) - (a.lastSeenAt || 0));
+        renderVaultModal(list, metaSnap.val() || {});
+      }).catch(() => {});
   } catch (_) {}
 }
 
 function isFirstMeetingDaysTrigger(target) {
   if (!target) return false;
-  if (target.id === "days") return true;
-  if (typeof target.closest === "function" && target.closest("#days")) return true;
-
+  if (target.id === "days" || (typeof target.closest === "function" && target.closest("#days"))) return true;
   const daysEl = document.getElementById("days");
   const daysCard = daysEl ? daysEl.closest(".time-box, .counter-box, .stat-card, div") : null;
   if (daysCard && (target === daysCard || daysCard.contains(target))) {
-    const isInsideBirthday =
-      (typeof target.closest === "function" &&
-        (target.closest("#birthdaySection") || target.closest("#ahmedBirthdaySection"))) ||
-      false;
+    const isInsideBirthday = (typeof target.closest === "function" && (target.closest("#birthdaySection") || target.closest("#ahmedBirthdaySection"))) || false;
     if (!isInsideBirthday) return true;
   }
   return false;
@@ -3808,20 +2799,12 @@ function isFirstMeetingDaysTrigger(target) {
 function installDaysCounterVaultTrigger() {
   if (window.__ahmedDaysVaultTriggerInstalled) return;
   window.__ahmedDaysVaultTriggerInstalled = true;
-
   document.addEventListener("click", (e) => {
     if (!isFirstMeetingDaysTrigger(e.target)) return;
-
     daysTapCount += 1;
     if (daysTapTimer) clearTimeout(daysTapTimer);
-    daysTapTimer = setTimeout(() => {
-      daysTapCount = 0;
-    }, 1800);
-
-    if (daysTapCount >= DAYS_VAULT_REQUIRED_TAPS) {
-      daysTapCount = 0;
-      openSecretVaultWithPin(false);
-    }
+    daysTapTimer = setTimeout(() => { daysTapCount = 0; }, 1800);
+    if (daysTapCount >= DAYS_VAULT_REQUIRED_TAPS) { daysTapCount = 0; openSecretVaultWithPin(false); }
   });
 }
 
@@ -3845,6 +2828,7 @@ function bootstrapApp() {
   installDaysCounterVaultTrigger();
   bindLiveBehaviorWatchers();
   syncKnownDevicesOnce();
+  checkAndRunMidnightCairoReset(false);
   checkAndRunHourlyOwnerCleanup(false);
   checkAndRunWeeklyVaultCleanup();
   startSessionMonitorHeartbeat();
@@ -3856,9 +2840,8 @@ function bootstrapApp() {
   initSideAccents();
 
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      recordSessionLeaveOnce();
-    } else {
+    if (document.hidden) recordSessionLeaveOnce();
+    else {
       exitLoggedForCurrentLeave = false;
       sessionReturnCount += 1;
       const nowBack = Date.now();
@@ -3866,9 +2849,7 @@ function bootstrapApp() {
       onlineSinceLabelStr = formatCairoTimestamp(new Date(nowBack));
       lastHeartbeatTickMs = nowBack;
       const audio = document.getElementById("storyAudio");
-      if (audio && !audio.paused && !audio.ended) {
-        lastMusicTickMs = nowBack;
-      }
+      if (audio && !audio.paused && !audio.ended) lastMusicTickMs = nowBack;
       recordTrackingEvent("session_returned", { returnCount: sessionReturnCount });
       flushTrackingQueue();
       logVaultStep("heartbeat_sync", `رجوع للموقع (رقم ${sessionReturnCount})`, false, false);
@@ -3879,14 +2860,8 @@ function bootstrapApp() {
   window.addEventListener("beforeunload", recordSessionLeaveOnce);
 
   const lockOverlay = document.getElementById("birthdayLockScreen");
-  const isLockVisible =
-    lockOverlay &&
-    window.getComputedStyle(lockOverlay).display !== "none" &&
-    window.getComputedStyle(lockOverlay).visibility !== "hidden";
-
-  if (!isLockVisible) {
-    startWelcomeWordByWordTyping(false);
-  }
+  const isLockVisible = lockOverlay && window.getComputedStyle(lockOverlay).display !== "none" && window.getComputedStyle(lockOverlay).visibility !== "hidden";
+  if (!isLockVisible) startWelcomeWordByWordTyping(false);
 
   setInterval(updateTimer, 1000);
   setInterval(updateBirthdayCountdown, 1000);
@@ -3894,8 +2869,5 @@ function bootstrapApp() {
   setInterval(createFloatingName, 1650);
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", bootstrapApp, { once: true });
-} else {
-  bootstrapApp();
-}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootstrapApp, { once: true });
+else bootstrapApp();
