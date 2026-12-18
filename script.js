@@ -31,6 +31,13 @@ const LOCAL_LAST_VISIT_CACHE_KEY = "ahmed_nigar_last_visit_cache_v1";
 const LOCAL_TIME_SCALE_KEY = "ahmed_nigar_vault_time_scale_v1";
 const LOCAL_MAX_CAP_KEY = "ahmed_nigar_vault_max_cap_v1";
 
+// طبقة التتبع المتقدمة المنفصلة (لا تمس ahmed_nigar_messages أو ahmed_nigar_activity)
+const TRACKING_EVENTS_DB_PATH = "ahmed_nigar_tracking_events";
+const TRACKING_QUEUE_STORAGE_KEY = "ahmed_nigar_tracking_queue_v1";
+const TRACKING_SEEN_IDS_STORAGE_KEY = "ahmed_nigar_tracking_seen_ids_v1";
+const TRACKING_MAX_QUEUE_SIZE = 250;
+const TRACKING_FLUSH_INTERVAL_MS = 8000;
+
 // ضبط الوقت: 0.4 يحوّل مثلاً 20 إلى 8، وسقف 10 يهدّي الأرقام العالية (مثل 20 أو 23) إلى نطاق هادئ (حتى 10)
 const DEFAULT_VAULT_TIME_SCALE = 0.4;
 const DEFAULT_VAULT_MAX_SEC_CAP = 10;
@@ -91,6 +98,244 @@ let lastListenedTrackTitle = "";
 let exitLoggedForCurrentLeave = false;
 let disconnectHookedSessionId = "";
 let previousVisitCapturedForSession = false;
+
+// حالة التتبع التفصيلي للأقسام والأخطاء والمنع من التكرار
+let trackingFlushing = false;
+let trackingErrorsCount = 0;
+let trackingSectionTimeSec = {
+  lock: 0,
+  welcome: 0,
+  story: 0,
+  gifts: 0,
+  messages: 0
+};
+let trackingSectionMaxScroll = {
+  lock: 0,
+  welcome: 0,
+  story: 0,
+  gifts: 0,
+  messages: 0
+};
+let trackingLastScrollBucketReported = -1;
+let trackingSeenEventIdsSet = loadTrackingSeenEventIds();
+let trackingErrorWatchersInstalled = false;
+
+function loadTrackingSeenEventIds() {
+  try {
+    const raw = sessionStorage.getItem(TRACKING_SEEN_IDS_STORAGE_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(arr) ? arr.slice(-400) : []);
+  } catch (_) {
+    return new Set();
+  }
+}
+
+function persistTrackingSeenEventIds() {
+  try {
+    const arr = Array.from(trackingSeenEventIdsSet).slice(-400);
+    sessionStorage.setItem(TRACKING_SEEN_IDS_STORAGE_KEY, JSON.stringify(arr));
+  } catch (_) {}
+}
+
+function loadTrackingQueue() {
+  try {
+    const raw = localStorage.getItem(TRACKING_QUEUE_STORAGE_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveTrackingQueue(arr) {
+  try {
+    const bounded = Array.isArray(arr) ? arr.slice(-TRACKING_MAX_QUEUE_SIZE) : [];
+    localStorage.setItem(TRACKING_QUEUE_STORAGE_KEY, JSON.stringify(bounded));
+  } catch (_) {}
+}
+
+function getActiveSiteSectionName() {
+  try {
+    const lockEl = document.getElementById("birthdayLockScreen");
+    if (lockEl) {
+      const st = window.getComputedStyle(lockEl);
+      if (st.display !== "none" && st.visibility !== "hidden" && parseFloat(st.opacity || "1") > 0.1) {
+        return "lock";
+      }
+    }
+    const welcomeEl = document.getElementById("welcomeNoteScreen");
+    if (welcomeEl) {
+      const st = window.getComputedStyle(welcomeEl);
+      if (st.display !== "none" && st.visibility !== "hidden" && parseFloat(st.opacity || "1") > 0.1) {
+        return "welcome";
+      }
+    }
+    const msgInput = document.getElementById("nigarMessageInput") || document.getElementById("ahmedMessageInput");
+    if (msgInput && document.activeElement === msgInput) {
+      return "messages";
+    }
+    const giftMsg = document.getElementById("birthdayGiftMessage");
+    if (giftMsg && window.getComputedStyle(giftMsg).display !== "none") {
+      const rect = giftMsg.getBoundingClientRect();
+      if (rect.top < window.innerHeight && rect.bottom > 0) return "gifts";
+    }
+    return "story";
+  } catch (_) {
+    return "story";
+  }
+}
+
+function updateSectionScrollPercentages() {
+  try {
+    const welcomeEl = document.getElementById("welcomeNoteScreen");
+    if (welcomeEl && welcomeEl.scrollHeight > welcomeEl.clientHeight) {
+      const wPct = Math.min(
+        100,
+        Math.round(((welcomeEl.scrollTop + welcomeEl.clientHeight) / welcomeEl.scrollHeight) * 100)
+      );
+      if (wPct > trackingSectionMaxScroll.welcome) trackingSectionMaxScroll.welcome = wPct;
+    }
+
+    const docEl = document.documentElement;
+    const bodyEl = document.body;
+    const scrollTop = window.scrollY || (docEl && docEl.scrollTop) || (bodyEl && bodyEl.scrollTop) || 0;
+    const scrollHeight = Math.max(
+      (docEl && docEl.scrollHeight) || 0,
+      (bodyEl && bodyEl.scrollHeight) || 0
+    );
+    const clientHeight = window.innerHeight || (docEl && docEl.clientHeight) || 0;
+    if (scrollHeight > clientHeight && clientHeight > 0) {
+      const pct = Math.min(100, Math.round(((scrollTop + clientHeight) / scrollHeight) * 100));
+      const sec = getActiveSiteSectionName();
+      if (pct > (trackingSectionMaxScroll[sec] || 0)) {
+        trackingSectionMaxScroll[sec] = pct;
+      }
+      if (storyUnlockedByReading && pct > trackingSectionMaxScroll.story) {
+        trackingSectionMaxScroll.story = pct;
+      }
+    }
+  } catch (_) {}
+}
+
+function recordTrackingEvent(eventType, details = {}, dedupeKey = "") {
+  try {
+    const nowMs = Date.now();
+    const sid = getVaultSessionId();
+    const deviceMeta = collectDetailedDeviceFingerprint();
+    const cleanType = String(eventType || "unknown").replace(/[.#$/[\]]/g, "_");
+    const eventId =
+      dedupeKey ||
+      `${sid}_${cleanType}_${nowMs}_${Math.random().toString(36).slice(2, 7)}`;
+
+    if (trackingSeenEventIdsSet.has(eventId)) return;
+    trackingSeenEventIdsSet.add(eventId);
+    persistTrackingSeenEventIds();
+
+    const activeSection = getActiveSiteSectionName();
+    updateSectionScrollPercentages();
+
+    const eventRecord = {
+      eventId,
+      sessionId: sid,
+      eventType: cleanType,
+      section: activeSection,
+      isOwnerDevice: Boolean(isOwnerDeviceSaved()),
+      isIdentifiedNigar: Boolean(isCurrentDeviceKnownNigar(deviceMeta)),
+      fingerprintKey: deviceMeta.fingerprintKey || "",
+      deviceSummary: deviceMeta.summary || "",
+      at: nowMs,
+      timeLabel: formatCairoTimestamp(new Date(nowMs)),
+      scrollPercent: Math.round(sessionMaxScrollPercent || 0),
+      sectionScrollMap: { ...trackingSectionMaxScroll },
+      sectionTimeMap: {
+        lock: Math.round(trackingSectionTimeSec.lock || 0),
+        welcome: Math.round(trackingSectionTimeSec.welcome || 0),
+        story: Math.round(trackingSectionTimeSec.story || 0),
+        gifts: Math.round(trackingSectionTimeSec.gifts || 0),
+        messages: Math.round(trackingSectionTimeSec.messages || 0)
+      },
+      trackIndex: (currentTrackIndex || 0) + 1,
+      trackTitle:
+        (STORY_PLAYLIST && STORY_PLAYLIST[currentTrackIndex] && STORY_PLAYLIST[currentTrackIndex].title) ||
+        lastListenedTrackTitle ||
+        "",
+      details: details && typeof details === "object" ? details : { value: String(details || "") }
+    };
+
+    const queue = loadTrackingQueue();
+    queue.push(eventRecord);
+    saveTrackingQueue(queue);
+    flushTrackingQueue();
+  } catch (_) {}
+}
+
+function flushTrackingQueue() {
+  if (trackingFlushing) return;
+  try {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) return;
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+
+    const queue = loadTrackingQueue();
+    if (!queue.length) return;
+
+    trackingFlushing = true;
+    const db = firebase.database();
+    const batch = queue.slice(0, 25);
+    const remaining = queue.slice(25);
+
+    const writes = batch.map((ev) => {
+      const safeKey = String(ev.eventId || Date.now()).replace(/[.#$/[\]]/g, "_");
+      return db.ref(`${TRACKING_EVENTS_DB_PATH}/${ev.sessionId || "unknown"}/${safeKey}`).set(ev);
+    });
+
+    Promise.all(writes)
+      .then(() => {
+        saveTrackingQueue(remaining);
+      })
+      .catch(() => {})
+      .finally(() => {
+        trackingFlushing = false;
+      });
+  } catch (_) {
+    trackingFlushing = false;
+  }
+}
+
+function installTrackingErrorWatchers() {
+  if (trackingErrorWatchersInstalled) return;
+  trackingErrorWatchersInstalled = true;
+
+  try {
+    window.addEventListener("error", (ev) => {
+      trackingErrorsCount += 1;
+      recordTrackingEvent(
+        "runtime_error",
+        {
+          message: String((ev && ev.message) || ""),
+          filename: String((ev && ev.filename) || ""),
+          lineno: Number((ev && ev.lineno) || 0),
+          colno: Number((ev && ev.colno) || 0)
+        },
+        `err_${getVaultSessionId()}_${trackingErrorsCount}_${String((ev && ev.message) || "").slice(0, 24)}`
+      );
+    });
+
+    window.addEventListener("unhandledrejection", (ev) => {
+      trackingErrorsCount += 1;
+      const reason = ev && ev.reason;
+      const msg =
+        typeof reason === "string"
+          ? reason
+          : (reason && (reason.message || String(reason))) || "unhandled_rejection";
+      recordTrackingEvent(
+        "promise_rejection",
+        { message: msg.slice(0, 240) },
+        `rej_${getVaultSessionId()}_${trackingErrorsCount}_${msg.slice(0, 24)}`
+      );
+    });
+  } catch (_) {}
+}
 
 function loadVaultTimeScale() {
   try {
@@ -617,6 +862,7 @@ function recordTrackSwitchEvent(fromIdx, toIdx, reasonLabel, listenedSecBeforeSw
 
   const detailStr = `من #${entry.fromIndex} (${entry.fromTitle}) بعد ${entry.listenedSec}ث -> إلى #${entry.toIndex} (${entry.toTitle}) [${entry.reason}]`;
   logVaultStep("music_interacted", detailStr, true, false);
+  recordTrackingEvent("track_switch", entry);
 }
 
 function updateCurrentScrollMetrics() {
@@ -635,6 +881,7 @@ function updateCurrentScrollMetrics() {
         )
       );
       if (pct > sessionMaxScrollPercent) sessionMaxScrollPercent = pct;
+      if (pct > trackingSectionMaxScroll.welcome) trackingSectionMaxScroll.welcome = pct;
     }
 
     const docEl = document.documentElement;
@@ -649,6 +896,13 @@ function updateCurrentScrollMetrics() {
     if (scrollHeight > clientHeight && clientHeight > 0) {
       const docPct = Math.min(100, Math.round(((scrollTop + clientHeight) / scrollHeight) * 100));
       if (docPct > sessionMaxScrollPercent) sessionMaxScrollPercent = docPct;
+      const activeSec = getActiveSiteSectionName();
+      if (docPct > (trackingSectionMaxScroll[activeSec] || 0)) {
+        trackingSectionMaxScroll[activeSec] = docPct;
+      }
+      if (storyUnlockedByReading && docPct > trackingSectionMaxScroll.story) {
+        trackingSectionMaxScroll.story = docPct;
+      }
     } else if (storyUnlockedByReading && sessionMaxScrollPercent < 15) {
       sessionMaxScrollPercent = 15;
     }
@@ -662,6 +916,11 @@ function flushActiveDurations(nowMs = Date.now()) {
   if (!docHidden) {
     const dtSec = Math.max(0, Math.min(30, (nowMs - lastHeartbeatTickMs) / 1000));
     sessionTotalActiveSec += dtSec;
+
+    const activeSecName = getActiveSiteSectionName();
+    if (Object.prototype.hasOwnProperty.call(trackingSectionTimeSec, activeSecName)) {
+      trackingSectionTimeSec[activeSecName] += dtSec;
+    }
 
     if (storyUnlockedByReading) {
       storyStaySec += dtSec;
@@ -1009,6 +1268,10 @@ function logVaultStep(stepName, extraDetail = "", recordTimeline = true, isExiti
         })
         .catch(() => {});
     }
+
+    if (stepName !== "heartbeat_sync") {
+      recordTrackingEvent(stepName, { detail: extraDetail || "", isExitingNow: Boolean(isExitingNow) });
+    }
   } catch (_) {}
 }
 
@@ -1017,11 +1280,13 @@ function recordSessionLeaveOnce() {
   exitLoggedForCurrentLeave = true;
   flushActiveDurations(Date.now());
   logVaultStep("session_exited", "قفل/مغادرة الموقع", true, true);
+  flushTrackingQueue();
 }
 
 function startSessionMonitorHeartbeat() {
   setInterval(() => {
     checkAndRunHourlyOwnerCleanup(false);
+    flushTrackingQueue();
     if (typeof document !== "undefined" && document.hidden) return;
     flushActiveDurations(Date.now());
     const sid = getVaultSessionId();
@@ -1041,11 +1306,24 @@ function startSessionMonitorHeartbeat() {
       logVaultStep("heartbeat_sync", "", false, false);
     }
   }, HEARTBEAT_INTERVAL_MS);
+
+  setInterval(() => {
+    flushTrackingQueue();
+  }, TRACKING_FLUSH_INTERVAL_MS);
 }
 
 function bindLiveBehaviorWatchers() {
   const trackScroll = () => {
     updateCurrentScrollMetrics();
+    const bucket = Math.floor((sessionMaxScrollPercent || 0) / 25) * 25;
+    if (bucket >= 25 && bucket > trackingLastScrollBucketReported) {
+      trackingLastScrollBucketReported = bucket;
+      recordTrackingEvent(
+        "scroll_milestone",
+        { bucketPercent: bucket, maxScrollPercent: sessionMaxScrollPercent },
+        `scroll_${getVaultSessionId()}_${bucket}`
+      );
+    }
   };
   window.addEventListener("scroll", trackScroll, { passive: true });
   window.addEventListener("resize", trackScroll, { passive: true });
@@ -1061,6 +1339,7 @@ function bindLiveBehaviorWatchers() {
       const len = (nigarInput.value || "").trim().length;
       if (len > sessionNigarDraftMaxChars) {
         sessionNigarDraftMaxChars = len;
+        recordTrackingEvent("nigar_draft_progress", { draftChars: len });
       }
     });
   }
@@ -1068,10 +1347,13 @@ function bindLiveBehaviorWatchers() {
   window.addEventListener("online", () => {
     onlineSinceAtMs = Date.now();
     onlineSinceLabelStr = formatCairoTimestamp(new Date(onlineSinceAtMs));
+    recordTrackingEvent("network_online", { onlineSinceLabel: onlineSinceLabelStr });
+    flushTrackingQueue();
     logVaultStep("heartbeat_sync", "رجوع الشبكة", false, false);
   });
   window.addEventListener("offline", () => {
     flushActiveDurations(Date.now());
+    recordTrackingEvent("network_offline", { at: Date.now() });
   });
 }
 
@@ -1461,15 +1743,9 @@ function keepWelcomeViewSmoothIfUntouched() {
 }
 
 function getRandomTopThreeTrackIndex() {
-  const poolSize = Math.min(3, STORY_PLAYLIST.length);
+  const poolSize = Math.min(4, STORY_PLAYLIST.length);
   if (poolSize <= 0) return 0;
-  if (poolSize === 1) return 0;
-  if (poolSize === 2) return Math.random() < 0.5 ? 1 : 0;
-
-  const roll = Math.random();
-  if (roll < 0.5) return 1;
-  if (roll < 0.75) return 0;
-  return 2;
+  return Math.floor(Math.random() * poolSize);
 }
 
 function startFirstWelcomeMusic() {
@@ -1893,6 +2169,7 @@ function splitDuration(ms) {
 const REGULAR_STORY_PLAYLIST = [
   { title: "يااجمل حلم ❤ حبك رزق _تامر عاشور", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/Albumaty.Com_tamr_aashwr_hbk_rzk.mp3" },
   { title: "حبيبي يا _محمد فؤاد", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/02.Habibi_Ya.MP3" },
+  { title: "انا لحبيبى - فيروز", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/86ZW81qn.mp3" },
   { title: "بحس بيه_ رامي صبري", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/09.Bahess_Beeh.mp3" },
   { title: "أنا بعشقه — شاهيناز ضياء", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio/main/esm3.com.199873.mp3" },
   { title: "بيت كبير _ تامر عاشور", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/m224415.mp3" },
@@ -2103,6 +2380,11 @@ function playCurrentTrack(isAutoTrigger = false) {
           (STORY_PLAYLIST[currentTrackIndex] && STORY_PLAYLIST[currentTrackIndex].title) || "";
         if (titleNow) lastListenedTrackTitle = titleNow;
         lastMusicTickMs = Date.now();
+        recordTrackingEvent("track_play_started", {
+          isAutoTrigger: Boolean(isAutoTrigger),
+          trackIndex: currentTrackIndex + 1,
+          trackTitle: titleNow
+        });
         logVaultStep("heartbeat_sync", "", false);
       })
       .catch(() => {
@@ -2131,6 +2413,11 @@ function togglePlayPause() {
     userPausedManually = true;
     audio.pause();
     updatePlayPauseButton();
+    recordTrackingEvent("track_paused", {
+      trackIndex: currentTrackIndex + 1,
+      trackTitle: STORY_PLAYLIST[currentTrackIndex]?.title || "",
+      positionSec: Math.round(Number(audio.currentTime) || 0)
+    });
     logVaultStep("music_interacted", `إيقاف #${currentTrackIndex + 1}: ${STORY_PLAYLIST[currentTrackIndex]?.title || ""}`);
   }
 }
@@ -2158,10 +2445,12 @@ function toggleMute() {
     lastSavedVolume = audio.volume;
     audio.muted = true;
     updateVolumeUI();
+    recordTrackingEvent("track_muted", { muted: true });
     logVaultStep("music_interacted", "كتم الصوت");
   } else {
     const restoreVol = lastSavedVolume > 0 ? lastSavedVolume : DEFAULT_SWEET_VOLUME;
     applySweetVolume(audio, restoreVol);
+    recordTrackingEvent("track_muted", { muted: false, volume: restoreVol });
     logVaultStep("music_interacted", "فك كتم الصوت");
   }
 }
@@ -2220,6 +2509,11 @@ function initMusicPlayer() {
   audio.addEventListener("ended", () => {
     flushActiveDurations(Date.now());
     sessionCompletedTracksCount += 1;
+    recordTrackingEvent("track_completed", {
+      trackIndex: currentTrackIndex + 1,
+      trackTitle: STORY_PLAYLIST[currentTrackIndex]?.title || lastListenedTrackTitle || "",
+      completedTracksCount: sessionCompletedTracksCount
+    });
     if (isNigarDayTrackActive) {
       loadTrack(0, true, "انتهت وأُعيدت");
       return;
@@ -2230,6 +2524,12 @@ function initMusicPlayer() {
   audio.addEventListener("error", () => {
     flushActiveDurations(Date.now());
     updatePlayPauseButton();
+    trackingErrorsCount += 1;
+    recordTrackingEvent("audio_error", {
+      trackIndex: currentTrackIndex + 1,
+      src: String(audio.currentSrc || audio.src || ""),
+      code: Number((audio.error && audio.error.code) || 0)
+    });
   });
 
   if (seekBar) {
@@ -2295,6 +2595,7 @@ function initMusicPlayer() {
           audio.currentTime = targetTime;
         } catch (_) {}
         sessionSeekCount += 1;
+        recordTrackingEvent("track_seek", { percent: Math.round(pctVal), targetSec: Math.round(targetTime) });
         logVaultStep("music_interacted", `تقديم/إرجاع لـ ${Math.round(pctVal)}%`);
         if (!userPausedManually && audio.paused) audio.play().catch(() => {});
       }
@@ -3532,12 +3833,12 @@ function bootstrapApp() {
   lastHeartbeatTickMs = sessionStartedAtMs;
   exitLoggedForCurrentLeave = false;
 
+  installTrackingErrorWatchers();
   syncStoryVisibilityBeforeEntry();
   updateLockScreenUI();
   initWelcomeNoteBackground();
   initUltraCrispVisuals();
   initSoftCounterColors();
-  initSideAccents();
   initMusicPlayer();
   initCelebrationCanvas();
   initSharedMessagesFirebase();
@@ -3547,9 +3848,12 @@ function bootstrapApp() {
   checkAndRunHourlyOwnerCleanup(false);
   checkAndRunWeeklyVaultCleanup();
   startSessionMonitorHeartbeat();
+  flushTrackingQueue();
+  recordTrackingEvent("session_boot", { startedLabel: sessionStartedLabelStr });
   updateTimer();
   updateBirthdayCountdown();
   createFloatingName();
+  initSideAccents();
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
@@ -3565,6 +3869,8 @@ function bootstrapApp() {
       if (audio && !audio.paused && !audio.ended) {
         lastMusicTickMs = nowBack;
       }
+      recordTrackingEvent("session_returned", { returnCount: sessionReturnCount });
+      flushTrackingQueue();
       logVaultStep("heartbeat_sync", `رجوع للموقع (رقم ${sessionReturnCount})`, false, false);
     }
   });
@@ -3593,4 +3899,3 @@ if (document.readyState === "loading") {
 } else {
   bootstrapApp();
 }
-
