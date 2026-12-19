@@ -1428,3 +1428,445 @@ footer {
     animation: none !important;
   }
 }
+/* =====================================================
+   AHMED & NIGAR — ULTIMATE ROMANTIC EXPERIENCE
+   CINEMATIC LUXURY EDITION
+   ===================================================== */
+
+/* 1. خلفية سينمائية متعددة الطبقات */
+
+body {
+  background:
+    radial-gradient(
+      ellipse at 15% 10%,
+      rgba(160, 24, 63, .24),
+      transparent 40%
+    ),
+    radial-gradient(
+      ellipse at 85% 75%,
+      rgba(226, 55, 100, .13),
+      transparent 45%
+    ),
+    linear-gradient(
+      145deg,
+      #100208,
+      #260713 45%,
+      #12030a
+    );
+  background-attachment: fixed;
+}
+
+/* 2. لمسة ذهبية متحركة */
+
+.website {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid rgba(244, 198, 130, .55);
+
+  box-shadow:
+    0 25px 80px rgba(0,0,0,.75),
+    0 0 35px rgba(218,35,83,.18),
+    0 0 90px rgba(225,177,105,.09),
+    inset 0 0 35px rgba(255,255,255,.018);
+}
+
+/* 3. تطوير الغلاف الرئيسي */
+
+.cover {
+  position: relative;
+  overflow: hidden;
+
+  background:
+    radial-gradient(
+      circle at 50% 35%,
+      rgba(214,40,86,.28),
+      transparent 40%
+    ),
+    radial-gradient(
+      circle at 50% 100%,
+      rgba(232,184,115,.13),
+      transparent 45%
+    ),
+    linear-gradient(
+      160deg,
+      #480d24,
+      #220713 55%,
+      #100309
+    );
+}
+
+/* إضاءة متحركة في الغلاف */
+
+.cover::before {
+  content: "";
+  position: absolute;
+  width: 280px;
+  height: 280px;
+  top: 10%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+
+  background: radial-gradient(
+    circle,
+    rgba(255,65,112,.13),
+    transparent 70%
+  );
+
+  filter: blur(25px);
+  animation: cinematicGlow 6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes cinematicGlow {
+  0%,100% {
+    opacity: .45;
+    transform: translateX(-50%) scale(.85);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.2);
+  }
+}
+
+/* 4. أسماء القصة والعناوين */
+
+.cover h1,
+.final-section h2 {
+  text-shadow:
+    0 0 12px rgba(255,205,157,.2),
+    0 0 30px rgba(235,66,108,.25);
+}
+
+.cover h1 span,
+.final-section h2 span {
+  color: #ff648a;
+  text-shadow:
+    0 0 10px rgba(255,65,112,.65),
+    0 0 28px rgba(255,65,112,.35);
+}
+
+/* 5. الوردة والقلب */
+
+.rose,
+.birthday-rose,
+.big-heart {
+  filter:
+    drop-shadow(0 0 12px rgba(255,45,95,.65))
+    drop-shadow(0 0 28px rgba(255,45,95,.3));
+
+  animation: luxuryHeartbeat 2.4s ease-in-out infinite;
+}
+
+@keyframes luxuryHeartbeat {
+  0%,100% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.09);
+  }
+  55% {
+    transform: scale(1.04);
+  }
+}
+
+/* 6. الكروت الزجاجية الفاخرة */
+
+.timer-section,
+.letter-section,
+.gallery-section,
+.promise-section,
+.final-section,
+.shared-messages-section,
+.music-player-section,
+.birthday-section,
+.birthday-surprise {
+  position: relative;
+  overflow: hidden;
+
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+
+  border: 1px solid rgba(236,190,124,.48);
+
+  box-shadow:
+    0 15px 35px rgba(0,0,0,.48),
+    0 0 25px rgba(226,53,99,.10),
+    inset 0 1px 0 rgba(255,230,194,.17);
+
+  transition:
+    transform .35s ease,
+    box-shadow .35s ease,
+    border-color .35s ease;
+}
+
+/* 7. حركة الكروت عند اللمس والماوس */
+
+@media (hover: hover) {
+  .timer-section:hover,
+  .letter-section:hover,
+  .gallery-section:hover,
+  .promise-section:hover,
+  .shared-messages-section:hover,
+  .music-player-section:hover,
+  .birthday-section:hover {
+    transform: translateY(-5px);
+
+    border-color: #f2c58d;
+
+    box-shadow:
+      0 22px 45px rgba(0,0,0,.58),
+      0 0 30px rgba(255,70,120,.22);
+  }
+}
+
+/* 8. العناوين الذهبية */
+
+.timer-section h2,
+.letter-section h2,
+.gallery-section h2,
+.promise-section h2,
+.final-section h2,
+.shared-messages-section h2,
+.music-player-section h2,
+.birthday-section h2 {
+  color: #f7d6a2;
+
+  text-shadow:
+    0 0 15px rgba(241,192,124,.23);
+
+  letter-spacing: .3px;
+}
+
+/* 9. الصور بإطار ملكي */
+
+.photo-frame {
+  position: relative;
+  overflow: hidden;
+  padding: 6px;
+
+  border: 1px solid #f3d29c;
+
+  background:
+    linear-gradient(
+      145deg,
+      #fff0d0,
+      #c38a51,
+      #f6dfb4
+    );
+
+  box-shadow:
+    0 12px 30px rgba(0,0,0,.55),
+    0 0 18px rgba(255,77,128,.18);
+
+  transition: transform .4s ease;
+}
+
+.photo-frame img {
+  transition:
+    transform .65s ease,
+    filter .5s ease;
+}
+
+@media (hover: hover) {
+  .photo-frame:hover img {
+    transform: scale(1.07);
+    filter: brightness(1.1) saturate(1.15);
+  }
+
+  .photo-frame:hover {
+    transform: translateY(-4px);
+  }
+}
+
+/* 10. الرسائل المشتركة */
+
+.permanent-msg-card {
+  backdrop-filter: blur(12px);
+  background:
+    linear-gradient(
+      135deg,
+      rgba(100,20,48,.8),
+      rgba(35,7,19,.95)
+    );
+
+  border: 1px solid rgba(245,198,122,.3);
+
+  box-shadow:
+    0 10px 25px rgba(0,0,0,.35),
+    inset 0 1px 0 rgba(255,255,255,.06);
+
+  transition: transform .3s ease;
+}
+
+.permanent-msg-card:active {
+  transform: scale(.985);
+}
+
+/* 11. مشغل الموسيقى */
+
+.music-player-section {
+  background:
+    radial-gradient(
+      circle at 50% 0%,
+      rgba(255,70,120,.22),
+      transparent 60%
+    ),
+    linear-gradient(145deg,#431024,#1b0710);
+}
+
+.player-track-info {
+  border-color: rgba(246,205,140,.5);
+  box-shadow: inset 0 0 25px rgba(255,255,255,.025);
+}
+
+.player-btn,
+.player-btn-main {
+  transition: all .25s ease;
+}
+
+.player-btn:active {
+  transform: scale(.94);
+  box-shadow: 0 0 18px rgba(255,70,120,.3);
+}
+
+/* 12. الأزرار بلمسة كريستالية */
+
+.main-button,
+.send-msg-btn,
+.lock-unlock-btn,
+.birthday-gifts button {
+  box-shadow:
+    0 8px 25px rgba(180,25,65,.35),
+    0 0 20px rgba(255,90,130,.16),
+    inset 0 1px 0 rgba(255,255,255,.22);
+
+  transition:
+    transform .25s ease,
+    box-shadow .25s ease,
+    filter .25s ease;
+}
+
+@media (hover: hover) {
+  .main-button:hover,
+  .send-msg-btn:hover,
+  .lock-unlock-btn:hover,
+  .birthday-gifts button:hover {
+    transform: translateY(-3px);
+    filter: brightness(1.13);
+
+    box-shadow:
+      0 12px 32px rgba(220,35,82,.45),
+      0 0 25px rgba(255,190,130,.25);
+  }
+}
+
+/* 13. شاشة الترحيب كخطاب فاخر */
+
+.welcome-note {
+  border-radius: 24px;
+
+  background:
+    radial-gradient(
+      ellipse at top,
+      #fff 0%,
+      #fff5f9 45%,
+      #f9e4ed 100%
+    );
+
+  box-shadow:
+    0 25px 75px rgba(120,40,75,.24),
+    0 0 45px rgba(245,130,170,.25),
+    inset 0 1px 0 #fff;
+}
+
+.welcome-note h2 {
+  color: #873e5b;
+  text-shadow: 0 2px 10px rgba(170,70,110,.12);
+}
+
+.note-decoration {
+  filter: drop-shadow(0 0 12px #e69ab8);
+}
+
+/* 14. حركة القلوب العائمة */
+
+.floating-heart {
+  filter:
+    drop-shadow(0 0 8px rgba(255,70,120,.7));
+
+  will-change: transform, opacity;
+}
+
+/* 15. عدادات الوقت */
+
+.time-unit {
+  border-color: rgba(246,203,130,.65);
+
+  background:
+    linear-gradient(160deg,#64182e,#310b1a);
+
+  box-shadow:
+    inset 0 0 20px rgba(255,255,255,.035),
+    0 5px 15px rgba(0,0,0,.25);
+}
+
+.time-unit strong {
+  text-shadow: 0 0 15px rgba(245,198,122,.3);
+}
+
+/* 16. تحسين شاشة الموبايل */
+
+@media (max-width: 480px) {
+  body {
+    padding: 7px;
+  }
+
+  .website {
+    border-radius: 21px;
+    margin: 8px auto;
+  }
+
+  .cover {
+    min-height: 650px;
+    padding: 35px 16px;
+  }
+
+  .cover h1 {
+    font-size: clamp(26px, 8vw, 34px);
+  }
+
+  .timer-section,
+  .letter-section,
+  .gallery-section,
+  .promise-section,
+  .final-section,
+  .shared-messages-section,
+  .music-player-section,
+  .birthday-section,
+  .birthday-surprise {
+    margin: 12px;
+    padding: 23px 14px;
+  }
+
+  .photo-frame img {
+    height: 180px;
+  }
+}
+
+/* 17. احترام إعداد تقليل الحركة */
+
+@media (prefers-reduced-motion: reduce) {
+  .cover::before,
+  .rose,
+  .big-heart,
+  .birthday-rose,
+  .floating-heart {
+    animation: none !important;
+  }
+
+  * {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}
