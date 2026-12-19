@@ -3736,735 +3736,267 @@ function initAhmedNigarLottie() {
   const SECRET_CODE = "20061214";
   let bloomStarted = false;
   let rafId = null;
-  let welcomeShownOnce = false;
 
-  const RANDOM_LOVE_MESSAGES = [
-    "وجودك في حياتي أهدى وأجمل حاجة حصلتلي يا نوجا.",
-    "كل يوم بيعدي وإنتي معايا بيفكرني إن الجاي أحلى.",
-    "لو الدنيا لفت بينا، قلبي دايماً عارف طريقه عندك.",
-    "من أحمد ليكي بحبك يا حبيبة قلبي يا نوجا والجاي أحسن مع بعض يا روحي."
-  ];
-
-  function drawRoseBloom(ctx, cx, cy, progress, time) {
-    const p = Math.max(0, Math.min(1, progress));
-    const t = time * 0.001;
-
-    const PI = Math.PI;
-    const TAU = PI * 2;
-
-    const clamp = (v) => Math.max(0, Math.min(1, v));
-    const mix = (a, b, v) => a + (b - a) * v;
-
-    const smooth = (a, b, v) => {
-      const x = clamp((v - a) / (b - a));
-      return x * x * (3 - 2 * x);
-    };
-
-    const rand = (n) => {
-      const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-      return x - Math.floor(x);
-    };
-
-    const glow = (x, y, radius, color, blur) => {
-      ctx.save();
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = color;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = blur;
-      ctx.beginPath();
-      ctx.arc(x, y, radius, 0, TAU);
-      ctx.fill();
-      ctx.restore();
-    };
-
-    ctx.save();
-    ctx.translate(cx, cy);
-
-    const breath = 1 + Math.sin(t * 1.1) * 0.003;
-    ctx.scale(breath, breath);
-
-    // ==========================================
-    // 1. STEM - GREEN PARTICLE STRUCTURE
-    // ==========================================
-
-    const stemProgress = smooth(0, 0.2, p);
-
-    ctx.save();
-
-    ctx.beginPath();
-    ctx.moveTo(0, 22);
-    ctx.bezierCurveTo(-7, 95, 7, 190, 2, 310);
-
-    ctx.strokeStyle = "rgba(20,180,65,0.18)";
-    ctx.lineWidth = 8;
-    ctx.shadowColor = "#32ff65";
-    ctx.shadowBlur = 14;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(0, 22);
-    ctx.bezierCurveTo(-7, 95, 7, 190, 2, 310);
-
-    ctx.strokeStyle = "#55ed6d";
-    ctx.lineWidth = 1.5;
-    ctx.shadowBlur = 5;
-    ctx.stroke();
-
-    for (let i = 0; i < 250; i++) {
-      const u = rand(i + 900);
-      const v = rand(i + 1200);
-
-      const y = 22 + u * 288 * stemProgress;
-      const centerX = -7 * Math.sin(u * PI) + 2 * u;
-      const x = centerX + (v - 0.5) * 5;
-
-      const pulse = 0.55 + 0.45 * Math.sin(t * 2 + i * 0.31);
-
-      glow(x, y, 0.45 + pulse * 0.55, `rgba(104,255,128,${0.35 + pulse * 0.5})`, 2.5);
-    }
-
-    for (let i = 0; i < 55; i++) {
-      const u = i / 55;
-      const y = 24 + u * 280 * stemProgress;
-      const x = -7 * Math.sin(u * PI) + 2 * u - 1;
-
-      glow(x, y, 0.7, "rgba(190,255,180,0.85)", 3);
-    }
-
-    for (let i = 0; i < 3; i++) {
-      const y = 100 + i * 75;
-      const side = i % 2 === 0 ? 1 : -1;
-
-      ctx.beginPath();
-      ctx.moveTo(side * 2, y);
-      ctx.quadraticCurveTo(side * 10, y - 3, side * 15, y - 12);
-
-      ctx.strokeStyle = "#64ed75";
-      ctx.lineWidth = 1.2;
-      ctx.shadowColor = "#42ff68";
-      ctx.shadowBlur = 4;
-      ctx.stroke();
-    }
-
-    ctx.restore();
-
-    // ==========================================
-    // 2. LEAVES - PARTICLE TEXTURE AND VEINS
-    // ==========================================
-
-    function drawLeaf(x, y, angle, length, width, id) {
-      const reveal = smooth(0.08, 0.55, p);
-
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(angle);
-      ctx.scale(reveal, reveal);
-
-      const path = new Path2D();
-
-      path.moveTo(0, 0);
-      path.bezierCurveTo(length * 0.18, -width * 1.35, length * 0.72, -width * 1.3, length, -2);
-      path.bezierCurveTo(length * 0.7, width * 1.15, length * 0.2, width * 1.25, 0, 0);
-
-      const gradient = ctx.createLinearGradient(0, -width, length, width);
-      gradient.addColorStop(0, "#b6ff9b");
-      gradient.addColorStop(0.25, "#51df6a");
-      gradient.addColorStop(0.6, "#159c40");
-      gradient.addColorStop(1, "#03451f");
-
-      ctx.fillStyle = gradient;
-      ctx.shadowColor = "#21ff58";
-      ctx.shadowBlur = 8;
-      ctx.fill(path);
-
-      ctx.save();
-      ctx.clip(path);
-
-      for (let i = 0; i < 125; i++) {
-        const u = rand(id * 1000 + i);
-        const v = rand(id * 2000 + i + 30);
-
-        const px = u * length;
-        const py = (v - 0.5) * width * 2.2;
-        const pulse = 0.5 + 0.5 * Math.sin(t * 2 + i * 0.7);
-
-        glow(px, py, 0.45 + pulse * 0.45, `rgba(145,255,150,${0.35 + pulse * 0.5})`, 2);
-      }
-
-      ctx.restore();
-
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(length * 0.45, 1, length, -2);
-
-      ctx.strokeStyle = "rgba(192,255,178,0.9)";
-      ctx.lineWidth = 1;
-      ctx.shadowColor = "#5cff7a";
-      ctx.shadowBlur = 4;
-      ctx.stroke();
-
-      for (let i = 1; i <= 7; i++) {
-        const u = i / 8;
-        const vx = length * u;
-        const w = Math.sin(u * PI) * width;
-
-        ctx.beginPath();
-        ctx.moveTo(vx, 0);
-        ctx.quadraticCurveTo(vx + 7, -w * 0.5, vx + 17, -w * 0.85);
-
-        ctx.strokeStyle = "rgba(160,255,165,0.42)";
-        ctx.lineWidth = 0.65;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(vx, 0);
-        ctx.quadraticCurveTo(vx + 7, w * 0.5, vx + 17, w * 0.8);
-        ctx.stroke();
-      }
-
-      ctx.restore();
-    }
-
-    drawLeaf(-2, 125, -0.1, 112, 35, 1);
-    drawLeaf(2, 190, PI + 0.32, 83, 29, 2);
-    drawLeaf(1, 240, -0.18, 72, 25, 3);
-
-    // ==========================================
-    // 3. GREEN LIGHT ORBIT
-    // ==========================================
-
-    const orbitReveal = smooth(0.2, 0.75, p);
-
-    ctx.save();
-    ctx.scale(orbitReveal, orbitReveal);
-
-    const orbitAngle = t * 0.18;
-
-    ctx.beginPath();
-    ctx.ellipse(0, 142, 106, 65, -0.1 + Math.sin(t * 0.3) * 0.035, orbitAngle, orbitAngle + TAU * 0.91);
-
-    ctx.strokeStyle = "rgba(75,255,105,0.12)";
-    ctx.lineWidth = 7;
-    ctx.shadowColor = "#42ff66";
-    ctx.shadowBlur = 17;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.ellipse(0, 142, 106, 65, -0.1 + Math.sin(t * 0.3) * 0.035, orbitAngle, orbitAngle + TAU * 0.91);
-
-    ctx.strokeStyle = "rgba(105,255,125,0.8)";
-    ctx.lineWidth = 1.4;
-    ctx.shadowBlur = 8;
-    ctx.stroke();
-
-    for (let i = 0; i < 95; i++) {
-      const a = (i / 95) * TAU + orbitAngle;
-      const x = Math.cos(a) * 106;
-      const y = 142 + Math.sin(a) * 65;
-      const pulse = 0.5 + 0.5 * Math.sin(t * 2.4 + i * 0.25);
-
-      glow(x, y, 0.5 + pulse * 0.65, "rgba(135,255,150,0.9)", 4);
-    }
-
-    ctx.restore();
-
-    // ==========================================
-    // 4. CALYX - FLOWER BASE
-    // ==========================================
-
-    ctx.save();
-
-    for (let i = 0; i < 7; i++) {
-      const a = (i * TAU) / 7;
-
-      ctx.save();
-      ctx.rotate(a);
-
-      const leafPath = new Path2D();
-      leafPath.moveTo(0, 5);
-      leafPath.quadraticCurveTo(16, 22, 5, 58);
-      leafPath.quadraticCurveTo(-6, 30, 0, 5);
-
-      const g = ctx.createLinearGradient(0, 5, 0, 58);
-      g.addColorStop(0, "#a0ff86");
-      g.addColorStop(0.5, "#24b84c");
-      g.addColorStop(1, "#075326");
-
-      ctx.fillStyle = g;
-      ctx.fill(leafPath);
-
-      ctx.strokeStyle = "rgba(130,255,150,0.65)";
-      ctx.lineWidth = 0.9;
-      ctx.stroke(leafPath);
-
-      ctx.restore();
-    }
-
-    ctx.restore();
-
-    // ==========================================
-    // 5. PARTICLE PETAL ENGINE
-    // ==========================================
-
-    function drawParticlePetal(angle, distance, w, h, layer, id, scale) {
-      ctx.save();
-
-      ctx.rotate(angle);
-      ctx.translate(0, -distance);
-      ctx.scale(scale, scale);
-
-      const path = new Path2D();
-
-      path.moveTo(0, h * 0.56);
-      path.bezierCurveTo(-w * 0.62, h * 0.5, -w * 1.05, -h * 0.12, -w * 0.76, -h * 0.61);
-      path.bezierCurveTo(-w * 0.54, -h * 1.04, -w * 0.15, -h * 1.12, w * 0.06, -h * 0.94);
-      path.bezierCurveTo(w * 0.48, -h * 1.13, w * 1.05, -h * 0.54, w * 0.76, -h * 0.08);
-      path.bezierCurveTo(w * 0.56, h * 0.38, w * 0.23, h * 0.55, 0, h * 0.56);
-      path.closePath();
-
-      const colors = [
-        ["#38000d", "#720018", "#a10028"],
-        ["#510011", "#92001f", "#c00032"],
-        ["#640014", "#ad002d", "#df1945"],
-        ["#750018", "#bd1239", "#f02b50"],
-        ["#8a001e", "#d01842", "#ff4266"],
-        ["#a50029", "#e5244b", "#ff6680"],
-        ["#bd1438", "#f53b5d", "#ff8797"]
-      ];
-
-      const color = colors[Math.min(layer, 6)];
-
-      const gradient = ctx.createLinearGradient(-w, -h, w, h * 0.65);
-      gradient.addColorStop(0, color[2]);
-      gradient.addColorStop(0.3, color[1]);
-      gradient.addColorStop(0.72, color[0]);
-      gradient.addColorStop(1, "#1d0009");
-
-      ctx.shadowColor = "rgba(255,15,65,0.35)";
-      ctx.shadowBlur = 8 + layer;
-
-      ctx.fillStyle = gradient;
-      ctx.fill(path);
-
-      ctx.shadowBlur = 0;
-
-      const shade = ctx.createLinearGradient(0, -h, 0, h);
-      shade.addColorStop(0, "rgba(255,95,120,0.12)");
-      shade.addColorStop(0.5, "rgba(40,0,12,0.02)");
-      shade.addColorStop(1, "rgba(12,0,5,0.42)");
-
-      ctx.fillStyle = shade;
-      ctx.fill(path);
-
-      ctx.save();
-      ctx.clip(path);
-
-      const spacing = 5.2;
-
-      for (let iy = -Math.ceil(h / spacing); iy <= Math.ceil(h / spacing); iy++) {
-        for (let ix = -Math.ceil(w / spacing); ix <= Math.ceil(w / spacing); ix++) {
-          const px = ix * spacing + (iy % 2) * 2.1;
-          const py = iy * spacing;
-
-          const noise = rand(id * 5000 + ix * 91 + iy * 137);
-          const pulse = 0.55 + 0.45 * Math.sin(t * 1.5 + id * 0.4 + ix * 0.3 + iy * 0.21);
-          const size = 0.55 + noise * 0.65;
-          const edgeFactor = clamp(1 - Math.abs(px) / (w * 1.15));
-          const alpha = 0.22 + pulse * 0.35 + edgeFactor * 0.15;
-
-          if (noise > 0.12) {
-            glow(
-              px,
-              py,
-              size,
-              `rgba(255,${Math.floor(35 + pulse * 90)},${Math.floor(65 + pulse * 80)},${alpha})`,
-              1.8 + pulse * 1.7
-            );
-          }
-        }
-      }
-
-      ctx.restore();
-
-      for (let i = -2; i <= 2; i++) {
-        ctx.beginPath();
-        ctx.moveTo(0, h * 0.38);
-        ctx.quadraticCurveTo(i * w * 0.28, -h * 0.15, i * w * 0.22, -h * 0.76);
-
-        ctx.strokeStyle = "rgba(255,130,150,0.12)";
-        ctx.lineWidth = 0.7;
-        ctx.stroke();
-      }
-
-      ctx.beginPath();
-      ctx.moveTo(-w * 0.76, -h * 0.61);
-      ctx.bezierCurveTo(-w * 0.54, -h * 1.04, -w * 0.15, -h * 1.12, w * 0.06, -h * 0.94);
-      ctx.bezierCurveTo(w * 0.48, -h * 1.13, w * 1.05, -h * 0.54, w * 0.76, -h * 0.08);
-
-      ctx.strokeStyle = "rgba(255,115,145,0.35)";
-      ctx.lineWidth = 1.1;
-      ctx.shadowColor = "#ff174b";
-      ctx.shadowBlur = 6;
-      ctx.stroke();
-
-      ctx.restore();
-    }
-
-    // ==========================================
-    // 6. OUTER PETAL LAYERS
-    // ==========================================
-
-    const layers = [
-      { count: 9, radius: 68, width: 56, height: 75, start: 0.34, end: 0.96, phase: 0.15 },
-      { count: 8, radius: 49, width: 49, height: 68, start: 0.24, end: 0.83, phase: 0.5 },
-      { count: 7, radius: 33, width: 41, height: 58, start: 0.14, end: 0.68, phase: 0.2 },
-      { count: 6, radius: 22, width: 34, height: 48, start: 0.06, end: 0.52, phase: 0.7 },
-      { count: 6, radius: 14, width: 28, height: 39, start: 0.02, end: 0.39, phase: 0.3 }
-    ];
-
-    for (let layer = 0; layer < layers.length; layer++) {
-      const L = layers[layer];
-      const reveal = smooth(L.start, L.end, p);
-
-      for (let i = 0; i < L.count; i++) {
-        const angle = (i * TAU) / L.count + L.phase;
-        const distance = L.radius * mix(0.12, 1, reveal);
-        const scale = mix(0.48, 1, reveal);
-
-        drawParticlePetal(angle, distance, L.width, L.height, layer, 100 + layer * 20 + i, scale);
-      }
-    }
-
-    // ==========================================
-    // 7. INNER CURLING PETALS
-    // ==========================================
-
-    const innerReveal = smooth(0, 0.45, p);
-
-    for (let layer = 0; layer < 7; layer++) {
-      const angle = layer * 0.91 + 0.3;
-      const radius = 3 + layer * 2.5;
-
-      ctx.save();
-      ctx.rotate(angle);
-      ctx.translate(radius, -radius * 0.3);
-      ctx.rotate(-0.55 + layer * 0.08);
-
-      const size = 17 - layer * 0.9;
-
-      const g = ctx.createLinearGradient(-size, -size, size, size);
-      g.addColorStop(0, "#ff8397");
-      g.addColorStop(0.25, "#f32c55");
-      g.addColorStop(0.65, "#a60029");
-      g.addColorStop(1, "#30000b");
-
-      ctx.scale(innerReveal, innerReveal);
-
-      const spiral = new Path2D();
-      spiral.moveTo(0, size);
-      spiral.bezierCurveTo(-size * 1.4, size * 0.4, -size * 1.25, -size * 0.9, -size * 0.3, -size);
-      spiral.bezierCurveTo(size * 0.8, -size * 1.3, size * 1.25, -size * 0.2, size * 0.55, size * 0.45);
-      spiral.bezierCurveTo(size * 0.2, size * 0.9, -size * 0.1, size * 0.8, 0, size);
-      spiral.closePath();
-
-      ctx.fillStyle = g;
-      ctx.shadowColor = "#ff164b";
-      ctx.shadowBlur = 7;
-      ctx.fill(spiral);
-
-      ctx.strokeStyle = "rgba(255,130,150,0.45)";
-      ctx.lineWidth = 1;
-      ctx.stroke(spiral);
-
-      ctx.save();
-      ctx.clip(spiral);
-
-      for (let i = 0; i < 42; i++) {
-        const a = i * 2.399963;
-        const r = Math.sqrt(i / 42) * size;
-        glow(Math.cos(a) * r, Math.sin(a) * r, 0.7, "rgba(255,115,145,0.8)", 2.5);
-      }
-
-      ctx.restore();
-      ctx.restore();
-    }
-
-    // ==========================================
-    // 8. DEEP CENTRAL SPIRAL
-    // ==========================================
-
-    ctx.save();
-
-    const coreScale = smooth(0, 0.3, p);
-    ctx.scale(coreScale, coreScale);
-
-    const coreGradient = ctx.createRadialGradient(-3, -5, 1, 0, 0, 21);
-    coreGradient.addColorStop(0, "#170006");
-    coreGradient.addColorStop(0.35, "#460010");
-    coreGradient.addColorStop(0.7, "#9b0025");
-    coreGradient.addColorStop(1, "#ed3458");
-
-    ctx.beginPath();
-    ctx.arc(0, 0, 21, 0, TAU);
-    ctx.fillStyle = coreGradient;
-    ctx.fill();
-
-    ctx.beginPath();
-    for (let i = 0; i <= 110; i++) {
-      const a = i * 0.105;
-      const r = 0.3 + i * 0.115;
-      const x = Math.cos(a) * r;
-      const y = Math.sin(a) * r * 0.84;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-
-    ctx.strokeStyle = "#ff6684";
-    ctx.lineWidth = 1.5;
-    ctx.lineCap = "round";
-    ctx.shadowColor = "#ff174b";
-    ctx.shadowBlur = 8;
-    ctx.stroke();
-
-    ctx.restore();
-
-    // ==========================================
-    // 9. GREEN FLOWER BASE HIGHLIGHT
-    // ==========================================
-
-    ctx.save();
-
-    for (let i = 0; i < 32; i++) {
-      const u = i / 32;
-      const x = Math.cos(u * PI) * 22;
-      const y = 16 + u * 28;
-      glow(x, y, 0.7, "rgba(125,255,130,0.75)", 4);
-    }
-
-    ctx.restore();
-
-    // ==========================================
-    // 10. FLOATING RED PARTICLES
-    // ==========================================
-
-    for (let i = 0; i < 32; i++) {
-      const a = i * 2.399963 + t * 0.035;
-      const radius = 95 + rand(i + 3000) * 60;
-      const x = Math.cos(a) * radius;
-      const y = Math.sin(a) * radius * 0.78;
-      const pulse = 0.5 + 0.5 * Math.sin(t * 1.8 + i);
-
-      glow(x, y, 0.45 + pulse * 0.65, `rgba(255,80,115,${0.2 + pulse * 0.4})`, 4);
-    }
-
-    // ==========================================
-    // 11. FINAL RED AND GREEN AMBIENT GLOW
-    // ==========================================
-
-    ctx.save();
-
-    const redGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 115);
-    redGlow.addColorStop(0, "rgba(255,0,55,0.055)");
-    redGlow.addColorStop(0.55, "rgba(170,0,35,0.025)");
-    redGlow.addColorStop(1, "rgba(0,0,0,0)");
-
-    ctx.fillStyle = redGlow;
-    ctx.beginPath();
-    ctx.arc(0, 0, 115, 0, TAU);
-    ctx.fill();
-
-    ctx.restore();
-    ctx.restore();
-  }
-
-  window.drawRoseBloom = drawRoseBloom;
-
-  function pickRandomMessage() {
-    const pool = [];
-    if (Array.isArray(window.loveMessages)) pool.push(...window.loveMessages);
-    if (Array.isArray(window.randomMessages)) pool.push(...window.randomMessages);
-    if (Array.isArray(window.nigarMessages)) pool.push(...window.nigarMessages);
-    const list = pool.length ? pool : RANDOM_LOVE_MESSAGES;
-    return list[Math.floor(Math.random() * list.length)];
-  }
-
-  function hideLocksOnly() {
+  function hideLocksAndConfetti() {
     const selectors = [
-      "#lockScreen", "#passwordLock", "#gateOverlay", ".lock-screen", ".password-gate", ".pin-lock"
+      "#lockScreen", "#passwordLock", "#gateOverlay", ".lock-screen", ".password-gate", ".pin-lock",
+      ".confetti", "#confettiCanvas", "[class*='confetti']"
     ];
     selectors.forEach((sel) => {
       document.querySelectorAll(sel).forEach((el) => {
         el.classList.remove("is-open", "active", "show");
         el.style.display = "none";
+        el.style.visibility = "hidden";
       });
     });
   }
 
-  function typeText(el, text, speed = 38, onDone) {
-    if (!el) return;
-    el.textContent = "";
-    let i = 0;
-    const timer = setInterval(() => {
-      el.textContent += text.charAt(i);
-      i++;
-      if (i >= text.length) {
-        clearInterval(timer);
-        if (typeof onDone === "function") onDone();
-      }
-    }, speed);
-  }
-
-  function openWelcomeOnce() {
-    if (welcomeShownOnce) return;
-    welcomeShownOnce = true;
-
-    const chosenMsg = pickRandomMessage();
-    window.__selectedRoseMessage = chosenMsg;
-
-    const existingWelcome = document.querySelector(
-      "#welcomeModal, #welcomeOverlay, #welcomePopup, .welcome-modal, .welcome-popup"
-    );
-
-    if (existingWelcome) {
-      existingWelcome.style.display = "flex";
-      existingWelcome.classList.add("is-open", "active", "show");
-      const target = existingWelcome.querySelector("[data-random-message], .random-message, p");
-      if (target) {
-        typeText(target, "أهلاً بيكي يا نوجا.. " + chosenMsg, 35);
-      }
-      return;
-    }
-
-    const card = document.createElement("div");
-    card.id = "nogaWelcomeCard";
-    card.style.cssText =
-      "position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(9,5,18,0.92);backdrop-filter:blur(6px);";
-
-    card.innerHTML = `
-      <div style="max-width:420px;width:100%;padding:26px 22px;border-radius:22px;background:#190914;border:1px solid rgba(255,120,150,0.45);color:#fff2f6;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.6);">
-        <div id="nogaWelcomeTitle" style="font-size:20px;font-weight:700;margin-bottom:12px;color:#ff9bb0;"></div>
-        <div id="nogaWelcomeQuote" style="font-size:15px;line-height:1.8;min-height:64px;color:#ffe6ec;"></div>
-        <button id="nogaWelcomeEnter" type="button" style="margin-top:18px;padding:10px 24px;border-radius:999px;border:1px solid rgba(255,120,150,0.7);background:#3a0c1d;color:#fff;font-size:14px;cursor:pointer;">
-          دخول الموقع ✨
-        </button>
-      </div>
-    `;
-
-    document.body.appendChild(card);
-
-    const titleEl = card.querySelector("#nogaWelcomeTitle");
-    const quoteEl = card.querySelector("#nogaWelcomeQuote");
-    const enterBtn = card.querySelector("#nogaWelcomeEnter");
-
-    typeText(titleEl, "نورتي دنيتي يا نوجا ♥", 45, () => {
-      typeText(quoteEl, chosenMsg, 32);
+  function showOriginalWelcome() {
+    const selectors = [
+      "#welcomeModal", "#welcomeOverlay", "#welcomePopup", ".welcome-modal", ".welcome-popup", ".welcome-toast"
+    ];
+    selectors.forEach((sel) => {
+      document.querySelectorAll(sel).forEach((el) => {
+        el.style.display = "";
+        el.style.visibility = "visible";
+        el.classList.add("is-open", "active", "show");
+      });
     });
 
-    enterBtn.onclick = () => {
-      card.remove();
-    };
+    if (typeof window.showWelcomeModal === "function") {
+      window.showWelcomeModal();
+    } else if (typeof window.openWelcomeModal === "function") {
+      window.openWelcomeModal();
+    }
   }
 
-  function ensureRoseOverlay() {
-    let overlay = document.getElementById("roseBloomOverlay");
-    if (!overlay) {
-      overlay = document.createElement("div");
-      overlay.id = "roseBloomOverlay";
-      overlay.style.cssText =
-        "position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;background:#090512;overflow:hidden;";
-      document.body.appendChild(overlay);
-    }
-
-    let canvas = document.getElementById("roseBloomCanvas");
-    if (!canvas) {
-      canvas = document.createElement("canvas");
-      canvas.id = "roseBloomCanvas";
-      canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
-      overlay.appendChild(canvas);
-    }
-
-    let continueBtn = document.getElementById("roseContinueBtn");
-    if (!continueBtn) {
-      continueBtn = document.createElement("button");
-      continueBtn.id = "roseContinueBtn";
-      continueBtn.type = "button";
-      continueBtn.textContent = "كمّلي يا نوجا ♥";
-      continueBtn.style.cssText =
-        "position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:30;padding:12px 28px;border-radius:999px;border:1px solid rgba(255,130,160,0.8);background:rgba(58,10,28,0.9);color:#fff2f6;font-size:15px;opacity:0;pointer-events:none;transition:opacity 0.4s ease;cursor:pointer;";
-      overlay.appendChild(continueBtn);
-    }
-
-    return { overlay, canvas, continueBtn };
-  }
-
-  function closeRoseAndGoWelcome() {
+  function closeRoseAndKeepOriginalWelcome() {
+    const overlay = document.getElementById("roseBloomOverlay");
     if (rafId !== null) {
       cancelAnimationFrame(rafId);
       rafId = null;
     }
-    const overlay = document.getElementById("roseBloomOverlay");
     if (overlay) {
-      overlay.classList.remove("is-open");
-      overlay.style.display = "none";
+      overlay.classList.add("is-closing");
+      setTimeout(() => {
+        overlay.classList.remove("is-open", "is-closing");
+        overlay.style.display = "none";
+        showOriginalWelcome();
+      }, 450);
+    } else {
+      showOriginalWelcome();
     }
-    openWelcomeOnce();
   }
 
-  function startRoseScene(canvas, overlay, continueBtn) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = canvas.clientWidth || window.innerWidth || 360;
-    const h = canvas.clientHeight || window.innerHeight || 640;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    const ctx = canvas.getContext("2d");
+  function buildRoseParticles(cx, cy, scale) {
+    const pts = [];
 
-    const t0 = performance.now();
-    let btnShown = false;
+    const totalRosePts = 2600;
+    for (let i = 0; i < totalRosePts; i++) {
+      const u = Math.random();
+      const v = Math.random();
+      const theta = u * Math.PI * 10;
+      const r = Math.pow(v, 0.55) * scale;
 
-    continueBtn.onclick = (e) => {
-      e.preventDefault();
-      closeRoseAndGoWelcome();
-    };
+      const petalWave = 0.72 + 0.28 * Math.cos(theta * 2.5 - v * 4.2);
+      const x = cx + Math.cos(theta) * r * petalWave * 1.15;
+      const y = cy - scale * 0.22 + Math.sin(theta) * r * petalWave * 0.78 - (1 - v) * scale * 0.35;
 
-    function frame(now) {
-      const elapsed = now - t0;
-      const progress = Math.min(1, elapsed / 2400);
+      const depth = Math.sin(theta * 1.5) * 0.5 + 0.5;
+      const red = Math.round(135 + depth * 115);
+      const green = Math.round(8 + depth * 28);
+      const blue = Math.round(25 + depth * 45);
 
-      if (!btnShown && elapsed >= 1500) {
-        btnShown = true;
-        continueBtn.style.opacity = "1";
-        continueBtn.style.pointerEvents = "auto";
-      }
-
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const bg = ctx.createRadialGradient(w * 0.5, h * 0.42, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
-      bg.addColorStop(0, "#260816");
-      bg.addColorStop(0.6, "#100617");
-      bg.addColorStop(1, "#06030b");
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, w, h);
-
-      if (typeof window.drawRoseBloom === "function") {
-        window.drawRoseBloom(ctx, w * 0.5, h * 0.34, progress, elapsed);
-      }
-
-      rafId = requestAnimationFrame(frame);
+      pts.push({
+        x,
+        y,
+        tx: x,
+        ty: y,
+        sx: cx + (Math.random() - 0.5) * scale * 2.4,
+        sy: cy + (Math.random() - 0.5) * scale * 2.4,
+        size: 0.9 + Math.random() * 1.8,
+        color: `rgba(${red},${green},${blue},${0.55 + Math.random() * 0.45})`,
+        delay: Math.random() * 0.35
+      });
     }
 
-    rafId = requestAnimationFrame(frame);
+    const stemLen = scale * 1.38;
+    for (let i = 0; i < 420; i++) {
+      const t = Math.random();
+      const y = cy + scale * 0.25 + t * stemLen;
+      const curve = Math.sin(t * Math.PI) * scale * 0.06;
+      const x = cx + curve + (Math.random() - 0.5) * (scale * 0.075);
+
+      pts.push({
+        x,
+        y,
+        tx: x,
+        ty: y,
+        sx: cx + (Math.random() - 0.5) * scale * 1.4,
+        sy: y + (Math.random() - 0.5) * 120,
+        size: 0.9 + Math.random() * 1.5,
+        color: `rgba(${25 + Math.floor(Math.random() * 40)},${155 + Math.floor(Math.random() * 90)},${55 + Math.floor(Math.random() * 45)},${0.6 + Math.random() * 0.4})`,
+        delay: 0.25 + t * 0.35
+      });
+    }
+
+    const leafCenters = [
+      { lx: cx - scale * 0.36, ly: cy + scale * 0.92, ang: -0.52, dir: -1 },
+      { lx: cx + scale * 0.36, ly: cy + scale * 0.72, ang: 0.48, dir: 1 }
+    ];
+
+    leafCenters.forEach((leaf, lIdx) => {
+      for (let i = 0; i < 360; i++) {
+        const u = Math.random();
+        const v = (Math.random() - 0.5) * 2;
+        const len = u * scale * 0.55;
+        const wid = Math.sin(u * Math.PI) * scale * 0.17 * v;
+
+        const cosA = Math.cos(leaf.ang);
+        const sinA = Math.sin(leaf.ang);
+        const px = leaf.lx + (len * cosA - wid * sinA);
+        const py = leaf.ly + (len * sinA + wid * cosA);
+
+        pts.push({
+          x: px,
+          y: py,
+          tx: px,
+          ty: py,
+          sx: cx + leaf.dir * scale * 1.3,
+          sy: py + (Math.random() - 0.5) * 90,
+          size: 0.9 + Math.random() * 1.6,
+          color: `rgba(${30 + Math.floor(Math.random() * 45)},${165 + Math.floor(Math.random() * 85)},${65 + Math.floor(Math.random() * 45)},${0.6 + Math.random() * 0.4})`,
+          delay: 0.45 + lIdx * 0.12 + Math.random() * 0.25
+        });
+      }
+    });
+
+    return pts;
+  }
+
+  function startParticleRose(canvas) {
+    if (!canvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const width = canvas.clientWidth || window.innerWidth || 360;
+    const height = canvas.clientHeight || window.innerHeight || 640;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+
+    const ctx = canvas.getContext("2d");
+    const cx = width * 0.5;
+    const cy = height * 0.36;
+    const scale = Math.min(width, height) * 0.42;
+
+    const particles = buildRoseParticles(cx, cy, scale);
+    const startTime = performance.now();
+
+    function draw(now) {
+      const elapsed = (now - startTime) / 1000;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      const bgGlow = ctx.createRadialGradient(cx, cy, 10, cx, cy, scale * 1.35);
+      bgGlow.addColorStop(0, "rgba(210, 20, 60, 0.22)");
+      bgGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = bgGlow;
+      ctx.fillRect(0, 0, width, height);
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const t = Math.max(0, Math.min(1, (elapsed - p.delay) / 1.8));
+        const ease = 1 - Math.pow(1 - t, 3);
+
+        const breath = Math.sin(elapsed * 2.2 + i * 0.05) * 1.4;
+        const x = p.sx + (p.tx - p.sx) * ease + breath * 0.35;
+        const y = p.sy + (p.ty - p.sy) * ease + breath * 0.35;
+
+        ctx.fillStyle = p.color;
+        ctx.fillRect(x, y, p.size, p.size);
+      }
+
+      const sweep = Math.min(1, Math.max(0, (elapsed - 1.3) / 1.8));
+      if (sweep > 0) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(95, 255, 135, 0.72)";
+        ctx.lineWidth = 2.2;
+        ctx.shadowColor = "rgba(95, 255, 135, 0.9)";
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(cx, cy + scale * 0.95, scale * 0.44, Math.PI * 0.85, Math.PI * 0.85 + Math.PI * 1.35 * sweep);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      rafId = requestAnimationFrame(draw);
+    }
+
+    rafId = requestAnimationFrame(draw);
+  }
+
+  function ensureCaptionAndButton(overlay) {
+    const oldCaption = document.getElementById("roseBloomCaption");
+    if (oldCaption) oldCaption.remove();
+
+    let enterBtn = document.getElementById("roseBloomEnterBtn");
+    if (!enterBtn) {
+      enterBtn = document.createElement("button");
+      enterBtn.id = "roseBloomEnterBtn";
+      enterBtn.type = "button";
+      enterBtn.style.cssText =
+        "position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:30;padding:12px 24px;border-radius:999px;border:1px solid rgba(255,130,160,0.8);background:rgba(58,10,28,0.9);color:#fff2f6;font-size:14.5px;cursor:pointer;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;";
+      overlay.appendChild(enterBtn);
+    } else {
+      enterBtn.style.bottom = "34px";
+      enterBtn.style.fontSize = "14.5px";
+      enterBtn.style.padding = "12px 24px";
+      enterBtn.style.whiteSpace = "nowrap";
+      enterBtn.style.maxWidth = "92vw";
+      enterBtn.style.overflow = "hidden";
+      enterBtn.style.textOverflow = "ellipsis";
+    }
+
+    enterBtn.textContent = "وردة عشان عارف بتحبي الورد يا نوجا";
+    return enterBtn;
+  }
+
+  function showNamesAndButton(enterBtn) {
+    const ahmedEl = document.getElementById("bloomNameAhmed");
+    const ampEl = document.getElementById("bloomNameAmp");
+    const nigarEl = document.getElementById("bloomNameNigar");
+
+    if (typeof gsap !== "undefined") {
+      const tl = gsap.timeline();
+      if (ahmedEl) tl.to(ahmedEl, { opacity: 1, y: 0, scale: 1, duration: 0.85, ease: "power3.out" }, 1.6);
+      if (ampEl) tl.to(ampEl, { opacity: 1, duration: 0.5 }, 1.95);
+      if (nigarEl) tl.to(nigarEl, { opacity: 1, y: 0, scale: 1, duration: 0.85, ease: "power3.out" }, 2.25);
+      if (enterBtn) tl.to(enterBtn, { opacity: 1, y: 0, duration: 0.75, ease: "power2.out" }, 2.85);
+    } else {
+      [ahmedEl, ampEl, nigarEl, enterBtn].forEach((el) => {
+        if (el) {
+          el.style.opacity = "1";
+          el.style.transform = "translateX(-50%) translateY(0)";
+        }
+      });
+    }
   }
 
   window.triggerRoseBloomCeremony = function () {
     if (bloomStarted) return;
     bloomStarted = true;
-    hideLocksOnly();
+    hideLocksAndConfetti();
 
-    const { overlay, canvas, continueBtn } = ensureRoseOverlay();
-    continueBtn.style.opacity = "0";
-    continueBtn.style.pointerEvents = "none";
+    const overlay = document.getElementById("roseBloomOverlay");
+    const canvas = document.getElementById("roseBloomCanvas");
+    if (!overlay) return;
+
+    const enterBtn = ensureCaptionAndButton(overlay);
     overlay.style.display = "flex";
     requestAnimationFrame(() => overlay.classList.add("is-open"));
-    startRoseScene(canvas, overlay, continueBtn);
+
+    enterBtn.addEventListener("click", closeRoseAndKeepOriginalWelcome, { once: true });
+
+    startParticleRose(canvas);
+    showNamesAndButton(enterBtn);
   };
 
   document.addEventListener("click", (e) => {
