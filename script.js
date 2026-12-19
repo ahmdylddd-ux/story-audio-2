@@ -3732,12 +3732,16 @@ function initAhmedNigarLottie() {
     }
   }
 }
-
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initAhmedNigarLottie, { once: true });
+  document.addEventListener("DOMContentLoaded", () => {
+    if (typeof initAhmedNigarLottie === "function") initAhmedNigarLottie();
+  });
 } else {
-  initAhmedNigarLottie();
+  if (typeof initAhmedNigarLottie === "function") initAhmedNigarLottie();
+}
+
 (function () {
+  const SECRET_CODE = "20061214";
   let bloomStarted = false;
   let rafId = null;
   let timers = [];
@@ -3752,7 +3756,6 @@ if (document.readyState === "loading") {
 
   function collectFourRandomMessages() {
     const pool = [];
-
     if (Array.isArray(window.loveMessages)) pool.push(...window.loveMessages);
     if (Array.isArray(window.randomMessages)) pool.push(...window.randomMessages);
     if (Array.isArray(window.nigarMessages)) pool.push(...window.nigarMessages);
@@ -3768,7 +3771,6 @@ if (document.readyState === "loading") {
     if (unique.length >= 4) {
       return unique.sort(() => Math.random() - 0.5).slice(0, 4);
     }
-
     const merged = [...unique, ...FALLBACK_FOUR_MESSAGES];
     return [...new Set(merged)].sort(() => Math.random() - 0.5).slice(0, 4);
   }
@@ -3782,8 +3784,27 @@ if (document.readyState === "loading") {
     }
   }
 
+  function hideLockScreenIfPresent() {
+    const lockSelectors = [
+      "#lockScreen",
+      "#passwordLock",
+      "#gateOverlay",
+      ".lock-screen",
+      ".password-gate",
+      ".pin-lock"
+    ];
+    lockSelectors.forEach((sel) => {
+      const el = document.querySelector(sel);
+      if (el) {
+        el.classList.remove("is-open", "active", "show");
+        el.style.display = "none";
+      }
+    });
+  }
+
   function closeCeremonyOverlay() {
     clearTimersAndLoop();
+    hideLockScreenIfPresent();
     const overlay = document.getElementById("roseBloomOverlay");
     const sheet = document.getElementById("lanternParchmentSheet");
     if (sheet) {
@@ -3799,6 +3820,58 @@ if (document.readyState === "loading") {
       }, 450);
       timers.push(t);
     }
+  }
+
+  function ensureOverlayAndCanvas() {
+    let overlay = document.getElementById("roseBloomOverlay");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "roseBloomOverlay";
+      overlay.style.cssText = [
+        "position:fixed",
+        "inset:0",
+        "z-index:9999",
+        "display:none",
+        "align-items:center",
+        "justify-content:center",
+        "background:#120929",
+        "overflow:hidden"
+      ].join(";");
+      document.body.appendChild(overlay);
+    }
+
+    let canvas = document.getElementById("roseBloomCanvas");
+    if (!canvas) {
+      canvas = document.createElement("canvas");
+      canvas.id = "roseBloomCanvas";
+      canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
+      overlay.appendChild(canvas);
+    }
+
+    let enterBtn = document.getElementById("roseBloomEnterBtn");
+    if (!enterBtn) {
+      enterBtn = document.createElement("button");
+      enterBtn.id = "roseBloomEnterBtn";
+      enterBtn.type = "button";
+      enterBtn.textContent = "Open it";
+      enterBtn.style.cssText = [
+        "position:absolute",
+        "bottom:28px",
+        "left:50%",
+        "transform:translateX(-50%)",
+        "z-index:30",
+        "padding:10px 24px",
+        "border-radius:999px",
+        "border:1px solid rgba(255,225,160,0.7)",
+        "background:rgba(24,10,38,0.72)",
+        "color:#fff4dc",
+        "font-size:15px",
+        "cursor:pointer"
+      ].join(";");
+      overlay.appendChild(enterBtn);
+    }
+
+    return { overlay, canvas, enterBtn };
   }
 
   function ensureParchmentSheet(overlay) {
@@ -3836,62 +3909,42 @@ if (document.readyState === "loading") {
       <div id="parchmentMessagesContainer" style="display:flex;flex-direction:column;gap:11px;"></div>
       <div style="margin-top:18px;text-align:center;">
         <button id="parchmentEnterSiteBtn" type="button" style="
-          padding:10px 24px;
-          border:none;
-          border-radius:999px;
+          padding:10px 24px;border:none;border-radius:999px;
           background:linear-gradient(135deg,#6e1d36,#a62b4d);
-          color:#fff6e5;
-          font-size:14px;
-          font-weight:700;
-          cursor:pointer;
+          color:#fff6e5;font-size:14px;font-weight:700;cursor:pointer;
           box-shadow:0 6px 20px rgba(110,29,54,0.45);
         ">دخول الموقع ✨</button>
       </div>
     `;
-
     overlay.appendChild(sheet);
 
     const innerBtn = sheet.querySelector("#parchmentEnterSiteBtn");
-    if (innerBtn) {
-      innerBtn.addEventListener("click", closeCeremonyOverlay, { once: true });
-    }
-
+    if (innerBtn) innerBtn.addEventListener("click", closeCeremonyOverlay, { once: true });
     return sheet;
   }
 
   function typeFourMessages(container, messages) {
     if (!container) return;
     container.innerHTML = "";
-
     let idx = 0;
+
     function writeNext() {
       if (idx >= messages.length) return;
-
       const box = document.createElement("div");
-      box.style.cssText = [
-        "padding:10px 12px",
-        "border-radius:8px",
-        "background:rgba(255,255,255,0.52)",
-        "border-right:3px solid #c98338",
-        "font-size:14.5px",
-        "line-height:1.8",
-        "color:#3a2718"
-      ].join(";");
+      box.style.cssText =
+        "padding:10px 12px;border-radius:8px;background:rgba(255,255,255,0.52);border-right:3px solid #c98338;font-size:14.5px;line-height:1.8;color:#3a2718;";
       container.appendChild(box);
 
       const text = messages[idx];
       let c = 0;
-
       function stepChar() {
         if (c <= text.length) {
           box.textContent = text.slice(0, c);
           c++;
-          const t = setTimeout(stepChar, 26);
-          timers.push(t);
+          timers.push(setTimeout(stepChar, 26));
         } else {
           idx++;
-          const t = setTimeout(writeNext, 380);
-          timers.push(t);
+          timers.push(setTimeout(writeNext, 380));
         }
       }
       stepChar();
@@ -3905,19 +3958,9 @@ if (document.readyState === "loading") {
     for (let i = 0; i < total; i++) {
       const t = (i / total) * Math.PI * 2;
       const hx = 16 * Math.pow(Math.sin(t), 3);
-      const hy = -(
-        13 * Math.cos(t) -
-        5 * Math.cos(2 * t) -
-        2 * Math.cos(3 * t) -
-        Math.cos(4 * t)
-      );
+      const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
       const jitter = (Math.random() - 0.5) * scale * 0.16;
-      pts.push({
-        x: cx + hx * scale + jitter,
-        y: cy + hy * scale + jitter,
-        r: 1.5 + Math.random() * 2.4,
-        phase: Math.random() * Math.PI * 2
-      });
+      pts.push({ x: cx + hx * scale + jitter, y: cy + hy * scale + jitter, r: 1.5 + Math.random() * 2.4, phase: Math.random() * Math.PI * 2 });
     }
     return pts;
   }
@@ -3938,8 +3981,7 @@ if (document.readyState === "loading") {
     const pts = [];
     for (let y = 0; y < off.height; y += 3) {
       for (let x = 0; x < off.width; x += 3) {
-        const alpha = data[(y * off.width + x) * 4 + 3];
-        if (alpha > 110) {
+        if (data[(y * off.width + x) * 4 + 3] > 110) {
           pts.push({
             x: cx - off.width / 2 + x + (Math.random() - 0.5) * 3.5,
             y: cy - off.height / 2 + y + (Math.random() - 0.5) * 3.5,
@@ -3952,7 +3994,7 @@ if (document.readyState === "loading") {
     return pts;
   }
 
-  function startLanternLoveScene(canvas, overlay) {
+  function startLanternLoveScene(canvas, overlay, enterBtn) {
     if (!canvas) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const width = canvas.clientWidth || window.innerWidth || 360;
@@ -3964,7 +4006,6 @@ if (document.readyState === "loading") {
     const cx = width * 0.5;
     const horizonY = height * 0.78;
     const heartScale = Math.min(width, height) * 0.015;
-
     const heartDots = buildHeartDots(cx, height * 0.30, heartScale);
     const loveDots = buildMyLoveDots(cx, height * 0.28, Math.min(width * 0.92, 430));
 
@@ -3993,22 +4034,14 @@ if (document.readyState === "loading") {
       typeFourMessages(messagesContainer, fourMessages);
     }
 
-    const enterBtn = document.getElementById("roseBloomEnterBtn");
     if (enterBtn) {
       enterBtn.textContent = "Open it";
       enterBtn.style.opacity = "1";
-      enterBtn.style.zIndex = "30";
-      enterBtn.addEventListener(
-        "click",
-        (e) => {
-          e.preventDefault();
-          if (!sheetOpened) {
-            openSheetNow();
-          } else {
-            closeCeremonyOverlay();
-          }
-        }
-      );
+      enterBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        if (!sheetOpened) openSheetNow();
+        else closeCeremonyOverlay();
+      });
     }
 
     function frame(now) {
@@ -4040,8 +4073,7 @@ if (document.readyState === "loading") {
       ctx.fill();
 
       const riseT = Math.min(1, elapsed / 2.3);
-      const easeRise = 1 - Math.pow(1 - riseT, 2.2);
-      const lanternY = horizonY - 16 - easeRise * (height * 0.34);
+      const lanternY = horizonY - 16 - (1 - Math.pow(1 - riseT, 2.2)) * (height * 0.34);
       const flicker = 1 + Math.sin(elapsed * 10) * 0.06;
 
       if (elapsed < 6.2) {
@@ -4103,21 +4135,31 @@ if (document.readyState === "loading") {
 
       rafId = requestAnimationFrame(frame);
     }
-
     rafId = requestAnimationFrame(frame);
   }
 
   window.triggerRoseBloomCeremony = function () {
     if (bloomStarted) return;
     bloomStarted = true;
+    hideLockScreenIfPresent();
 
-    const overlay = document.getElementById("roseBloomOverlay");
-    const canvas = document.getElementById("roseBloomCanvas");
-    if (!overlay) return;
-
+    const { overlay, canvas, enterBtn } = ensureOverlayAndCanvas();
     overlay.style.display = "flex";
     requestAnimationFrame(() => overlay.classList.add("is-open"));
-
-    startLanternLoveScene(canvas, overlay);
+    startLanternLoveScene(canvas, overlay, enterBtn);
   };
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const label = (btn.textContent || "").trim();
+    if (label.includes("أفتحي مفاجأتك") || label.includes("افتحي مفاجأتك")) {
+      const digits = Array.from(document.querySelectorAll("input, [data-pin], .pin-display"))
+        .map((el) => (el.value || el.textContent || "").replace(/\D/g, ""))
+        .join("");
+      if (digits.includes(SECRET_CODE) && typeof window.triggerRoseBloomCeremony === "function") {
+        setTimeout(() => window.triggerRoseBloomCeremony(), 120);
+      }
+    }
+  });
 })();
