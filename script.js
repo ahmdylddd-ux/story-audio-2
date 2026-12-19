@@ -3738,85 +3738,153 @@ if (document.readyState === "loading") {
 } else {
   initAhmedNigarLottie();
 }
-
 (function () {
   let bloomStarted = false;
   let rafId = null;
   let renderer = null;
   let scene = null;
   let camera = null;
-  let roseGroup = null;
-  let layers = [];
+  let roseRoot = null;
+  let petalNodes = [];
+  let haloParticles = null;
   let resizeHandler = null;
   let visibilityHandler = null;
 
-  function buildPetalGeometry(length, width, curl) {
-    const geo = new THREE.PlaneGeometry(width, length, 10, 14);
+  // بناء بتلة وردة مجسمة حقيقية (مش ورقة مسطحة)
+  function makeSculptedPetalGeometry(scale = 1) {
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0);
+    shape.bezierCurveTo(0.45 * scale, 0.08 * scale, 0.78 * scale, 0.55 * scale, 0.52 * scale, 1.05 * scale);
+    shape.quadraticCurveTo(0.24 * scale, 1.32 * scale, 0, 1.24 * scale);
+    shape.quadraticCurveTo(-0.24 * scale, 1.32 * scale, -0.52 * scale, 1.05 * scale);
+    shape.bezierCurveTo(-0.78 * scale, 0.55 * scale, -0.45 * scale, 0.08 * scale, 0, 0);
+
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.045 * scale,
+      bevelEnabled: true,
+      bevelThickness: 0.035 * scale,
+      bevelSize: 0.03 * scale,
+      bevelSegments: 5,
+      curveSegments: 24
+    });
+
+    // تقويس البتلة في العمق عشان تاخد شكل كاس الوردة
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const y = pos.getY(i);
-      const ny = (y + length * 0.5) / length;
-      const nx = x / (width * 0.5);
-      const cup = (1 - nx * nx) * Math.sin(ny * Math.PI) * (length * 0.22);
-      const bend = Math.pow(ny, 1.8) * curl;
-      pos.setZ(i, cup + bend);
+      const z = pos.getZ(i);
+
+      const ny = Math.max(0, Math.min(1, y / (1.25 * scale)));
+      const nx = x / (0.65 * scale);
+
+      const bowl = Math.sin(ny * Math.PI) * 0.24 * scale * (1 - 0.55 * nx * nx);
+      const lipCurl = Math.pow(ny, 2.6) * 0.34 * scale;
+      pos.setZ(i, z + bowl + lipCurl);
     }
+
     geo.computeVertexNormals();
     return geo;
   }
 
-  function createRoseMesh() {
-    const group = new THREE.Group();
-    const configs = [
-      { count: 5, radius: 0.22, length: 0.95, width: 0.62, curl: 0.28, color: 0x9f1239, openAngle: 0.68 },
-      { count: 7, radius: 0.42, length: 1.25, width: 0.88, curl: 0.44, color: 0xbe123c, openAngle: 1.05 },
-      { count: 9, radius: 0.66, length: 1.52, width: 1.12, curl: 0.62, color: 0xe11d48, openAngle: 1.42 }
-    ];
+  function createCinematicRose() {
+    const root = new THREE.Group();
+    petalNodes = [];
 
-    layers = [];
+    // قاعدة عنابية ناعمة تحت الوردة
+    const calyxMat = new THREE.MeshStandardMaterial({
+      color: 0x2a0814,
+      roughness: 0.6,
+      metalness: 0.12
+    });
+    const calyx = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.55, 24), calyxMat);
+    calyx.position.y = -0.35;
+    calyx.rotation.x = Math.PI;
+    root.add(calyx);
 
-    configs.forEach((cfg, layerIdx) => {
-      const layerPivot = new THREE.Group();
-      const petals = [];
-      const mat = new THREE.MeshStandardMaterial({
-        color: cfg.color,
-        roughness: 0.36,
-        metalness: 0.08,
+    // توزيع حلزوني بالزاوية الذهبية (26 بتلة متدرجة الحجم واللون)
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+    const totalPetals = 26;
+
+    const innerColor = new THREE.Color(0x6b0722);
+    const midColor = new THREE.Color(0xb8123f);
+    const outerColor = new THREE.Color(0xff4d7d);
+
+    for (let i = 0; i < totalPetals; i++) {
+      const t = i / (totalPetals - 1); // 0 قلب مقفول -> 1 صف خارجي
+      const scale = 0.42 + t * 0.78;
+
+      const color = innerColor.clone();
+      if (t < 0.55) {
+        color.lerp(midColor, t / 0.55);
+      } else {
+        color.lerp(outerColor, (t - 0.55) / 0.45);
+      }
+
+      const mat = new THREE.MeshPhysicalMaterial({
+        color,
+        roughness: 0.34,
+        metalness: 0.05,
+        clearcoat: 0.35,
+        clearcoatRoughness: 0.4,
+        sheen: 0.75,
+        sheenRoughness: 0.5,
+        sheenColor: new THREE.Color(0xffb3c8),
         side: THREE.DoubleSide
       });
 
-      for (let i = 0; i < cfg.count; i++) {
-        const angle = (i / cfg.count) * Math.PI * 2 + layerIdx * 0.4;
-        const holder = new THREE.Group();
-        holder.rotation.y = angle;
+      const pivot = new THREE.Group();
+      pivot.rotation.y = i * goldenAngle;
 
-        const geo = buildPetalGeometry(cfg.length, cfg.width, cfg.curl);
-        geo.translate(0, cfg.length * 0.45, 0);
+      const geo = makeSculptedPetalGeometry(scale);
+      const mesh = new THREE.Mesh(geo, mat);
 
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.rotation.x = 0.22;
-        holder.add(mesh);
-        layerPivot.add(holder);
-        petals.push(mesh);
-      }
+      // وضع البداية: برعم مقفول بإحكام
+      const closedTilt = 0.16 + t * 0.14;
+      // وضع النهاية: تفتح فخم ومتدرج
+      const openTilt = 0.52 + t * 1.02;
 
-      group.add(layerPivot);
-      layers.push({ layerPivot, petals, openAngle: cfg.openAngle, delay: layerIdx * 0.65 });
+      mesh.position.set(0, -0.12 + t * 0.08, 0.06 + t * 0.34);
+      mesh.rotation.x = closedTilt;
+
+      pivot.add(mesh);
+      root.add(pivot);
+
+      petalNodes.push({
+        mesh,
+        closedTilt,
+        openTilt,
+        delay: 0.85 + t * 2.35
+      });
+    }
+
+    // هالة جزيئات وردية/ذهبية ناعمة
+    const count = 160;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const r = 0.9 + Math.random() * 2.4;
+      const angle = Math.random() * Math.PI * 2;
+      positions[i * 3] = Math.cos(angle) * r;
+      positions[i * 3 + 1] = -0.6 + Math.random() * 2.9;
+      positions[i * 3 + 2] = Math.sin(angle) * r;
+    }
+
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    const pMat = new THREE.PointsMaterial({
+      color: 0xffd1e0,
+      size: 0.042,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
     });
+    haloParticles = new THREE.Points(pGeo, pMat);
+    root.add(haloParticles);
 
-    const coreMat = new THREE.MeshStandardMaterial({
-      color: 0xfbbf24,
-      roughness: 0.25,
-      metalness: 0.55
-    });
-    const core = new THREE.Mesh(new THREE.SphereGeometry(0.18, 20, 20), coreMat);
-    core.position.y = 0.28;
-    group.add(core);
-
-    group.position.y = -0.35;
-    group.scale.set(0.72, 0.72, 0.72);
-    return group;
+    root.position.y = -0.25;
+    root.scale.set(0.72, 0.72, 0.72);
+    return root;
   }
 
   function stopRoseLoop() {
@@ -3846,46 +3914,51 @@ if (document.readyState === "loading") {
       setTimeout(() => {
         overlay.classList.remove("is-open", "is-closing");
         overlay.style.display = "none";
-      }, 620);
+      }, 600);
     }
   }
 
   function initThreeRose(canvas) {
     if (typeof THREE === "undefined" || !canvas) return false;
 
-    const width = canvas.clientWidth || 340;
-    const height = canvas.clientHeight || 340;
+    const w = canvas.clientWidth || 340;
+    const h = canvas.clientHeight || 340;
 
     scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
-    camera.position.set(0, 1.45, 4.4);
-    camera.lookAt(0, 0.35, 0);
+    camera = new THREE.PerspectiveCamera(35, w / h, 0.1, 100);
+    camera.position.set(0, 1.55, 4.55);
+    camera.lookAt(0, 0.45, 0);
 
     renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    renderer.setSize(width, height, false);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
 
-    const ambient = new THREE.AmbientLight(0xffe4e6, 1.05);
-    scene.add(ambient);
+    scene.add(new THREE.AmbientLight(0xffe6ee, 0.95));
 
-    const keyLight = new THREE.PointLight(0xffb4c6, 2.6, 16);
-    keyLight.position.set(2.2, 3.2, 3.0);
+    const keyLight = new THREE.SpotLight(0xfff0f5, 2.8, 18, Math.PI / 4, 0.65);
+    keyLight.position.set(2.4, 4.6, 3.2);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xfbbf24, 1.35);
-    rimLight.position.set(-2.5, 2.0, -2.5);
+    const rimLight = new THREE.DirectionalLight(0xff85ad, 1.35);
+    rimLight.position.set(-3.0, 2.2, -2.5);
     scene.add(rimLight);
 
-    roseGroup = createRoseMesh();
-    scene.add(roseGroup);
+    const warmGlow = new THREE.PointLight(0xffb3c8, 1.4, 9);
+    warmGlow.position.set(0, 0.7, 1.4);
+    scene.add(warmGlow);
+
+    roseRoot = createCinematicRose();
+    scene.add(roseRoot);
 
     resizeHandler = () => {
       if (!renderer || !camera) return;
-      const w = canvas.clientWidth || 340;
-      const h = canvas.clientHeight || 340;
-      camera.aspect = w / h;
+      const nw = canvas.clientWidth || 340;
+      const nh = canvas.clientHeight || 340;
+      camera.aspect = nw / nh;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h, false);
+      renderer.setSize(nw, nh, false);
     };
     window.addEventListener("resize", resizeHandler);
 
@@ -3900,9 +3973,8 @@ if (document.readyState === "loading") {
 
     function renderFrame() {
       if (!renderer || !scene || !camera) return;
-      if (roseGroup) {
-        roseGroup.rotation.y += 0.0045;
-      }
+      if (roseRoot) roseRoot.rotation.y += 0.0042;
+      if (haloParticles) haloParticles.rotation.y -= 0.0018;
       renderer.render(scene, camera);
       rafId = requestAnimationFrame(renderFrame);
     }
@@ -3918,49 +3990,40 @@ if (document.readyState === "loading") {
     const enterBtn = document.getElementById("roseBloomEnterBtn");
 
     if (typeof gsap === "undefined") {
-      if (ahmedEl) ahmedEl.style.opacity = "1";
-      if (ampEl) ampEl.style.opacity = "1";
-      if (nigarEl) nigarEl.style.opacity = "1";
-      if (enterBtn) {
-        enterBtn.style.opacity = "1";
-        enterBtn.style.transform = "translateY(0)";
-      }
+      [ahmedEl, ampEl, nigarEl, enterBtn].forEach((el) => {
+        if (el) {
+          el.style.opacity = "1";
+          el.style.transform = "translateY(0)";
+        }
+      });
       return;
     }
 
-    const tl = gsap.timeline({ defaults: { ease: "power2.inOut" } });
+    const tl = gsap.timeline();
 
-    if (roseGroup) {
-      tl.to(roseGroup.scale, { x: 1, y: 1, z: 1, duration: 1.0 }, 0.15);
+    // 1. ثبات مبدئي والبرعم مقفول
+    if (roseRoot) {
+      tl.to(roseRoot.scale, { x: 1, y: 1, z: 1, duration: 1.15, ease: "power2.out" }, 0.1);
     }
 
-    layers.forEach((layer) => {
-      layer.petals.forEach((petal, idx) => {
-        tl.to(
-          petal.rotation,
-          {
-            x: layer.openAngle,
-            duration: 3.1,
-            ease: "sine.inOut"
-          },
-          1.05 + layer.delay + idx * 0.04
-        );
-      });
+    // 2. تفتح حلزوني تدريجي للـ 26 بتلة
+    petalNodes.forEach((node) => {
+      tl.to(
+        node.mesh.rotation,
+        {
+          x: node.openTilt,
+          duration: 2.4,
+          ease: "power2.inOut"
+        },
+        node.delay
+      );
     });
 
-    if (ahmedEl) {
-      tl.to(ahmedEl, { opacity: 1, y: 0, scale: 1, duration: 1.0, ease: "power3.out" }, 3.8);
-    }
-    if (ampEl) {
-      tl.to(ampEl, { opacity: 1, duration: 0.7 }, 4.25);
-    }
-    if (nigarEl) {
-      tl.to(nigarEl, { opacity: 1, y: 0, scale: 1, duration: 1.0, ease: "power3.out" }, 4.55);
-    }
-
-    if (enterBtn) {
-      tl.to(enterBtn, { opacity: 1, y: 0, duration: 0.8, ease: "power2.out" }, 5.3);
-    }
+    // 3. ظهور الأسماء وزر الدخول
+    if (ahmedEl) tl.to(ahmedEl, { opacity: 1, y: 0, scale: 1, duration: 0.9, ease: "power3.out" }, 3.85);
+    if (ampEl) tl.to(ampEl, { opacity: 1, duration: 0.6 }, 4.25);
+    if (nigarEl) tl.to(nigarEl, { opacity: 1, y: 0, scale: 1, duration: 0.9, ease: "power3.out" }, 4.55);
+    if (enterBtn) tl.to(enterBtn, { opacity: 1, y: 0, duration: 0.8, ease: "power2.out" }, 5.25);
   }
 
   window.triggerRoseBloomCeremony = function () {
