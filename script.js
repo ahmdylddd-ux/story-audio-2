@@ -3741,289 +3741,194 @@ if (document.readyState === "loading") {
 (function () {
   let bloomStarted = false;
   let rafId = null;
-  let renderer = null;
-  let scene = null;
-  let camera = null;
-  let roseRoot = null;
-  let petalNodes = [];
-  let haloParticles = null;
-  let resizeHandler = null;
-  let visibilityHandler = null;
-
-  // بناء بتلة وردة مجسمة حقيقية (مش ورقة مسطحة)
-  function makeSculptedPetalGeometry(scale = 1) {
-    const shape = new THREE.Shape();
-    shape.moveTo(0, 0);
-    shape.bezierCurveTo(0.45 * scale, 0.08 * scale, 0.78 * scale, 0.55 * scale, 0.52 * scale, 1.05 * scale);
-    shape.quadraticCurveTo(0.24 * scale, 1.32 * scale, 0, 1.24 * scale);
-    shape.quadraticCurveTo(-0.24 * scale, 1.32 * scale, -0.52 * scale, 1.05 * scale);
-    shape.bezierCurveTo(-0.78 * scale, 0.55 * scale, -0.45 * scale, 0.08 * scale, 0, 0);
-
-    const geo = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.045 * scale,
-      bevelEnabled: true,
-      bevelThickness: 0.035 * scale,
-      bevelSize: 0.03 * scale,
-      bevelSegments: 5,
-      curveSegments: 24
-    });
-
-    // تقويس البتلة في العمق عشان تاخد شكل كاس الوردة
-    const pos = geo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      const z = pos.getZ(i);
-
-      const ny = Math.max(0, Math.min(1, y / (1.25 * scale)));
-      const nx = x / (0.65 * scale);
-
-      const bowl = Math.sin(ny * Math.PI) * 0.24 * scale * (1 - 0.55 * nx * nx);
-      const lipCurl = Math.pow(ny, 2.6) * 0.34 * scale;
-      pos.setZ(i, z + bowl + lipCurl);
-    }
-
-    geo.computeVertexNormals();
-    return geo;
-  }
-
-  function createCinematicRose() {
-    const root = new THREE.Group();
-    petalNodes = [];
-
-    // قاعدة عنابية ناعمة تحت الوردة
-    const calyxMat = new THREE.MeshStandardMaterial({
-      color: 0x2a0814,
-      roughness: 0.6,
-      metalness: 0.12
-    });
-    const calyx = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.55, 24), calyxMat);
-    calyx.position.y = -0.35;
-    calyx.rotation.x = Math.PI;
-    root.add(calyx);
-
-    // توزيع حلزوني بالزاوية الذهبية (26 بتلة متدرجة الحجم واللون)
-    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-    const totalPetals = 26;
-
-    const innerColor = new THREE.Color(0x6b0722);
-    const midColor = new THREE.Color(0xb8123f);
-    const outerColor = new THREE.Color(0xff4d7d);
-
-    for (let i = 0; i < totalPetals; i++) {
-      const t = i / (totalPetals - 1); // 0 قلب مقفول -> 1 صف خارجي
-      const scale = 0.42 + t * 0.78;
-
-      const color = innerColor.clone();
-      if (t < 0.55) {
-        color.lerp(midColor, t / 0.55);
-      } else {
-        color.lerp(outerColor, (t - 0.55) / 0.45);
-      }
-
-      const mat = new THREE.MeshPhysicalMaterial({
-        color,
-        roughness: 0.34,
-        metalness: 0.05,
-        clearcoat: 0.35,
-        clearcoatRoughness: 0.4,
-        sheen: 0.75,
-        sheenRoughness: 0.5,
-        sheenColor: new THREE.Color(0xffb3c8),
-        side: THREE.DoubleSide
-      });
-
-      const pivot = new THREE.Group();
-      pivot.rotation.y = i * goldenAngle;
-
-      const geo = makeSculptedPetalGeometry(scale);
-      const mesh = new THREE.Mesh(geo, mat);
-
-      // وضع البداية: برعم مقفول بإحكام
-      const closedTilt = 0.16 + t * 0.14;
-      // وضع النهاية: تفتح فخم ومتدرج
-      const openTilt = 0.52 + t * 1.02;
-
-      mesh.position.set(0, -0.12 + t * 0.08, 0.06 + t * 0.34);
-      mesh.rotation.x = closedTilt;
-
-      pivot.add(mesh);
-      root.add(pivot);
-
-      petalNodes.push({
-        mesh,
-        closedTilt,
-        openTilt,
-        delay: 0.85 + t * 2.35
-      });
-    }
-
-    // هالة جزيئات وردية/ذهبية ناعمة
-    const count = 160;
-    const positions = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      const r = 0.9 + Math.random() * 2.4;
-      const angle = Math.random() * Math.PI * 2;
-      positions[i * 3] = Math.cos(angle) * r;
-      positions[i * 3 + 1] = -0.6 + Math.random() * 2.9;
-      positions[i * 3 + 2] = Math.sin(angle) * r;
-    }
-
-    const pGeo = new THREE.BufferGeometry();
-    pGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    const pMat = new THREE.PointsMaterial({
-      color: 0xffd1e0,
-      size: 0.042,
-      transparent: true,
-      opacity: 0.72,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    });
-    haloParticles = new THREE.Points(pGeo, pMat);
-    root.add(haloParticles);
-
-    root.position.y = -0.25;
-    root.scale.set(0.72, 0.72, 0.72);
-    return root;
-  }
-
-  function stopRoseLoop() {
-    if (rafId !== null) {
-      cancelAnimationFrame(rafId);
-      rafId = null;
-    }
-  }
 
   function closeRoseOverlay() {
     const overlay = document.getElementById("roseBloomOverlay");
-    stopRoseLoop();
-    if (resizeHandler) {
-      window.removeEventListener("resize", resizeHandler);
-      resizeHandler = null;
-    }
-    if (visibilityHandler) {
-      document.removeEventListener("visibilitychange", visibilityHandler);
-      visibilityHandler = null;
-    }
-    if (renderer) {
-      renderer.dispose();
-      renderer = null;
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
     }
     if (overlay) {
       overlay.classList.add("is-closing");
       setTimeout(() => {
         overlay.classList.remove("is-open", "is-closing");
         overlay.style.display = "none";
-      }, 600);
+      }, 500);
     }
   }
 
-  function initThreeRose(canvas) {
-    if (typeof THREE === "undefined" || !canvas) return false;
+  // توليد نقاط وردة + ساق + ورق بمعادلات قطبية ناعمة
+  function buildRoseParticles(cx, cy, scale) {
+    const pts = [];
 
-    const w = canvas.clientWidth || 340;
-    const h = canvas.clientHeight || 340;
+    // 1. بتلات الوردة (أحمر + عنابي + لمعة وردية)
+    const totalRosePts = 2600;
+    for (let i = 0; i < totalRosePts; i++) {
+      const u = Math.random();
+      const v = Math.random();
+      const theta = u * Math.PI * 10;
+      const r = Math.pow(v, 0.55) * scale;
 
-    scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(35, w / h, 0.1, 100);
-    camera.position.set(0, 1.55, 4.55);
-    camera.lookAt(0, 0.45, 0);
+      const petalWave = 0.72 + 0.28 * Math.cos(theta * 2.5 - v * 4.2);
+      const x = cx + Math.cos(theta) * r * petalWave * 1.15;
+      const y = cy - scale * 0.22 + Math.sin(theta) * r * petalWave * 0.78 - (1 - v) * scale * 0.35;
 
-    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(w, h, false);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+      const depth = (Math.sin(theta * 1.5) * 0.5 + 0.5);
+      const red = Math.round(135 + depth * 115);
+      const green = Math.round(8 + depth * 28);
+      const blue = Math.round(25 + depth * 45);
 
-    scene.add(new THREE.AmbientLight(0xffe6ee, 0.95));
+      pts.push({
+        x,
+        y,
+        tx: x,
+        ty: y,
+        sx: cx + (Math.random() - 0.5) * scale * 2.4,
+        sy: cy + (Math.random() - 0.5) * scale * 2.4,
+        size: 0.9 + Math.random() * 1.8,
+        color: `rgba(${red},${green},${blue},${0.55 + Math.random() * 0.45})`,
+        delay: Math.random() * 0.35
+      });
+    }
 
-    const keyLight = new THREE.SpotLight(0xfff0f5, 2.8, 18, Math.PI / 4, 0.65);
-    keyLight.position.set(2.4, 4.6, 3.2);
-    scene.add(keyLight);
+    // 2. الساق الأخضر
+    const stemLen = scale * 1.38;
+    for (let i = 0; i < 420; i++) {
+      const t = Math.random();
+      const y = cy + scale * 0.25 + t * stemLen;
+      const curve = Math.sin(t * Math.PI) * scale * 0.06;
+      const x = cx + curve + (Math.random() - 0.5) * (scale * 0.075);
 
-    const rimLight = new THREE.DirectionalLight(0xff85ad, 1.35);
-    rimLight.position.set(-3.0, 2.2, -2.5);
-    scene.add(rimLight);
+      pts.push({
+        x,
+        y,
+        tx: x,
+        ty: y,
+        sx: cx + (Math.random() - 0.5) * scale * 1.4,
+        sy: y + (Math.random() - 0.5) * 120,
+        size: 0.9 + Math.random() * 1.5,
+        color: `rgba(${25 + Math.floor(Math.random() * 40)},${155 + Math.floor(Math.random() * 90)},${55 + Math.floor(Math.random() * 45)},${0.6 + Math.random() * 0.4})`,
+        delay: 0.25 + t * 0.35
+      });
+    }
 
-    const warmGlow = new THREE.PointLight(0xffb3c8, 1.4, 9);
-    warmGlow.position.set(0, 0.7, 1.4);
-    scene.add(warmGlow);
+    // 3. ورقتان خضراء على الجنبين
+    const leafCenters = [
+      { lx: cx - scale * 0.36, ly: cy + scale * 0.92, ang: -0.52, dir: -1 },
+      { lx: cx + scale * 0.36, ly: cy + scale * 0.72, ang: 0.48, dir: 1 }
+    ];
 
-    roseRoot = createCinematicRose();
-    scene.add(roseRoot);
+    leafCenters.forEach((leaf, lIdx) => {
+      for (let i = 0; i < 360; i++) {
+        const u = Math.random();
+        const v = (Math.random() - 0.5) * 2;
+        const len = u * scale * 0.55;
+        const wid = Math.sin(u * Math.PI) * scale * 0.17 * v;
 
-    resizeHandler = () => {
-      if (!renderer || !camera) return;
-      const nw = canvas.clientWidth || 340;
-      const nh = canvas.clientHeight || 340;
-      camera.aspect = nw / nh;
-      camera.updateProjectionMatrix();
-      renderer.setSize(nw, nh, false);
-    };
-    window.addEventListener("resize", resizeHandler);
+        const cosA = Math.cos(leaf.ang);
+        const sinA = Math.sin(leaf.ang);
+        const px = leaf.lx + (len * cosA - wid * sinA);
+        const py = leaf.ly + (len * sinA + wid * cosA);
 
-    visibilityHandler = () => {
-      if (document.hidden) {
-        stopRoseLoop();
-      } else if (renderer && scene && camera && !rafId) {
-        renderFrame();
+        pts.push({
+          x: px,
+          y: py,
+          tx: px,
+          ty: py,
+          sx: cx + leaf.dir * scale * 1.3,
+          sy: py + (Math.random() - 0.5) * 90,
+          size: 0.9 + Math.random() * 1.6,
+          color: `rgba(${30 + Math.floor(Math.random() * 45)},${165 + Math.floor(Math.random() * 85)},${65 + Math.floor(Math.random() * 45)},${0.6 + Math.random() * 0.4})`,
+          delay: 0.45 + lIdx * 0.12 + Math.random() * 0.25
+        });
       }
-    };
-    document.addEventListener("visibilitychange", visibilityHandler);
+    });
 
-    function renderFrame() {
-      if (!renderer || !scene || !camera) return;
-      if (roseRoot) roseRoot.rotation.y += 0.0042;
-      if (haloParticles) haloParticles.rotation.y -= 0.0018;
-      renderer.render(scene, camera);
-      rafId = requestAnimationFrame(renderFrame);
-    }
-
-    renderFrame();
-    return true;
+    return pts;
   }
 
-  function runTimeline() {
+  function startParticleRose(canvas) {
+    if (!canvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const width = canvas.clientWidth || 360;
+    const height = canvas.clientHeight || 420;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+
+    const ctx = canvas.getContext("2d");
+    const cx = width * 0.5;
+    const cy = height * 0.36;
+    const scale = Math.min(width, height) * 0.42;
+
+    const particles = buildRoseParticles(cx, cy, scale);
+    const startTime = performance.now();
+
+    function draw(now) {
+      const elapsed = (now - startTime) / 1000;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      // توهج أحمر خفيف ورا الوردة
+      const bgGlow = ctx.createRadialGradient(cx, cy, 10, cx, cy, scale * 1.35);
+      bgGlow.addColorStop(0, "rgba(210, 20, 60, 0.22)");
+      bgGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = bgGlow;
+      ctx.fillRect(0, 0, width, height);
+
+      // رسم الجزيئات وهي بتتجمع في شكل الوردة
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const t = Math.max(0, Math.min(1, (elapsed - p.delay) / 1.8));
+        const ease = 1 - Math.pow(1 - t, 3);
+
+        const breath = Math.sin(elapsed * 2.2 + i * 0.05) * 1.4;
+        const x = p.sx + (p.tx - p.sx) * ease + breath * 0.35;
+        const y = p.sy + (p.ty - p.sy) * ease + breath * 0.35;
+
+        ctx.fillStyle = p.color;
+        ctx.fillRect(x, y, p.size, p.size);
+      }
+
+      // قوس ضوء أخضر ناعم يلف حوالين الساق (زي الصورة التانية)
+      const sweep = Math.min(1, Math.max(0, (elapsed - 1.3) / 1.8));
+      if (sweep > 0) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(95, 255, 135, 0.72)";
+        ctx.lineWidth = 2.2;
+        ctx.shadowColor = "rgba(95, 255, 135, 0.9)";
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(cx, cy + scale * 0.95, scale * 0.44, Math.PI * 0.85, Math.PI * 0.85 + Math.PI * 1.35 * sweep);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      rafId = requestAnimationFrame(draw);
+    }
+
+    rafId = requestAnimationFrame(draw);
+  }
+
+  function showNamesAndButton() {
     const ahmedEl = document.getElementById("bloomNameAhmed");
     const ampEl = document.getElementById("bloomNameAmp");
     const nigarEl = document.getElementById("bloomNameNigar");
     const enterBtn = document.getElementById("roseBloomEnterBtn");
 
-    if (typeof gsap === "undefined") {
+    if (typeof gsap !== "undefined") {
+      const tl = gsap.timeline();
+      if (ahmedEl) tl.to(ahmedEl, { opacity: 1, y: 0, scale: 1, duration: 0.85, ease: "power3.out" }, 1.6);
+      if (ampEl) tl.to(ampEl, { opacity: 1, duration: 0.5 }, 1.95);
+      if (nigarEl) tl.to(nigarEl, { opacity: 1, y: 0, scale: 1, duration: 0.85, ease: "power3.out" }, 2.25);
+      if (enterBtn) tl.to(enterBtn, { opacity: 1, y: 0, duration: 0.75, ease: "power2.out" }, 2.85);
+    } else {
       [ahmedEl, ampEl, nigarEl, enterBtn].forEach((el) => {
         if (el) {
           el.style.opacity = "1";
           el.style.transform = "translateY(0)";
         }
       });
-      return;
     }
-
-    const tl = gsap.timeline();
-
-    // 1. ثبات مبدئي والبرعم مقفول
-    if (roseRoot) {
-      tl.to(roseRoot.scale, { x: 1, y: 1, z: 1, duration: 1.15, ease: "power2.out" }, 0.1);
-    }
-
-    // 2. تفتح حلزوني تدريجي للـ 26 بتلة
-    petalNodes.forEach((node) => {
-      tl.to(
-        node.mesh.rotation,
-        {
-          x: node.openTilt,
-          duration: 2.4,
-          ease: "power2.inOut"
-        },
-        node.delay
-      );
-    });
-
-    // 3. ظهور الأسماء وزر الدخول
-    if (ahmedEl) tl.to(ahmedEl, { opacity: 1, y: 0, scale: 1, duration: 0.9, ease: "power3.out" }, 3.85);
-    if (ampEl) tl.to(ampEl, { opacity: 1, duration: 0.6 }, 4.25);
-    if (nigarEl) tl.to(nigarEl, { opacity: 1, y: 0, scale: 1, duration: 0.9, ease: "power3.out" }, 4.55);
-    if (enterBtn) tl.to(enterBtn, { opacity: 1, y: 0, duration: 0.8, ease: "power2.out" }, 5.25);
   }
 
   window.triggerRoseBloomCeremony = function () {
@@ -4033,19 +3938,16 @@ if (document.readyState === "loading") {
     const overlay = document.getElementById("roseBloomOverlay");
     const canvas = document.getElementById("roseBloomCanvas");
     const enterBtn = document.getElementById("roseBloomEnterBtn");
-
     if (!overlay) return;
 
     overlay.style.display = "flex";
-    requestAnimationFrame(() => {
-      overlay.classList.add("is-open");
-    });
+    requestAnimationFrame(() => overlay.classList.add("is-open"));
 
     if (enterBtn) {
       enterBtn.addEventListener("click", closeRoseOverlay, { once: true });
     }
 
-    initThreeRose(canvas);
-    runTimeline();
+    startParticleRose(canvas);
+    showNamesAndButton();
   };
 })();
