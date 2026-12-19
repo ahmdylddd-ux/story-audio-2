@@ -1077,9 +1077,20 @@ function bindLiveBehaviorWatchers() {
 
 function syncStoryVisibilityBeforeEntry() {
   const story = document.getElementById("story");
+  const website = document.querySelector(".website");
+
   if (!storyUnlockedByReading) {
     if (document.body) {
       document.body.classList.remove("story-unlocked");
+      document.body.style.overflow = "hidden";
+    }
+    if (document.documentElement) {
+      document.documentElement.style.overflow = "hidden";
+    }
+    if (website) {
+      website.style.display = "none";
+      website.style.visibility = "hidden";
+      website.style.opacity = "0";
     }
     if (story) {
       story.classList.remove("story-open");
@@ -1149,6 +1160,10 @@ function skipWelcomeAndEnterStory() {
   storyUnlockedByReading = true;
   if (document.body) {
     document.body.classList.add("story-unlocked");
+    document.body.style.overflow = "";
+  }
+  if (document.documentElement) {
+    document.documentElement.style.overflow = "";
   }
 
   const welcome = document.getElementById("welcomeNoteScreen");
@@ -1210,6 +1225,9 @@ function initWelcomeNoteBackground() {
       position: fixed;
       inset: 0;
       z-index: 9500;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      background: #1b0912;
     }
 
     #welcomeTypedText {
@@ -1643,9 +1661,6 @@ function verifyLockPassword() {
       if (!celebrationLoopId && celebrationCanvas && celebrationCtx) {
         celebrationLoopId = requestAnimationFrame(renderCelebrationFrame);
       }
-          if (typeof window.triggerRoseBloomCeremony === "function") {
-      setTimeout(() => window.triggerRoseBloomCeremony(), 580);
-    }
     }
     return;
   }
@@ -1942,8 +1957,8 @@ const REGULAR_STORY_PLAYLIST = [
   { title: "عشان عيونك", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/esm3.com.275444%20(1).mp3" },
   { title: "عينيا بتحبك", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/tamer7osny3inayabat7abk%20(1).mp3" },
   { title: "الخصام ممنوع _رامز جلال", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/elkhosam-mamnoo.mp3" },
-  { title: "ضحكتها مبتهزرش - تامر حسنى", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/Albumaty.Com_tamr_hsni_dhktha_mbthzrsh.mp3" }, 
-    { title: "يا جميلتي يا اميرتي - امين خطاب", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/Albumaty.Com_amyn_khtab_ya_gmylty_ya_amyrty.mp3" }
+  { title: "ضحكتها مبتهزرش - تامر حسنى", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/Albumaty.Com_tamr_hsni_dhktha_mbthzrsh.mp3" },
+  { title: "يا جميلتي يا اميرتي - امين خطاب", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/Albumaty.Com_amyn_khtab_ya_gmylty_ya_amyrty.mp3" }
 ];
 
 const NIGAR_DAY_TRACK = {
@@ -2357,7 +2372,20 @@ function openStory() {
     return;
   }
 
-  if (document.body) document.body.classList.add("story-unlocked");
+  if (document.body) {
+    document.body.classList.add("story-unlocked");
+    document.body.style.overflow = "";
+  }
+  if (document.documentElement) {
+    document.documentElement.style.overflow = "";
+  }
+
+  const website = document.querySelector(".website");
+  if (website) {
+    website.style.display = "block";
+    website.style.visibility = "visible";
+    website.style.opacity = "1";
+  }
 
   const story = document.getElementById("story");
   const button = document.querySelector(".main-button");
@@ -2408,7 +2436,13 @@ function enterOurStory() {
   stopSmoothWelcomeScroll();
   logVaultStep("entered_story");
   storyUnlockedByReading = true;
-  if (document.body) document.body.classList.add("story-unlocked");
+  if (document.body) {
+    document.body.classList.add("story-unlocked");
+    document.body.style.overflow = "";
+  }
+  if (document.documentElement) {
+    document.documentElement.style.overflow = "";
+  }
 
   const welcome = document.getElementById("welcomeNoteScreen");
   if (!welcome) {
@@ -3576,6 +3610,7 @@ function bootstrapApp() {
   initSideAccents();
   initMusicPlayer();
   initCelebrationCanvas();
+  initAhmedNigarLottie();
   initSharedMessagesFirebase();
   installDaysCounterVaultTrigger();
   bindLiveBehaviorWatchers();
@@ -3629,6 +3664,7 @@ if (document.readyState === "loading") {
 } else {
   bootstrapApp();
 }
+
 function initNigarGsapMotion() {
   if (typeof gsap === "undefined") return;
 
@@ -3668,6 +3704,7 @@ if (document.readyState === "loading") {
 } else {
   initNigarGsapMotion();
 }
+
 function initAhmedNigarLottie() {
   if (typeof lottie === "undefined") return;
 
@@ -3732,52 +3769,3 @@ function initAhmedNigarLottie() {
     }
   }
 }
-(function () {
-  const SECRET_CODE = "20061214";
-
-  function showOriginalWelcome() {
-    [
-      "#lockScreen", "#passwordLock", "#gateOverlay", ".lock-screen", ".password-gate", ".pin-lock",
-      "#roseBloomOverlay", ".confetti", "#confettiCanvas", "[class*='confetti']"
-    ].forEach((sel) => {
-      document.querySelectorAll(sel).forEach((el) => {
-        el.classList.remove("is-open", "active", "show");
-        el.style.display = "none";
-        el.style.visibility = "hidden";
-      });
-    });
-
-    [
-      "#welcomeModal", "#welcomeOverlay", "#welcomePopup", ".welcome-modal", ".welcome-popup", ".welcome-toast"
-    ].forEach((sel) => {
-      document.querySelectorAll(sel).forEach((el) => {
-        el.style.display = "";
-        el.style.visibility = "visible";
-        el.classList.add("is-open", "active", "show");
-      });
-    });
-
-    if (typeof window.showWelcomeModal === "function") {
-      window.showWelcomeModal();
-    } else if (typeof window.openWelcomeModal === "function") {
-      window.openWelcomeModal();
-    }
-  }
-
-  window.triggerRoseBloomCeremony = showOriginalWelcome;
-
-  document.addEventListener("click", (e) => {
-    const btn = e.target.closest("button");
-    if (!btn) return;
-    const label = (btn.textContent || "").trim();
-    if (label.includes("أفتحي مفاجأتك") || label.includes("افتحي مفاجأتك")) {
-      const container = btn.closest("form, .lock-screen, .password-gate, .pin-lock, #lockScreen, #passwordLock, #gateOverlay") || document;
-      const digits = Array.from(container.querySelectorAll("input, [data-pin], .pin-display"))
-        .map((el) => (el.value || el.textContent || "").replace(/\D/g, ""))
-        .join("");
-      if (digits === SECRET_CODE || digits.includes(SECRET_CODE)) {
-        setTimeout(showOriginalWelcome, 120);
-      }
-    }
-  });
-})();
