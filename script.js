@@ -3736,6 +3736,8 @@ function initAhmedNigarLottie() {
   const SECRET_CODE = "20061214";
   let bloomStarted = false;
   let rafId = null;
+  let resizeHandler = null;
+  let closeTimer = null;
 
   function hideLocksAndConfetti() {
     const selectors = [
@@ -3770,20 +3772,32 @@ function initAhmedNigarLottie() {
     }
   }
 
-  function closeRoseAndKeepOriginalWelcome() {
-    const overlay = document.getElementById("roseBloomOverlay");
+  function cleanupAnimation() {
     if (rafId !== null) {
       cancelAnimationFrame(rafId);
       rafId = null;
     }
+    if (resizeHandler) {
+      window.removeEventListener("resize", resizeHandler);
+      resizeHandler = null;
+    }
+  }
+
+  function closeRoseAndKeepOriginalWelcome() {
+    const overlay = document.getElementById("roseBloomOverlay");
+    cleanupAnimation();
+    clearTimeout(closeTimer);
+
     if (overlay) {
       overlay.classList.add("is-closing");
-      setTimeout(() => {
+      closeTimer = setTimeout(() => {
         overlay.classList.remove("is-open", "is-closing");
         overlay.style.display = "none";
+        bloomStarted = false;
         showOriginalWelcome();
       }, 450);
     } else {
+      bloomStarted = false;
       showOriginalWelcome();
     }
   }
@@ -3791,82 +3805,115 @@ function initAhmedNigarLottie() {
   function buildRoseParticles(cx, cy, scale) {
     const pts = [];
 
-    const totalRosePts = 2600;
-    for (let i = 0; i < totalRosePts; i++) {
-      const u = Math.random();
-      const v = Math.random();
-      const theta = u * Math.PI * 10;
-      const r = Math.pow(v, 0.55) * scale;
+    // 1. طبقات بتلات الوردة (من القلب للخارج)
+    const layers = 8;
+    const ptsPerLayer = 520;
 
-      const petalWave = 0.72 + 0.28 * Math.cos(theta * 2.5 - v * 4.2);
-      const x = cx + Math.cos(theta) * r * petalWave * 1.15;
-      const y = cy - scale * 0.22 + Math.sin(theta) * r * petalWave * 0.78 - (1 - v) * scale * 0.35;
+    for (let l = 0; l < layers; l++) {
+      const layerT = l / (layers - 1);
+      const radiusBase = scale * (0.12 + layerT * 0.68);
+      const petals = 5 + Math.floor(layerT * 3);
 
-      const depth = Math.sin(theta * 1.5) * 0.5 + 0.5;
-      const red = Math.round(135 + depth * 115);
-      const green = Math.round(8 + depth * 28);
-      const blue = Math.round(25 + depth * 45);
+      for (let i = 0; i < ptsPerLayer; i++) {
+        const angle = (i / ptsPerLayer) * Math.PI * 2 + l * 0.62;
+        const petalWave = 0.72 + 0.28 * Math.cos(angle * petals - layerT * 2.1);
+        const r = radiusBase * petalWave + (Math.random() - 0.5) * scale * 0.045;
 
-      pts.push({
-        x,
-        y,
-        tx: x,
-        ty: y,
-        sx: cx + (Math.random() - 0.5) * scale * 2.4,
-        sy: cy + (Math.random() - 0.5) * scale * 2.4,
-        size: 0.9 + Math.random() * 1.8,
-        color: `rgba(${red},${green},${blue},${0.55 + Math.random() * 0.45})`,
-        delay: Math.random() * 0.35
-      });
+        const x = cx + Math.cos(angle) * r * 1.08;
+        const y =
+          cy -
+          scale * 0.22 +
+          Math.sin(angle) * r * 0.72 -
+          (1 - layerT) * scale * 0.14 +
+          Math.abs(Math.cos(angle * 0.5)) * layerT * scale * 0.07;
+
+        const shade = Math.min(1, Math.max(0, 0.2 + layerT * 0.8 + (Math.random() - 0.5) * 0.12));
+        const red = Math.round(115 + shade * 140);
+        const green = Math.round(6 + shade * 28);
+        const blue = Math.round(20 + shade * 45);
+
+        pts.push({
+          tx: x,
+          ty: y,
+          sx: cx + (Math.random() - 0.5) * scale * 1.6,
+          sy: cy + (Math.random() - 0.5) * scale * 1.6,
+          size: 1.7 + (1 - layerT * 0.3) * 1.1,
+          color: `rgba(${red},${green},${blue},${0.78 + Math.random() * 0.22})`,
+          delay: layerT * 0.32 + Math.random() * 0.18
+        });
+      }
     }
 
-    const stemLen = scale * 1.38;
-    for (let i = 0; i < 420; i++) {
-      const t = Math.random();
-      const y = cy + scale * 0.25 + t * stemLen;
-      const curve = Math.sin(t * Math.PI) * scale * 0.06;
-      const x = cx + curve + (Math.random() - 0.5) * (scale * 0.075);
+    // 2. حواف بارزة تحدد شكل البتلات
+    const rimCount = 520;
+    for (let i = 0; i < rimCount; i++) {
+      const a = (i / rimCount) * Math.PI * 2 * 3;
+      const wave = 0.76 + 0.24 * Math.cos(a * 6);
+      const r = scale * 0.78 * wave;
+      const x = cx + Math.cos(a) * r * 1.06;
+      const y = cy - scale * 0.18 + Math.sin(a) * r * 0.68;
 
       pts.push({
-        x,
-        y,
         tx: x,
         ty: y,
-        sx: cx + (Math.random() - 0.5) * scale * 1.4,
+        sx: x + (Math.random() - 0.5) * 120,
         sy: y + (Math.random() - 0.5) * 120,
-        size: 0.9 + Math.random() * 1.5,
-        color: `rgba(${25 + Math.floor(Math.random() * 40)},${155 + Math.floor(Math.random() * 90)},${55 + Math.floor(Math.random() * 45)},${0.6 + Math.random() * 0.4})`,
-        delay: 0.25 + t * 0.35
+        size: 1.8 + Math.random() * 0.9,
+        color: "rgba(255, 65, 105, 0.95)",
+        delay: 0.4 + Math.random() * 0.22
       });
     }
 
-    const leafCenters = [
-      { lx: cx - scale * 0.36, ly: cy + scale * 0.92, ang: -0.52, dir: -1 },
-      { lx: cx + scale * 0.36, ly: cy + scale * 0.72, ang: 0.48, dir: 1 }
+    // 3. الساق
+    const stemTop = cy + scale * 0.35;
+    const stemLen = scale * 1.16;
+    for (let i = 0; i < 420; i++) {
+      const t = i / 420;
+      const y = stemTop + t * stemLen;
+      const curve = Math.sin(t * Math.PI) * scale * 0.035;
+      const x = cx + curve + (Math.random() - 0.5) * (scale * 0.042);
+
+      pts.push({
+        tx: x,
+        ty: y,
+        sx: cx,
+        sy: y + 80,
+        size: 1.7 + Math.random() * 0.9,
+        color: `rgba(36, ${165 + Math.floor(Math.random() * 75)}, 78, 0.92)`,
+        delay: 0.22 + t * 0.32
+      });
+    }
+
+    // 4. ورقتان أوضح بعرق وسطي
+    const leaves = [
+      { lx: cx - scale * 0.02, ly: cy + scale * 0.92, ang: -0.58, lenMax: scale * 0.56, widMax: scale * 0.19 },
+      { lx: cx + scale * 0.02, ly: cy + scale * 0.74, ang: 0.52, lenMax: scale * 0.54, widMax: scale * 0.18 }
     ];
 
-    leafCenters.forEach((leaf, lIdx) => {
+    leaves.forEach((leaf, lIdx) => {
       for (let i = 0; i < 360; i++) {
         const u = Math.random();
         const v = (Math.random() - 0.5) * 2;
-        const len = u * scale * 0.55;
-        const wid = Math.sin(u * Math.PI) * scale * 0.17 * v;
+        const len = u * leaf.lenMax;
+        const profile = Math.pow(Math.sin(u * Math.PI), 0.75);
+        const wid = profile * leaf.widMax * v;
 
         const cosA = Math.cos(leaf.ang);
         const sinA = Math.sin(leaf.ang);
         const px = leaf.lx + (len * cosA - wid * sinA);
         const py = leaf.ly + (len * sinA + wid * cosA);
 
+        const isVein = Math.abs(v) < 0.08;
         pts.push({
-          x: px,
-          y: py,
           tx: px,
           ty: py,
-          sx: cx + leaf.dir * scale * 1.3,
-          sy: py + (Math.random() - 0.5) * 90,
-          size: 0.9 + Math.random() * 1.6,
-          color: `rgba(${30 + Math.floor(Math.random() * 45)},${165 + Math.floor(Math.random() * 85)},${65 + Math.floor(Math.random() * 45)},${0.6 + Math.random() * 0.4})`,
-          delay: 0.45 + lIdx * 0.12 + Math.random() * 0.25
+          sx: leaf.lx,
+          sy: leaf.ly + 55,
+          size: isVein ? 1.8 : 1.65 + Math.random() * 0.8,
+          color: isVein
+            ? "rgba(155, 255, 185, 0.96)"
+            : `rgba(42, ${175 + Math.floor(Math.random() * 70)}, 85, 0.9)`,
+          delay: 0.42 + lIdx * 0.12 + u * 0.22
         });
       }
     });
@@ -3876,45 +3923,60 @@ function initAhmedNigarLottie() {
 
   function startParticleRose(canvas) {
     if (!canvas) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const width = canvas.clientWidth || window.innerWidth || 360;
-    const height = canvas.clientHeight || window.innerHeight || 640;
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
+    cleanupAnimation();
 
     const ctx = canvas.getContext("2d");
-    const cx = width * 0.5;
-    const cy = height * 0.36;
-    const scale = Math.min(width, height) * 0.42;
+    let width = 360;
+    let height = 640;
+    let cx = 180;
+    let cy = 230;
+    let scale = 150;
+    let particles = [];
+    let startTime = performance.now();
 
-    const particles = buildRoseParticles(cx, cy, scale);
-    const startTime = performance.now();
+    function layout() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      width = canvas.clientWidth || window.innerWidth || 360;
+      height = canvas.clientHeight || window.innerHeight || 640;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      cx = width * 0.5;
+      cy = height * 0.36;
+      scale = Math.min(width, height) * 0.42;
+      particles = buildRoseParticles(cx, cy, scale);
+      startTime = performance.now();
+    }
+
+    layout();
+    resizeHandler = () => layout();
+    window.addEventListener("resize", resizeHandler, { passive: true });
 
     function draw(now) {
       const elapsed = (now - startTime) / 1000;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
 
       const bgGlow = ctx.createRadialGradient(cx, cy, 10, cx, cy, scale * 1.35);
-      bgGlow.addColorStop(0, "rgba(210, 20, 60, 0.22)");
+      bgGlow.addColorStop(0, "rgba(210, 20, 60, 0.24)");
       bgGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = bgGlow;
       ctx.fillRect(0, 0, width, height);
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
-        const t = Math.max(0, Math.min(1, (elapsed - p.delay) / 1.8));
+        const t = Math.max(0, Math.min(1, (elapsed - p.delay) / 1.45));
         const ease = 1 - Math.pow(1 - t, 3);
 
-        const breath = Math.sin(elapsed * 2.2 + i * 0.05) * 1.4;
-        const x = p.sx + (p.tx - p.sx) * ease + breath * 0.35;
-        const y = p.sy + (p.ty - p.sy) * ease + breath * 0.35;
+        const breath = Math.sin(elapsed * 2.1 + i * 0.04) * 1.1;
+        const x = p.sx + (p.tx - p.sx) * ease + breath * 0.25;
+        const y = p.sy + (p.ty - p.sy) * ease + breath * 0.25;
 
         ctx.fillStyle = p.color;
         ctx.fillRect(x, y, p.size, p.size);
       }
 
-      const sweep = Math.min(1, Math.max(0, (elapsed - 1.3) / 1.8));
+      const sweep = Math.min(1, Math.max(0, (elapsed - 1.2) / 1.6));
       if (sweep > 0) {
         ctx.save();
         ctx.strokeStyle = "rgba(95, 255, 135, 0.72)";
@@ -3942,19 +4004,11 @@ function initAhmedNigarLottie() {
       enterBtn = document.createElement("button");
       enterBtn.id = "roseBloomEnterBtn";
       enterBtn.type = "button";
-      enterBtn.style.cssText =
-        "position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:30;padding:12px 24px;border-radius:999px;border:1px solid rgba(255,130,160,0.8);background:rgba(58,10,28,0.9);color:#fff2f6;font-size:14.5px;cursor:pointer;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;";
       overlay.appendChild(enterBtn);
-    } else {
-      enterBtn.style.bottom = "34px";
-      enterBtn.style.fontSize = "14.5px";
-      enterBtn.style.padding = "12px 24px";
-      enterBtn.style.whiteSpace = "nowrap";
-      enterBtn.style.maxWidth = "92vw";
-      enterBtn.style.overflow = "hidden";
-      enterBtn.style.textOverflow = "ellipsis";
     }
 
+    enterBtn.style.cssText =
+      "position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:30;padding:12px 24px;border-radius:999px;border:1px solid rgba(255,130,160,0.8);background:rgba(58,10,28,0.9);color:#fff2f6;font-size:14.5px;cursor:pointer;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;";
     enterBtn.textContent = "وردة عشان عارف بتحبي الورد يا نوجا";
     return enterBtn;
   }
@@ -3971,18 +4025,23 @@ function initAhmedNigarLottie() {
       if (nigarEl) tl.to(nigarEl, { opacity: 1, y: 0, scale: 1, duration: 0.85, ease: "power3.out" }, 2.25);
       if (enterBtn) tl.to(enterBtn, { opacity: 1, y: 0, duration: 0.75, ease: "power2.out" }, 2.85);
     } else {
-      [ahmedEl, ampEl, nigarEl, enterBtn].forEach((el) => {
+      [ahmedEl, ampEl, nigarEl].forEach((el) => {
         if (el) {
           el.style.opacity = "1";
-          el.style.transform = "translateX(-50%) translateY(0)";
+          el.style.transform = "translateY(0) scale(1)";
         }
       });
+      if (enterBtn) {
+        enterBtn.style.opacity = "1";
+        enterBtn.style.transform = "translateX(-50%) translateY(0)";
+      }
     }
   }
 
   window.triggerRoseBloomCeremony = function () {
     if (bloomStarted) return;
     bloomStarted = true;
+    clearTimeout(closeTimer);
     hideLocksAndConfetti();
 
     const overlay = document.getElementById("roseBloomOverlay");
@@ -3991,6 +4050,7 @@ function initAhmedNigarLottie() {
 
     const enterBtn = ensureCaptionAndButton(overlay);
     overlay.style.display = "flex";
+    overlay.classList.remove("is-closing");
     requestAnimationFrame(() => overlay.classList.add("is-open"));
 
     enterBtn.addEventListener("click", closeRoseAndKeepOriginalWelcome, { once: true });
@@ -4004,10 +4064,11 @@ function initAhmedNigarLottie() {
     if (!btn) return;
     const label = (btn.textContent || "").trim();
     if (label.includes("أفتحي مفاجأتك") || label.includes("افتحي مفاجأتك")) {
-      const digits = Array.from(document.querySelectorAll("input, [data-pin], .pin-display"))
+      const container = btn.closest("form, .lock-screen, .password-gate, .pin-lock, #lockScreen, #passwordLock, #gateOverlay") || document;
+      const digits = Array.from(container.querySelectorAll("input, [data-pin], .pin-display"))
         .map((el) => (el.value || el.textContent || "").replace(/\D/g, ""))
         .join("");
-      if (digits.includes(SECRET_CODE)) {
+      if (digits === SECRET_CODE || digits.includes(SECRET_CODE)) {
         setTimeout(() => window.triggerRoseBloomCeremony(), 120);
       }
     }
