@@ -3737,272 +3737,374 @@ if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initAhmedNigarLottie, { once: true });
 } else {
   initAhmedNigarLottie();
-}
 (function () {
   let bloomStarted = false;
   let rafId = null;
-  let cleanupThree = null;
-  let autoEnterTimer = null;
+  let timers = [];
+  let ceremonyDone = false;
 
-  const HEART_SVG_D =
-    "M300 490 C300 490 70 340 70 205 C70 120 135 70 205 70 C252 70 284 98 300 132 C316 98 348 70 395 70 C465 70 530 120 530 205 C530 340 300 490 300 490 Z";
+  const FALLBACK_FOUR_MESSAGES = [
+    "وجودك في حياتي أهدى وأجمل حاجة حصلتلي يا نوجا.",
+    "كل يوم بيعدي وإنتي معايا بيفكرني إن الجاي أحلى.",
+    "لو الدنيا لفت بينا، قلبي دايماً عارف طريقه عندك.",
+    "من أحمد ليكي بحبك يا حبيبة قلبي يا نوجا والجاي أحسن مع بعض يا روحي."
+  ];
 
-  function closeRoseOverlay() {
-    const overlay = document.getElementById("roseBloomOverlay");
-    if (autoEnterTimer !== null) {
-      clearTimeout(autoEnterTimer);
-      autoEnterTimer = null;
+  function collectFourRandomMessages() {
+    const pool = [];
+
+    if (Array.isArray(window.loveMessages)) pool.push(...window.loveMessages);
+    if (Array.isArray(window.randomMessages)) pool.push(...window.randomMessages);
+    if (Array.isArray(window.nigarMessages)) pool.push(...window.nigarMessages);
+
+    document
+      .querySelectorAll("[data-love-message], [data-message], .love-letter-msg, .random-message, .secret-message")
+      .forEach((el) => {
+        const t = (el.textContent || "").trim();
+        if (t && t.length > 3) pool.push(t);
+      });
+
+    const unique = [...new Set(pool.map((s) => String(s).trim()).filter(Boolean))];
+    if (unique.length >= 4) {
+      return unique.sort(() => Math.random() - 0.5).slice(0, 4);
     }
+
+    const merged = [...unique, ...FALLBACK_FOUR_MESSAGES];
+    return [...new Set(merged)].sort(() => Math.random() - 0.5).slice(0, 4);
+  }
+
+  function clearTimersAndLoop() {
+    timers.forEach((id) => clearTimeout(id));
+    timers = [];
     if (rafId !== null) {
       cancelAnimationFrame(rafId);
       rafId = null;
     }
-    if (typeof cleanupThree === "function") {
-      cleanupThree();
-      cleanupThree = null;
+  }
+
+  function closeCeremonyOverlay() {
+    clearTimersAndLoop();
+    const overlay = document.getElementById("roseBloomOverlay");
+    const sheet = document.getElementById("lanternParchmentSheet");
+    if (sheet) {
+      sheet.style.opacity = "0";
+      sheet.style.transform = "translate(-50%, -46%) scale(0.94)";
+      sheet.style.pointerEvents = "none";
     }
     if (overlay) {
       overlay.classList.add("is-closing");
-      setTimeout(() => {
+      const t = setTimeout(() => {
         overlay.classList.remove("is-open", "is-closing");
         overlay.style.display = "none";
-      }, 500);
+      }, 450);
+      timers.push(t);
     }
   }
 
-  function createSoftDotTexture() {
-    const c = document.createElement("canvas");
-    c.width = 32;
-    c.height = 32;
-    const ctx = c.getContext("2d");
-    const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
-    g.addColorStop(0, "rgba(255,225,240,1)");
-    g.addColorStop(0.35, "rgba(255,120,185,0.85)");
-    g.addColorStop(1, "rgba(255,60,140,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 32, 32);
-    return new THREE.CanvasTexture(c);
+  function ensureParchmentSheet(overlay) {
+    let sheet = document.getElementById("lanternParchmentSheet");
+    if (sheet) return sheet;
+
+    sheet = document.createElement("div");
+    sheet.id = "lanternParchmentSheet";
+    sheet.style.cssText = [
+      "position:absolute",
+      "left:50%",
+      "top:50%",
+      "transform:translate(-50%,-46%) scale(0.94)",
+      "width:min(88vw,390px)",
+      "max-height:74vh",
+      "overflow-y:auto",
+      "padding:26px 22px 22px",
+      "border-radius:10px",
+      "background:radial-gradient(circle at 50% 18%,#fffdf7 0%,#f7ebd0 58%,#ebd4a6 100%)",
+      "color:#3a2718",
+      "box-shadow:0 0 42px rgba(255,186,74,0.72),0 0 90px rgba(255,142,36,0.35),0 22px 55px rgba(0,0,0,0.65)",
+      "border:1px solid rgba(255,232,178,0.95)",
+      "opacity:0",
+      "pointer-events:none",
+      "transition:opacity 0.75s ease,transform 0.75s cubic-bezier(0.22,1,0.36,1)",
+      "z-index:25",
+      "direction:rtl",
+      "text-align:right",
+      "font-family:inherit"
+    ].join(";");
+
+    sheet.innerHTML = `
+      <div style="text-align:center;font-size:11px;letter-spacing:3px;color:#9b7042;margin-bottom:4px;">TO</div>
+      <div style="text-align:center;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:28px;color:#5a341c;margin-bottom:16px;">My love</div>
+      <div id="parchmentMessagesContainer" style="display:flex;flex-direction:column;gap:11px;"></div>
+      <div style="margin-top:18px;text-align:center;">
+        <button id="parchmentEnterSiteBtn" type="button" style="
+          padding:10px 24px;
+          border:none;
+          border-radius:999px;
+          background:linear-gradient(135deg,#6e1d36,#a62b4d);
+          color:#fff6e5;
+          font-size:14px;
+          font-weight:700;
+          cursor:pointer;
+          box-shadow:0 6px 20px rgba(110,29,54,0.45);
+        ">دخول الموقع ✨</button>
+      </div>
+    `;
+
+    overlay.appendChild(sheet);
+
+    const innerBtn = sheet.querySelector("#parchmentEnterSiteBtn");
+    if (innerBtn) {
+      innerBtn.addEventListener("click", closeCeremonyOverlay, { once: true });
+    }
+
+    return sheet;
   }
 
-  function startThreeHeartParticles(canvas, onFinished) {
-    if (!canvas || typeof THREE === "undefined") {
-      if (typeof onFinished === "function") onFinished();
-      return;
-    }
+  function typeFourMessages(container, messages) {
+    if (!container) return;
+    container.innerHTML = "";
 
-    const width = Math.max(canvas.clientWidth || window.innerWidth || 360, 300);
-    const height = Math.max(canvas.clientHeight || 420, 300);
+    let idx = 0;
+    function writeNext() {
+      if (idx >= messages.length) return;
 
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      alpha: true,
-      antialias: true
-    });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height, false);
+      const box = document.createElement("div");
+      box.style.cssText = [
+        "padding:10px 12px",
+        "border-radius:8px",
+        "background:rgba(255,255,255,0.52)",
+        "border-right:3px solid #c98338",
+        "font-size:14.5px",
+        "line-height:1.8",
+        "color:#3a2718"
+      ].join(";");
+      container.appendChild(box);
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(48, width / height, 1, 3000);
-    camera.position.set(0, 0, 680);
+      const text = messages[idx];
+      let c = 0;
 
-    const svgNS = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(svgNS, "svg");
-    const path = document.createElementNS(svgNS, "path");
-    path.setAttribute("d", HEART_SVG_D);
-    svg.appendChild(path);
-
-    const totalLength = path.getTotalLength();
-    const vertices = [];
-    const step = Math.max(0.8, totalLength / 4200);
-
-    for (let i = 0; i < totalLength; i += step) {
-      const pt = path.getPointAtLength(i);
-      const vector = new THREE.Vector3(pt.x - 300, -(pt.y - 280), 0);
-      vector.x += (Math.random() - 0.5) * 34;
-      vector.y += (Math.random() - 0.5) * 34;
-      vector.z += (Math.random() - 0.5) * 78;
-      vertices.push(vector);
-    }
-
-    const count = vertices.length;
-    const currentPositions = new Float32Array(count * 3);
-    const targetPositions = new Float32Array(count * 3);
-    const scatterPositions = new Float32Array(count * 3);
-    const colors = new Float32Array(count * 3);
-
-    const startOrigin = { x: 600 / 2 - 300, y: -(552 / 2 - 280), z: 0 };
-
-    for (let i = 0; i < count; i++) {
-      const v = vertices[i];
-      const idx = i * 3;
-      targetPositions[idx] = v.x;
-      targetPositions[idx + 1] = v.y;
-      targetPositions[idx + 2] = v.z;
-
-      currentPositions[idx] = startOrigin.x + (Math.random() - 0.5) * 140;
-      currentPositions[idx + 1] = startOrigin.y + (Math.random() - 0.5) * 140;
-      currentPositions[idx + 2] = (Math.random() - 0.5) * 260;
-
-      // اتجاه التطاير وقت إزالة القلب
-      const outAngle = Math.random() * Math.PI * 2;
-      const outDist = 260 + Math.random() * 480;
-      scatterPositions[idx] = v.x + Math.cos(outAngle) * outDist;
-      scatterPositions[idx + 1] = v.y + Math.sin(outAngle) * outDist + (Math.random() - 0.5) * 180;
-      scatterPositions[idx + 2] = v.z + (Math.random() - 0.5) * 520;
-
-      const mix = Math.random();
-      colors[idx] = 0.95 + mix * 0.05;
-      colors[idx + 1] = 0.35 + mix * 0.42;
-      colors[idx + 2] = 0.62 + mix * 0.32;
-    }
-
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(currentPositions, 3));
-    geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-
-    const texture = createSoftDotTexture();
-    const material = new THREE.PointsMaterial({
-      size: 7.5,
-      map: texture,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.92,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending
-    });
-
-    const points = new THREE.Points(geometry, material);
-    scene.add(points);
-
-    const animState = {
-      assemble: 0, // 0 -> 1 اكتمال القلب
-      dissolve: 0  // 0 -> 1 تفكك وإزالة القلب
-    };
-
-    const startPosCopy = new Float32Array(currentPositions);
-    const delays = new Float32Array(count);
-    const durations = new Float32Array(count);
-    for (let i = 0; i < count; i++) {
-      delays[i] = Math.min(2.2, i * 0.002 * 0.35);
-      durations[i] = 2 + Math.random() * 2.5;
-    }
-
-    let masterTl = null;
-    if (typeof gsap !== "undefined") {
-      masterTl = gsap.timeline({
-        onComplete: () => {
-          if (typeof onFinished === "function") onFinished();
+      function stepChar() {
+        if (c <= text.length) {
+          box.textContent = text.slice(0, c);
+          c++;
+          const t = setTimeout(stepChar, 26);
+          timers.push(t);
+        } else {
+          idx++;
+          const t = setTimeout(writeNext, 380);
+          timers.push(t);
         }
-      });
-
-      // 1) اكتمال القلب
-      masterTl.to(animState, {
-        assemble: 1,
-        duration: 4.6,
-        ease: "power2.inOut"
-      });
-
-      // 2) زاوية يمين
-      masterTl.to(points.rotation, {
-        y: 0.55,
-        duration: 0.95,
-        ease: "sine.inOut"
-      });
-
-      // 3) زاوية شمال
-      masterTl.to(points.rotation, {
-        y: -0.55,
-        duration: 1.45,
-        ease: "sine.inOut"
-      });
-
-      // رجوع خفيف للواجهة قبل التفكك
-      masterTl.to(points.rotation, {
-        y: 0,
-        duration: 0.55,
-        ease: "power2.out"
-      });
-
-      // 4) يتشال (يتفكك ويختفي)
-      masterTl.to(animState, {
-        dissolve: 1,
-        duration: 1.6,
-        ease: "power3.in"
-      });
-      masterTl.to(material, {
-        opacity: 0,
-        duration: 0.9,
-        ease: "power2.in"
-      }, "-=0.9");
-    } else {
-      autoEnterTimer = setTimeout(() => {
-        if (typeof onFinished === "function") onFinished();
-      }, 6500);
-    }
-
-    const clockStart = performance.now();
-    function renderLoop(now) {
-      const elapsed = (now - clockStart) / 1000;
-      const posAttr = geometry.getAttribute("position");
-      const arr = posAttr.array;
-
-      for (let i = 0; i < count; i++) {
-        const localT = Math.max(0, Math.min(1, (animState.assemble * 4.6 - delays[i]) / durations[i]));
-        const easeIn = localT < 0.5 ? 2 * localT * localT : 1 - Math.pow(-2 * localT + 2, 2) / 2;
-
-        const idx = i * 3;
-        let x = startPosCopy[idx] + (targetPositions[idx] - startPosCopy[idx]) * easeIn;
-        let y = startPosCopy[idx + 1] + (targetPositions[idx + 1] - startPosCopy[idx + 1]) * easeIn;
-        let z = startPosCopy[idx + 2] + (targetPositions[idx + 2] - startPosCopy[idx + 2]) * easeIn;
-
-        if (animState.dissolve > 0) {
-          const d = animState.dissolve;
-          x += (scatterPositions[idx] - targetPositions[idx]) * d;
-          y += (scatterPositions[idx + 1] - targetPositions[idx + 1]) * d;
-          z += (scatterPositions[idx + 2] - targetPositions[idx + 2]) * d;
-        }
-
-        arr[idx] = x;
-        arr[idx + 1] = y;
-        arr[idx + 2] = z;
       }
-      posAttr.needsUpdate = true;
-
-      points.position.y = Math.sin(elapsed * 1.4) * 5 * (1 - animState.dissolve);
-      renderer.render(scene, camera);
-      rafId = requestAnimationFrame(renderLoop);
+      stepChar();
     }
-    rafId = requestAnimationFrame(renderLoop);
-
-    cleanupThree = () => {
-      if (masterTl) masterTl.kill();
-      geometry.dispose();
-      material.dispose();
-      texture.dispose();
-      renderer.dispose();
-    };
+    writeNext();
   }
 
-  function showNamesAndButton() {
-    const ahmedEl = document.getElementById("bloomNameAhmed");
-    const ampEl = document.getElementById("bloomNameAmp");
-    const nigarEl = document.getElementById("bloomNameNigar");
-    const enterBtn = document.getElementById("roseBloomEnterBtn");
-
-    if (typeof gsap !== "undefined") {
-      const tl = gsap.timeline();
-      if (ahmedEl) tl.to(ahmedEl, { opacity: 1, y: 0, scale: 1, duration: 0.85, ease: "power3.out" }, 1.6);
-      if (ampEl) tl.to(ampEl, { opacity: 1, duration: 0.5 }, 1.95);
-      if (nigarEl) tl.to(nigarEl, { opacity: 1, y: 0, scale: 1, duration: 0.85, ease: "power3.out" }, 2.25);
-      if (enterBtn) tl.to(enterBtn, { opacity: 1, y: 0, duration: 0.75, ease: "power2.out" }, 2.85);
-    } else {
-      [ahmedEl, ampEl, nigarEl, enterBtn].forEach((el) => {
-        if (el) {
-          el.style.opacity = "1";
-          el.style.transform = "translateY(0)";
-        }
+  function buildHeartDots(cx, cy, scale) {
+    const pts = [];
+    const total = 560;
+    for (let i = 0; i < total; i++) {
+      const t = (i / total) * Math.PI * 2;
+      const hx = 16 * Math.pow(Math.sin(t), 3);
+      const hy = -(
+        13 * Math.cos(t) -
+        5 * Math.cos(2 * t) -
+        2 * Math.cos(3 * t) -
+        Math.cos(4 * t)
+      );
+      const jitter = (Math.random() - 0.5) * scale * 0.16;
+      pts.push({
+        x: cx + hx * scale + jitter,
+        y: cy + hy * scale + jitter,
+        r: 1.5 + Math.random() * 2.4,
+        phase: Math.random() * Math.PI * 2
       });
     }
+    return pts;
+  }
+
+  function buildMyLoveDots(cx, cy, maxWidth) {
+    const off = document.createElement("canvas");
+    off.width = Math.max(320, Math.floor(maxWidth));
+    off.height = 128;
+    const octx = off.getContext("2d");
+    octx.clearRect(0, 0, off.width, off.height);
+    octx.fillStyle = "#fff";
+    octx.font = "italic bold 58px Georgia, 'Times New Roman', serif";
+    octx.textAlign = "center";
+    octx.textBaseline = "middle";
+    octx.fillText("My love", off.width / 2, off.height / 2);
+
+    const data = octx.getImageData(0, 0, off.width, off.height).data;
+    const pts = [];
+    for (let y = 0; y < off.height; y += 3) {
+      for (let x = 0; x < off.width; x += 3) {
+        const alpha = data[(y * off.width + x) * 4 + 3];
+        if (alpha > 110) {
+          pts.push({
+            x: cx - off.width / 2 + x + (Math.random() - 0.5) * 3.5,
+            y: cy - off.height / 2 + y + (Math.random() - 0.5) * 3.5,
+            r: 1.0 + Math.random() * 1.6,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+    }
+    return pts;
+  }
+
+  function startLanternLoveScene(canvas, overlay) {
+    if (!canvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const width = canvas.clientWidth || window.innerWidth || 360;
+    const height = canvas.clientHeight || window.innerHeight || 640;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+
+    const ctx = canvas.getContext("2d");
+    const cx = width * 0.5;
+    const horizonY = height * 0.78;
+    const heartScale = Math.min(width, height) * 0.015;
+
+    const heartDots = buildHeartDots(cx, height * 0.30, heartScale);
+    const loveDots = buildMyLoveDots(cx, height * 0.28, Math.min(width * 0.92, 430));
+
+    const sheet = ensureParchmentSheet(overlay);
+    const messagesContainer = document.getElementById("parchmentMessagesContainer");
+    const fourMessages = collectFourRandomMessages();
+
+    const stars = Array.from({ length: 55 }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * horizonY,
+      r: 0.6 + Math.random() * 1.4,
+      p: Math.random() * Math.PI * 2
+    }));
+
+    const t0 = performance.now();
+    let sheetOpened = false;
+
+    function openSheetNow() {
+      if (sheetOpened) return;
+      sheetOpened = true;
+      if (sheet) {
+        sheet.style.opacity = "1";
+        sheet.style.pointerEvents = "auto";
+        sheet.style.transform = "translate(-50%, -50%) scale(1)";
+      }
+      typeFourMessages(messagesContainer, fourMessages);
+    }
+
+    const enterBtn = document.getElementById("roseBloomEnterBtn");
+    if (enterBtn) {
+      enterBtn.textContent = "Open it";
+      enterBtn.style.opacity = "1";
+      enterBtn.style.zIndex = "30";
+      enterBtn.addEventListener(
+        "click",
+        (e) => {
+          e.preventDefault();
+          if (!sheetOpened) {
+            openSheetNow();
+          } else {
+            closeCeremonyOverlay();
+          }
+        }
+      );
+    }
+
+    function frame(now) {
+      const elapsed = (now - t0) / 1000;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const sky = ctx.createLinearGradient(0, 0, 0, height);
+      sky.addColorStop(0, "#120929");
+      sky.addColorStop(0.52, "#46165c");
+      sky.addColorStop(0.79, "#b33a72");
+      sky.addColorStop(1, "#1a0b24");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, width, height);
+
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(elapsed * 2.2 + s.p));
+        ctx.fillStyle = `rgba(255,244,214,${tw})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = "#180a26";
+      ctx.fillRect(0, horizonY, width, height - horizonY);
+      ctx.beginPath();
+      ctx.moveTo(cx - 28, horizonY - 2);
+      ctx.quadraticCurveTo(cx, horizonY + 10, cx + 28, horizonY - 2);
+      ctx.fill();
+
+      const riseT = Math.min(1, elapsed / 2.3);
+      const easeRise = 1 - Math.pow(1 - riseT, 2.2);
+      const lanternY = horizonY - 16 - easeRise * (height * 0.34);
+      const flicker = 1 + Math.sin(elapsed * 10) * 0.06;
+
+      if (elapsed < 6.2) {
+        const glow = ctx.createRadialGradient(cx, lanternY, 4, cx, lanternY, 82 * flicker);
+        glow.addColorStop(0, "rgba(255,232,135,0.95)");
+        glow.addColorStop(0.45, "rgba(255,135,32,0.48)");
+        glow.addColorStop(1, "rgba(255,90,0,0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(cx, lanternY, 82 * flicker, 0, Math.PI * 2);
+        ctx.fill();
+
+        const lGrad = ctx.createLinearGradient(0, lanternY - 26, 0, lanternY + 24);
+        lGrad.addColorStop(0, "#ffbe4f");
+        lGrad.addColorStop(1, "#e85d1a");
+        ctx.fillStyle = lGrad;
+        ctx.beginPath();
+        ctx.roundRect(cx - 18, lanternY - 25, 36, 48, 10);
+        ctx.fill();
+      }
+
+      const heartT = Math.max(0, Math.min(1, (elapsed - 1.9) / 2.4));
+      if (heartT > 0 && elapsed < 5.7) {
+        const count = Math.floor(heartDots.length * heartT);
+        const fade = elapsed > 4.8 ? Math.max(0, 1 - (elapsed - 4.8) / 0.9) : 1;
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (let i = 0; i < count; i++) {
+          const p = heartDots[i];
+          const tw = 0.65 + 0.35 * Math.sin(elapsed * 5.2 + p.phase);
+          ctx.fillStyle = `rgba(255,202,76,${0.9 * tw * fade})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      if (elapsed >= 4.5 && !sheetOpened) {
+        const textT = Math.max(0, Math.min(1, (elapsed - 4.5) / 1.3));
+        const count = Math.floor(loveDots.length * textT);
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (let i = 0; i < count; i++) {
+          const p = loveDots[i];
+          const tw = 0.65 + 0.35 * Math.sin(elapsed * 6 + p.phase);
+          ctx.fillStyle = `rgba(255,216,120,${0.92 * tw})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      if (elapsed >= 6.4 && !ceremonyDone) {
+        ceremonyDone = true;
+        openSheetNow();
+      }
+
+      rafId = requestAnimationFrame(frame);
+    }
+
+    rafId = requestAnimationFrame(frame);
   }
 
   window.triggerRoseBloomCeremony = function () {
@@ -4011,19 +4113,11 @@ if (document.readyState === "loading") {
 
     const overlay = document.getElementById("roseBloomOverlay");
     const canvas = document.getElementById("roseBloomCanvas");
-    const enterBtn = document.getElementById("roseBloomEnterBtn");
     if (!overlay) return;
 
     overlay.style.display = "flex";
     requestAnimationFrame(() => overlay.classList.add("is-open"));
 
-    if (enterBtn) {
-      enterBtn.addEventListener("click", closeRoseOverlay, { once: true });
-    }
-
-    startThreeHeartParticles(canvas, () => {
-      closeRoseOverlay();
-    });
-    showNamesAndButton();
+    startLanternLoveScene(canvas, overlay);
   };
 })();
