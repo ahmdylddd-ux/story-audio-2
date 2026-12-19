@@ -144,7 +144,6 @@ function saveVaultMaxSecCap(capVal) {
   return clean;
 }
 
-// يضبط أي مدة زمنية: يطبق المعامل (مثل 0.4 لتحويل 20 إلى 8) ثم يهدّي الأرقام العالية (مثل 20 أو 23) تحت السقف (مثل 10 أو 8 أو 7)
 function normalizeVaultDurationSec(secVal) {
   const baseSec = Math.max(0, Math.round(Number(secVal) || 0));
   if (baseSec === 0) return 0;
@@ -696,7 +695,6 @@ function flushActiveDurations(nowMs = Date.now()) {
   }
 }
 
-// تصفير وإزالة جلسات/رسائل متابعة أحمد كل ساعة لتجنب الزحمة (بدون مسح الرسائل الدائمة)
 function checkAndRunHourlyOwnerCleanup(forceNow = false) {
   try {
     if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) return;
@@ -1643,9 +1641,9 @@ function verifyLockPassword() {
       if (!celebrationLoopId && celebrationCanvas && celebrationCtx) {
         celebrationLoopId = requestAnimationFrame(renderCelebrationFrame);
       }
-          if (typeof window.triggerRoseBloomCeremony === "function") {
-      setTimeout(() => window.triggerRoseBloomCeremony(), 580);
-    }
+      if (typeof window.triggerRoseBloomCeremony === "function") {
+        setTimeout(() => window.triggerRoseBloomCeremony(), 580);
+      }
     }
     return;
   }
@@ -1942,8 +1940,8 @@ const REGULAR_STORY_PLAYLIST = [
   { title: "عشان عيونك", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/esm3.com.275444%20(1).mp3" },
   { title: "عينيا بتحبك", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/tamer7osny3inayabat7abk%20(1).mp3" },
   { title: "الخصام ممنوع _رامز جلال", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/elkhosam-mamnoo.mp3" },
-  { title: "ضحكتها مبتهزرش - تامر حسنى", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/Albumaty.Com_tamr_hsni_dhktha_mbthzrsh.mp3" }, 
-    { title: "يا جميلتي يا اميرتي - امين خطاب", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/Albumaty.Com_amyn_khtab_ya_gmylty_ya_amyrty.mp3" }
+  { title: "ضحكتها مبتهزرش - تامر حسنى", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/Albumaty.Com_tamr_hsni_dhktha_mbthzrsh.mp3" },
+  { title: "يا جميلتي يا اميرتي - امين خطاب", src: "https://raw.githubusercontent.com/ahmdylddd-ux/story-audio-2/main/Albumaty.Com_amyn_khtab_ya_gmylty_ya_amyrty.mp3" }
 ];
 
 const NIGAR_DAY_TRACK = {
@@ -2353,8 +2351,11 @@ function initMusicPlayer() {
 
 function openStory() {
   if (!storyUnlockedByReading) {
-    syncStoryVisibilityBeforeEntry();
-    return;
+    storyUnlockedByReading = true;
+    if (document.body) document.body.classList.add("story-unlocked");
+    const welcome = document.getElementById("welcomeNoteScreen");
+    if (welcome) welcome.style.display = "none";
+    logVaultStep("entered_story");
   }
 
   if (document.body) document.body.classList.add("story-unlocked");
@@ -2450,30 +2451,19 @@ function initSoftCounterColors() {
   const styleEl = document.createElement("style");
   styleEl.id = "ahmedNigarSoftCounterColors";
   styleEl.textContent = `
-    #days,
-    #birthdayDays,
-    #ahmedBirthdayDays {
+    #days, #birthdayDays, #ahmedBirthdayDays {
       color: #ffd166 !important;
       text-shadow: 0 2px 10px rgba(255, 209, 102, 0.34);
     }
-
-    #hours,
-    #birthdayHours,
-    #ahmedBirthdayHours {
+    #hours, #birthdayHours, #ahmedBirthdayHours {
       color: #ff8fab !important;
       text-shadow: 0 2px 10px rgba(255, 143, 171, 0.32);
     }
-
-    #minutes,
-    #birthdayMinutes,
-    #ahmedBirthdayMinutes {
+    #minutes, #birthdayMinutes, #ahmedBirthdayMinutes {
       color: #ffc6a8 !important;
       text-shadow: 0 2px 10px rgba(255, 198, 168, 0.28);
     }
-
-    #seconds,
-    #birthdaySeconds,
-    #ahmedBirthdaySeconds {
+    #seconds, #birthdaySeconds, #ahmedBirthdaySeconds {
       color: #ff6b8b !important;
       text-shadow: 0 2px 10px rgba(255, 107, 139, 0.34);
     }
@@ -3502,159 +3492,103 @@ function openSecretVaultWithPin(skipPrompt = false) {
       db.ref(VAULT_META_PATH).once("value")
     ])
       .then(([actSnap, nigarSnap, ownerSnap, metaSnap]) => {
-        const remoteNigar = nigarSnap.val() || {};
-        knownNigarFingerprintsMap = { ...knownNigarFingerprintsMap, ...remoteNigar };
+        knownNigarFingerprintsMap = {
+          ...knownNigarFingerprintsMap,
+          ...(nigarSnap.val() || {})
+        };
         saveLocalNigarFpCache(knownNigarFingerprintsMap);
         knownOwnerFingerprintsMap = ownerSnap.val() || {};
-        const metaInfo = metaSnap.val() || {};
 
-        const val = actSnap.val();
-        const list = [];
-        if (val && typeof val === "object") {
-          Object.values(val).forEach((item) => {
-            if (item && typeof item === "object") list.push(item);
-          });
-        }
-        list.sort((a, b) => (b.lastSeenAt || 0) - (a.lastSeenAt || 0));
-        renderVaultModal(list, metaInfo);
+        const val = actSnap.val() || {};
+        const rows = Object.values(val)
+          .filter((item) => item && typeof item === "object")
+          .sort((a, b) => (b.lastSeenAt || 0) - (a.lastSeenAt || 0));
+
+        renderVaultModal(rows, metaSnap.val() || {});
       })
       .catch(() => {});
   } catch (_) {}
 }
 
-function isFirstMeetingDaysTrigger(target) {
-  if (!target) return false;
-  if (target.id === "days") return true;
-  if (typeof target.closest === "function" && target.closest("#days")) return true;
-
+function bindSecretDaysVaultTrigger() {
   const daysEl = document.getElementById("days");
-  const daysCard = daysEl ? daysEl.closest(".time-box, .counter-box, .stat-card, div") : null;
-  if (daysCard && (target === daysCard || daysCard.contains(target))) {
-    const isInsideBirthday =
-      (typeof target.closest === "function" &&
-        (target.closest("#birthdaySection") || target.closest("#ahmedBirthdaySection"))) ||
-      false;
-    if (!isInsideBirthday) return true;
-  }
-  return false;
-}
+  const target = (daysEl && daysEl.parentElement) || daysEl;
+  if (!target || target.dataset.vaultBound === "1") return;
+  target.dataset.vaultBound = "1";
+  target.style.cursor = "pointer";
+  target.style.userSelect = "none";
 
-function installDaysCounterVaultTrigger() {
-  if (window.__ahmedDaysVaultTriggerInstalled) return;
-  window.__ahmedDaysVaultTriggerInstalled = true;
-
-  document.addEventListener("click", (e) => {
-    if (!isFirstMeetingDaysTrigger(e.target)) return;
+  target.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
 
     daysTapCount += 1;
     if (daysTapTimer) clearTimeout(daysTapTimer);
-    daysTapTimer = setTimeout(() => {
-      daysTapCount = 0;
-    }, 1800);
 
     if (daysTapCount >= DAYS_VAULT_REQUIRED_TAPS) {
       daysTapCount = 0;
       openSecretVaultWithPin(false);
+      return;
     }
+
+    daysTapTimer = setTimeout(() => {
+      daysTapCount = 0;
+    }, 1500);
   });
 }
 
-function bootstrapApp() {
-  sessionStartedAtMs = Date.now();
-  sessionStartedLabelStr = formatCairoTimestamp(new Date(sessionStartedAtMs));
-  onlineSinceAtMs = sessionStartedAtMs;
-  onlineSinceLabelStr = sessionStartedLabelStr;
-  lastHeartbeatTickMs = sessionStartedAtMs;
-  exitLoggedForCurrentLeave = false;
+function initAhmedNigarLottie() {
+  if (typeof lottie === "undefined") return;
 
-  syncStoryVisibilityBeforeEntry();
-  updateLockScreenUI();
-  bindLockKeypadFallback();
-  initWelcomeNoteBackground();
-  initUltraCrispVisuals();
-  initSoftCounterColors();
-  initSideAccents();
-  initMusicPlayer();
-  initCelebrationCanvas();
-  initSharedMessagesFirebase();
-  installDaysCounterVaultTrigger();
-  bindLiveBehaviorWatchers();
-  syncKnownDevicesOnce();
-  checkAndRunHourlyOwnerCleanup(false);
-  checkAndRunWeeklyVaultCleanup();
-  startSessionMonitorHeartbeat();
-  updateTimer();
-  updateBirthdayCountdown();
-  createFloatingName();
-
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      recordSessionLeaveOnce();
-    } else {
-      exitLoggedForCurrentLeave = false;
-      sessionReturnCount += 1;
-      const nowBack = Date.now();
-      onlineSinceAtMs = nowBack;
-      onlineSinceLabelStr = formatCairoTimestamp(new Date(nowBack));
-      lastHeartbeatTickMs = nowBack;
-      const audio = document.getElementById("storyAudio");
-      if (audio && !audio.paused && !audio.ended) {
-        lastMusicTickMs = nowBack;
-      }
-      logVaultStep("heartbeat_sync", `رجوع للموقع (رقم ${sessionReturnCount})`, false, false);
-    }
-  });
-
-  window.addEventListener("pagehide", recordSessionLeaveOnce);
-  window.addEventListener("beforeunload", recordSessionLeaveOnce);
-
-  const lockOverlay = document.getElementById("birthdayLockScreen");
-  const isLockVisible =
-    lockOverlay &&
-    window.getComputedStyle(lockOverlay).display !== "none" &&
-    window.getComputedStyle(lockOverlay).visibility !== "hidden";
-
-  if (!isLockVisible) {
-    startWelcomeWordByWordTyping(false);
+  const roseHost = document.getElementById("roseLottie");
+  if (roseHost && !roseHost.dataset.loaded) {
+    roseHost.dataset.loaded = "1";
+    lottie.loadAnimation({
+      container: roseHost,
+      renderer: "svg",
+      loop: true,
+      autoplay: true,
+      path: "https://assets4.lottiefiles.com/packages/lf20_touohzu0.json"
+    });
   }
 
-  setInterval(updateTimer, 1000);
-  setInterval(updateBirthdayCountdown, 1000);
-  setInterval(createHeart, 950);
-  setInterval(createFloatingName, 1650);
+  const heartHost = document.getElementById("heartLottie");
+  if (heartHost && !heartHost.dataset.loaded) {
+    heartHost.dataset.loaded = "1";
+    lottie.loadAnimation({
+      container: heartHost,
+      renderer: "svg",
+      loop: true,
+      autoplay: true,
+      path: "https://assets10.lottiefiles.com/packages/lf20_jbr6brhr.json"
+    });
+  }
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", bootstrapApp, { once: true });
-} else {
-  bootstrapApp();
-}
-function initNigarGsapMotion() {
+function initAhmedNigarGsap() {
   if (typeof gsap === "undefined") return;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-  if (typeof ScrollTrigger !== "undefined") {
-    gsap.registerPlugin(ScrollTrigger);
-  }
-
-  gsap.from(".photo-frame", {
+  gsap.from(".cover .sparkle, .cover .top-label, .cover h1, .cover h2, .cover .date-box", {
+    y: 22,
     opacity: 0,
-    y: 24,
-    duration: 0.75,
-    stagger: 0.14,
+    duration: 0.85,
+    stagger: 0.08,
     ease: "power3.out",
     clearProps: "transform"
   });
 
   if (typeof ScrollTrigger !== "undefined") {
-    gsap.utils.toArray(".gallery-section, .promise-section, .final-section").forEach((sectionEl) => {
-      gsap.from(sectionEl, {
-        opacity: 0,
+    gsap.registerPlugin(ScrollTrigger);
+    gsap.utils.toArray(".timer-section, .letter-section, .gallery-section, .promise-section, .final-section, .shared-messages-section, .music-player-section").forEach((sec) => {
+      gsap.from(sec, {
         y: 26,
-        duration: 0.8,
+        opacity: 0,
+        duration: 0.75,
         ease: "power2.out",
         clearProps: "transform",
         scrollTrigger: {
-          trigger: sectionEl,
+          trigger: sec,
           start: "top 88%",
           once: true
         }
@@ -3663,121 +3597,263 @@ function initNigarGsapMotion() {
   }
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initNigarGsapMotion, { once: true });
-} else {
-  initNigarGsapMotion();
-}
-function initAhmedNigarLottie() {
-  if (typeof lottie === "undefined") return;
+let roseBloomState = {
+  initialized: false,
+  running: false,
+  rafId: null,
+  scene: null,
+  camera: null,
+  renderer: null,
+  roseGroup: null,
+  petals: [],
+  sparkles: null,
+  startTime: 0,
+  tl: null
+};
 
-  const heartContainer = document.getElementById("heartLottie");
-  if (heartContainer && !heartContainer.dataset.lottieLoaded) {
-    heartContainer.dataset.lottieLoaded = "1";
-    const heartAnim = lottie.loadAnimation({
-      container: heartContainer,
-      renderer: "svg",
-      loop: true,
-      autoplay: true,
-      path: "ahmed-nigar-heart.json"
-    });
-    heartAnim.addEventListener("data_failed", () => {
-      heartContainer.style.display = "none";
-    });
-  }
+function buildRoseBloomScene() {
+  if (roseBloomState.initialized) return;
+  const canvas = document.getElementById("roseBloomCanvas");
+  if (!canvas || typeof THREE === "undefined") return;
 
-  const roseContainer = document.getElementById("roseLottie");
-  if (roseContainer && !roseContainer.dataset.lottieLoaded) {
-    roseContainer.dataset.lottieLoaded = "1";
-    const roseAnim = lottie.loadAnimation({
-      container: roseContainer,
-      renderer: "svg",
-      loop: false,
-      autoplay: false,
-      path: "ahmed-nigar-rose.json"
-    });
-    roseAnim.addEventListener("data_failed", () => {
-      roseContainer.style.display = "none";
-    });
+  const width = canvas.clientWidth || 340;
+  const height = canvas.clientHeight || 340;
 
-    const surpriseSection = document.getElementById("birthdaySurprise");
-    let rosePlayed = false;
-    const playRoseOnce = () => {
-      if (rosePlayed) return;
-      rosePlayed = true;
-      roseAnim.goToAndPlay(0, true);
-    };
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
+  camera.position.set(0, 0.6, 6.2);
 
-    if ("IntersectionObserver" in window && surpriseSection) {
-      const observer = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              playRoseOnce();
-              observer.disconnect();
-            }
-          });
-        },
-        { threshold: 0.25 }
-      );
-      observer.observe(surpriseSection);
-    }
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(width, height, false);
 
-    if (typeof window.openBirthdayGift === "function") {
-      const originalGiftFn = window.openBirthdayGift;
-      window.openBirthdayGift = function (...args) {
-        playRoseOnce();
-        return originalGiftFn.apply(this, args);
-      };
-    }
-  }
-}
-(function () {
-  const SECRET_CODE = "20061214";
+  const ambient = new THREE.AmbientLight(0xffd6e0, 1.15);
+  scene.add(ambient);
 
-  function showOriginalWelcome() {
-    [
-      "#lockScreen", "#passwordLock", "#gateOverlay", ".lock-screen", ".password-gate", ".pin-lock",
-      "#roseBloomOverlay", ".confetti", "#confettiCanvas", "[class*='confetti']"
-    ].forEach((sel) => {
-      document.querySelectorAll(sel).forEach((el) => {
-        el.classList.remove("is-open", "active", "show");
-        el.style.display = "none";
-        el.style.visibility = "hidden";
+  const keyLight = new THREE.PointLight(0xff758f, 3.2, 20);
+  keyLight.position.set(3, 4, 5);
+  scene.add(keyLight);
+
+  const goldLight = new THREE.PointLight(0xfbbf24, 2.4, 18);
+  goldLight.position.set(-3, -2, 4);
+  scene.add(goldLight);
+
+  const roseGroup = new THREE.Group();
+  scene.add(roseGroup);
+
+  const stemGeo = new THREE.CylinderGeometry(0.06, 0.08, 2.6, 12);
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x2d6a4f, roughness: 0.7 });
+  const stem = new THREE.Mesh(stemGeo, stemMat);
+  stem.position.y = -1.55;
+  roseGroup.add(stem);
+
+  const petals = [];
+  const layers = 5;
+  for (let l = 0; l < layers; l++) {
+    const count = 5 + l * 2;
+    const radius = 0.22 + l * 0.18;
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2 + l * 0.45;
+      const petalGeo = new THREE.SphereGeometry(0.36 + l * 0.07, 16, 12, 0, Math.PI, 0, Math.PI * 0.65);
+      petalGeo.scale(1, 1.25, 0.35);
+
+      const hueShift = l * 0.02;
+      const petalMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color().setHSL(0.955 - hueShift, 0.86, 0.44 + l * 0.04),
+        emissive: new THREE.Color(0x590d22),
+        emissiveIntensity: 0.35,
+        roughness: 0.35,
+        metalness: 0.12,
+        side: THREE.DoubleSide
       });
-    });
 
-    [
-      "#welcomeModal", "#welcomeOverlay", "#welcomePopup", ".welcome-modal", ".welcome-popup", ".welcome-toast"
-    ].forEach((sel) => {
-      document.querySelectorAll(sel).forEach((el) => {
-        el.style.display = "";
-        el.style.visibility = "visible";
-        el.classList.add("is-open", "active", "show");
+      const pivot = new THREE.Group();
+      pivot.rotation.y = angle;
+
+      const petal = new THREE.Mesh(petalGeo, petalMat);
+      petal.position.set(0, 0.15 + l * 0.04, radius * 0.45);
+      petal.rotation.x = -0.35;
+      pivot.add(petal);
+
+      roseGroup.add(pivot);
+      petals.push({
+        pivot,
+        petal,
+        layer: l,
+        baseTilt: 0.22 + l * 0.18,
+        phase: i * 0.35 + l * 0.5
       });
-    });
-
-    if (typeof window.showWelcomeModal === "function") {
-      window.showWelcomeModal();
-    } else if (typeof window.openWelcomeModal === "function") {
-      window.openWelcomeModal();
     }
   }
 
-  window.triggerRoseBloomCeremony = showOriginalWelcome;
+  const sparkCount = 90;
+  const sparkPositions = new Float32Array(sparkCount * 3);
+  for (let i = 0; i < sparkCount; i++) {
+    sparkPositions[i * 3] = (Math.random() - 0.5) * 5.2;
+    sparkPositions[i * 3 + 1] = (Math.random() - 0.5) * 4.6;
+    sparkPositions[i * 3 + 2] = (Math.random() - 0.5) * 3.4;
+  }
+  const sparkGeo = new THREE.BufferGeometry();
+  sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPositions, 3));
+  const sparkMat = new THREE.PointsMaterial({
+    color: 0xfbbf24,
+    size: 0.08,
+    transparent: true,
+    opacity: 0.85
+  });
+  const sparkles = new THREE.Points(sparkGeo, sparkMat);
+  scene.add(sparkles);
 
-  document.addEventListener("click", (e) => {
-    const btn = e.target.closest("button");
-    if (!btn) return;
-    const label = (btn.textContent || "").trim();
-    if (label.includes("أفتحي مفاجأتك") || label.includes("افتحي مفاجأتك")) {
-      const container = btn.closest("form, .lock-screen, .password-gate, .pin-lock, #lockScreen, #passwordLock, #gateOverlay") || document;
-      const digits = Array.from(container.querySelectorAll("input, [data-pin], .pin-display"))
-        .map((el) => (el.value || el.textContent || "").replace(/\D/g, ""))
-        .join("");
-      if (digits === SECRET_CODE || digits.includes(SECRET_CODE)) {
-        setTimeout(showOriginalWelcome, 120);
+  roseBloomState.scene = scene;
+  roseBloomState.camera = camera;
+  roseBloomState.renderer = renderer;
+  roseBloomState.roseGroup = roseGroup;
+  roseBloomState.petals = petals;
+  roseBloomState.sparkles = sparkles;
+  roseBloomState.initialized = true;
+}
+
+function animateRoseBloomFrame(now) {
+  if (!roseBloomState.running) return;
+  roseBloomState.rafId = requestAnimationFrame(animateRoseBloomFrame);
+
+  const elapsed = (now - roseBloomState.startTime) * 0.001;
+  const bloomProgress = Math.min(1, elapsed / 2.2);
+  const eased = 1 - Math.pow(1 - bloomProgress, 3);
+
+  if (roseBloomState.roseGroup) {
+    roseBloomState.roseGroup.rotation.y = elapsed * 0.45;
+    roseBloomState.roseGroup.position.y = Math.sin(elapsed * 1.6) * 0.08;
+  }
+
+  for (let i = 0; i < roseBloomState.petals.length; i++) {
+    const p = roseBloomState.petals[i];
+    const targetX = -(p.baseTilt * eased + Math.sin(elapsed * 2 + p.phase) * 0.04);
+    p.petal.rotation.x = targetX;
+  }
+
+  if (roseBloomState.sparkles) {
+    roseBloomState.sparkles.rotation.y = -elapsed * 0.18;
+  }
+
+  roseBloomState.renderer.render(roseBloomState.scene, roseBloomState.camera);
+}
+
+function closeRoseBloomCeremony() {
+  const overlay = document.getElementById("roseBloomOverlay");
+  if (!overlay) return;
+  overlay.classList.add("is-closing");
+  roseBloomState.running = false;
+  if (roseBloomState.rafId) {
+    cancelAnimationFrame(roseBloomState.rafId);
+    roseBloomState.rafId = null;
+  }
+  setTimeout(() => {
+    overlay.classList.remove("is-open", "is-closing");
+  }, 550);
+}
+
+window.triggerRoseBloomCeremony = function triggerRoseBloomCeremony() {
+  const overlay = document.getElementById("roseBloomOverlay");
+  if (!overlay) return;
+
+  buildRoseBloomScene();
+
+  const ahmedEl = document.getElementById("bloomNameAhmed");
+  const ampEl = document.getElementById("bloomNameAmp");
+  const nigarEl = document.getElementById("bloomNameNigar");
+  const enterBtn = document.getElementById("roseBloomEnterBtn");
+
+  overlay.classList.remove("is-closing");
+  overlay.classList.add("is-open");
+
+  roseBloomState.startTime = performance.now();
+  roseBloomState.running = true;
+  if (!roseBloomState.rafId) {
+    roseBloomState.rafId = requestAnimationFrame(animateRoseBloomFrame);
+  }
+
+  if (typeof gsap !== "undefined") {
+    if (roseBloomState.tl) roseBloomState.tl.kill();
+    gsap.set([ahmedEl, ampEl, nigarEl], { opacity: 0, y: 24, scale: 0.94 });
+    gsap.set(enterBtn, { opacity: 0, y: 14 });
+
+    roseBloomState.tl = gsap.timeline({ delay: 0.55 });
+    roseBloomState.tl
+      .to(ahmedEl, { opacity: 1, y: 0, scale: 1, duration: 0.75, ease: "power3.out" })
+      .to(ampEl, { opacity: 1, scale: 1.15, duration: 0.45, ease: "back.out(2)" }, "-=0.35")
+      .to(nigarEl, { opacity: 1, y: 0, scale: 1, duration: 0.75, ease: "power3.out" }, "-=0.3")
+      .to(enterBtn, { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, "-=0.2");
+  } else {
+    [ahmedEl, ampEl, nigarEl, enterBtn].forEach((el) => {
+      if (el) {
+        el.style.opacity = "1";
+        el.style.transform = "none";
       }
+    });
+  }
+
+  if (enterBtn && !enterBtn.dataset.bound) {
+    enterBtn.dataset.bound = "1";
+    enterBtn.addEventListener("click", closeRoseBloomCeremony);
+  }
+};
+
+function bootstrapApp() {
+  sessionStartedAtMs = Date.now();
+  sessionStartedLabelStr = formatCairoTimestamp(new Date(sessionStartedAtMs));
+  onlineSinceAtMs = sessionStartedAtMs;
+  onlineSinceLabelStr = sessionStartedLabelStr;
+  lastHeartbeatTickMs = sessionStartedAtMs;
+  getVaultSessionId();
+
+  storyUnlockedByReading = false;
+  syncStoryVisibilityBeforeEntry();
+  initWelcomeNoteBackground();
+  bindLockKeypadFallback();
+  updateLockScreenUI();
+  initUltraCrispVisuals();
+  initSoftCounterColors();
+  initSideAccents();
+  initCelebrationCanvas();
+  initMusicPlayer();
+  initSharedMessagesFirebase();
+  syncKnownDevicesOnce();
+  checkAndRunWeeklyVaultCleanup();
+  checkAndRunHourlyOwnerCleanup(false);
+  bindLiveBehaviorWatchers();
+  startSessionMonitorHeartbeat();
+  bindSecretDaysVaultTrigger();
+
+  updateTimer();
+  updateBirthdayCountdown();
+  initAhmedNigarLottie();
+  initAhmedNigarGsap();
+
+  setInterval(updateTimer, 1000);
+  setInterval(updateBirthdayCountdown, 1000);
+  setInterval(createHeart, 1350);
+  setInterval(createFloatingName, 2500);
+
+  window.addEventListener("pagehide", recordSessionLeaveOnce);
+  window.addEventListener("beforeunload", recordSessionLeaveOnce);
+  document.addEventListener("visibilitychange", () => {
+    flushActiveDurations(Date.now());
+    if (document.hidden) {
+      logVaultStep("session_exited", "إخفاء/مغادرة التبويب", false, true);
+    } else {
+      exitLoggedForCurrentLeave = false;
+      onlineSinceAtMs = Date.now();
+      onlineSinceLabelStr = formatCairoTimestamp(new Date(onlineSinceAtMs));
+      lastHeartbeatTickMs = onlineSinceAtMs;
+      sessionReturnCount += 1;
+      logVaultStep("heartbeat_sync", "رجوع للتبويب", true, false);
     }
   });
-})();
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", bootstrapApp);
+} else {
+  bootstrapApp();
+}
