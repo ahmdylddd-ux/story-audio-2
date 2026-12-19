@@ -1273,3 +1273,158 @@ footer {
   50% { transform: scale(1.2); }
 }
 
+/* ======================================================
+   أقصى تطوير رومانسي مريب (فوق القديم - بدون حذف)
+   ====================================================== */
+@keyframes velvetBreath {
+  0%, 100% {
+    box-shadow:
+      0 22px 60px rgba(0, 0, 0, 0.88),
+      0 0 38px rgba(255, 58, 108, 0.42),
+      0 0 85px rgba(245, 198, 122, 0.18);
+  }
+  50% {
+    box-shadow:
+      0 26px 72px rgba(0, 0, 0, 0.94),
+      0 0 58px rgba(255, 77, 128, 0.68),
+      0 0 110px rgba(255, 215, 155, 0.34);
+  }
+}
+
+@keyframes roseHalo {
+  0%, 100% {
+    filter: drop-shadow(0 0 14px rgba(255, 58, 108, 0.55)) drop-shadow(0 0 26px rgba(245, 198, 122, 0.2));
+    transform: scale(1);
+  }
+  50% {
+    filter: drop-shadow(0 0 24px rgba(255, 92, 138, 0.85)) drop-shadow(0 0 42px rgba(245, 198, 122, 0.38));
+    transform: scale(1.05);
+  }
+}
+
+@keyframes loveSweep {
+  0% {
+    transform: translateX(-160%) rotate(18deg);
+  }
+  42%, 100% {
+    transform: translateX(260%) rotate(18deg);
+  }
+}
+
+/* تنفس مخملي لشاشة القفل والموقع */
+.lock-window {
+  animation: velvetBreath 4.2s ease-in-out infinite;
+}
+
+.website {
+  box-shadow:
+    0 20px 58px rgba(0, 0, 0, 0.72),
+    0 0 48px rgba(214, 36, 72, 0.38),
+    0 0 90px rgba(232, 190, 118, 0.14);
+}
+
+/* هالة رومانسية للوردة والقلب الكبير ووردة عيد الميلاد */
+.rose,
+.big-heart,
+.birthday-rose,
+.note-heart {
+  animation: roseHalo 2.6s ease-in-out infinite;
+}
+
+/* أزرار الهدايا والدخول بلمعة حب متحركة */
+.main-button,
+.lock-unlock-btn,
+.send-msg-btn,
+.birthday-gifts button {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(130deg, #d6244c 0%, #7d0d27 52%, #b81d46 100%);
+  border-color: rgba(255, 214, 153, 0.85);
+}
+
+.main-button::before,
+.lock-unlock-btn::before,
+.birthday-gifts button::before {
+  content: "";
+  position: absolute;
+  top: -35%;
+  left: 0;
+  width: 38%;
+  height: 170%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 224, 234, 0.42),
+    rgba(255, 225, 165, 0.25),
+    transparent
+  );
+  animation: loveSweep 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* إضاءة أدفأ للكروت والرسائل والصور */
+.timer-section,
+.letter-section,
+.gallery-section,
+.promise-section,
+.final-section,
+.shared-messages-section,
+.music-player-section,
+.birthday-section,
+.birthday-surprise,
+.quote {
+  border-color: rgba(245, 198, 122, 0.62);
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(255, 77, 128, 0.16), transparent 65%),
+    linear-gradient(145deg, rgba(64, 17, 34, 0.96), rgba(28, 8, 16, 0.98));
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.6),
+    0 0 28px rgba(232, 75, 103, 0.24),
+    inset 0 1px 0 rgba(255, 226, 185, 0.32);
+}
+
+.photo-frame {
+  background: linear-gradient(155deg, #f8e5c4, #d6a569);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.72),
+    0 0 22px rgba(255, 77, 128, 0.28);
+}
+
+.permanent-msg-card.msg-ahmed {
+  border-right: 4px solid #f5cb82;
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.42),
+    inset 0 0 26px rgba(245, 203, 130, 0.14);
+}
+
+.permanent-msg-card.msg-nigar {
+  border-right: 4px solid #ff5c8a;
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.42),
+    inset 0 0 26px rgba(255, 77, 128, 0.22);
+}
+
+/* شاشة الترحيب بطابع خطاب وردي مضيء */
+.welcome-note {
+  border: 1.5px solid rgba(235, 155, 188, 0.9);
+  background:
+    radial-gradient(circle at top, rgba(255, 224, 236, 0.85), transparent 65%),
+    linear-gradient(160deg, #fff8fb, #fcebf2);
+  box-shadow:
+    0 24px 64px rgba(142, 67, 80, 0.32),
+    0 0 42px rgba(255, 118, 158, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lock-window,
+  .rose,
+  .big-heart,
+  .birthday-rose,
+  .note-heart,
+  .main-button::before,
+  .lock-unlock-btn::before,
+  .birthday-gifts button::before {
+    animation: none !important;
+  }
+}
