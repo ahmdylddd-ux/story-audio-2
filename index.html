@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AHMED ♥ NIGAR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
   <style>
     .lottie-box {
@@ -27,6 +30,72 @@
         width: 112px;
         height: 112px;
       }
+    }
+
+    /* طبقة مشهد الوردة 3D بعد فتح القفل */
+    #roseBloomOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      background: radial-gradient(circle at 50% 35%, #3b0d1e 0%, #1a0610 58%, #090206 100%);
+      opacity: 0;
+      transition: opacity 0.6s ease;
+      overflow: hidden;
+      padding: 20px;
+    }
+    #roseBloomOverlay.is-open {
+      display: flex;
+      opacity: 1;
+    }
+    #roseBloomOverlay.is-closing {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #roseBloomCanvas {
+      width: min(360px, 88vw);
+      height: min(360px, 52vh);
+      display: block;
+    }
+    .rose-bloom-names {
+      position: relative;
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      justify-content: center;
+      margin-top: 8px;
+      min-height: 54px;
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: clamp(30px, 8vw, 46px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #fff1f5;
+      text-shadow: 0 0 18px rgba(251, 191, 36, 0.45), 0 0 32px rgba(244, 63, 94, 0.55);
+    }
+    .rose-bloom-name {
+      opacity: 0;
+      transform: translateY(24px) scale(0.94);
+    }
+    .rose-bloom-amp {
+      opacity: 0;
+      color: #fbbf24;
+      font-size: 0.72em;
+    }
+    .rose-bloom-enter-btn {
+      margin-top: 22px;
+      padding: 12px 28px;
+      border-radius: 999px;
+      border: 1px solid rgba(251, 191, 36, 0.65);
+      background: linear-gradient(135deg, rgba(190, 24, 93, 0.85), rgba(136, 19, 55, 0.92));
+      color: #fff;
+      font-size: 15px;
+      cursor: pointer;
+      opacity: 0;
+      transform: translateY(14px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
     }
   </style>
 </head>
@@ -88,6 +157,19 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- مشهد الوردة 3D السينمائي بعد فتح القفل -->
+  <div id="roseBloomOverlay" role="dialog" aria-modal="true" aria-label="Ahmed and Nigar Rose">
+    <canvas id="roseBloomCanvas" aria-hidden="true"></canvas>
+    <div class="rose-bloom-names" aria-label="Ahmed and Nigar">
+      <span class="rose-bloom-name" id="bloomNameAhmed">Ahmed</span>
+      <span class="rose-bloom-amp" id="bloomNameAmp">♥</span>
+      <span class="rose-bloom-name" id="bloomNameNigar">Nigar</span>
+    </div>
+    <button type="button" id="roseBloomEnterBtn" class="rose-bloom-enter-btn">
+      دخول الموقع ✨
+    </button>
   </div>
 
   <canvas id="celebrationCanvas" aria-hidden="true"></canvas>
@@ -530,6 +612,7 @@
   <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/lottie-web@5/build/player/lottie.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 
   <script src="script.js"></script>
 </body>
