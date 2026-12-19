@@ -1643,6 +1643,9 @@ function verifyLockPassword() {
       if (!celebrationLoopId && celebrationCanvas && celebrationCtx) {
         celebrationLoopId = requestAnimationFrame(renderCelebrationFrame);
       }
+          if (typeof window.triggerRoseBloomCeremony === "function") {
+      setTimeout(() => window.triggerRoseBloomCeremony(), 580);
+    }
     }
     return;
   }
@@ -3735,3 +3738,251 @@ if (document.readyState === "loading") {
 } else {
   initAhmedNigarLottie();
 }
+
+(function () {
+  let bloomStarted = false;
+  let rafId = null;
+  let renderer = null;
+  let scene = null;
+  let camera = null;
+  let roseGroup = null;
+  let layers = [];
+  let resizeHandler = null;
+  let visibilityHandler = null;
+
+  function buildPetalGeometry(length, width, curl) {
+    const geo = new THREE.PlaneGeometry(width, length, 10, 14);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const ny = (y + length * 0.5) / length;
+      const nx = x / (width * 0.5);
+      const cup = (1 - nx * nx) * Math.sin(ny * Math.PI) * (length * 0.22);
+      const bend = Math.pow(ny, 1.8) * curl;
+      pos.setZ(i, cup + bend);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  function createRoseMesh() {
+    const group = new THREE.Group();
+    const configs = [
+      { count: 5, radius: 0.22, length: 0.95, width: 0.62, curl: 0.28, color: 0x9f1239, openAngle: 0.68 },
+      { count: 7, radius: 0.42, length: 1.25, width: 0.88, curl: 0.44, color: 0xbe123c, openAngle: 1.05 },
+      { count: 9, radius: 0.66, length: 1.52, width: 1.12, curl: 0.62, color: 0xe11d48, openAngle: 1.42 }
+    ];
+
+    layers = [];
+
+    configs.forEach((cfg, layerIdx) => {
+      const layerPivot = new THREE.Group();
+      const petals = [];
+      const mat = new THREE.MeshStandardMaterial({
+        color: cfg.color,
+        roughness: 0.36,
+        metalness: 0.08,
+        side: THREE.DoubleSide
+      });
+
+      for (let i = 0; i < cfg.count; i++) {
+        const angle = (i / cfg.count) * Math.PI * 2 + layerIdx * 0.4;
+        const holder = new THREE.Group();
+        holder.rotation.y = angle;
+
+        const geo = buildPetalGeometry(cfg.length, cfg.width, cfg.curl);
+        geo.translate(0, cfg.length * 0.45, 0);
+
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.rotation.x = 0.22;
+        holder.add(mesh);
+        layerPivot.add(holder);
+        petals.push(mesh);
+      }
+
+      group.add(layerPivot);
+      layers.push({ layerPivot, petals, openAngle: cfg.openAngle, delay: layerIdx * 0.65 });
+    });
+
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      roughness: 0.25,
+      metalness: 0.55
+    });
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.18, 20, 20), coreMat);
+    core.position.y = 0.28;
+    group.add(core);
+
+    group.position.y = -0.35;
+    group.scale.set(0.72, 0.72, 0.72);
+    return group;
+  }
+
+  function stopRoseLoop() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  function closeRoseOverlay() {
+    const overlay = document.getElementById("roseBloomOverlay");
+    stopRoseLoop();
+    if (resizeHandler) {
+      window.removeEventListener("resize", resizeHandler);
+      resizeHandler = null;
+    }
+    if (visibilityHandler) {
+      document.removeEventListener("visibilitychange", visibilityHandler);
+      visibilityHandler = null;
+    }
+    if (renderer) {
+      renderer.dispose();
+      renderer = null;
+    }
+    if (overlay) {
+      overlay.classList.add("is-closing");
+      setTimeout(() => {
+        overlay.classList.remove("is-open", "is-closing");
+        overlay.style.display = "none";
+      }, 620);
+    }
+  }
+
+  function initThreeRose(canvas) {
+    if (typeof THREE === "undefined" || !canvas) return false;
+
+    const width = canvas.clientWidth || 340;
+    const height = canvas.clientHeight || 340;
+
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
+    camera.position.set(0, 1.45, 4.4);
+    camera.lookAt(0, 0.35, 0);
+
+    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(width, height, false);
+
+    const ambient = new THREE.AmbientLight(0xffe4e6, 1.05);
+    scene.add(ambient);
+
+    const keyLight = new THREE.PointLight(0xffb4c6, 2.6, 16);
+    keyLight.position.set(2.2, 3.2, 3.0);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xfbbf24, 1.35);
+    rimLight.position.set(-2.5, 2.0, -2.5);
+    scene.add(rimLight);
+
+    roseGroup = createRoseMesh();
+    scene.add(roseGroup);
+
+    resizeHandler = () => {
+      if (!renderer || !camera) return;
+      const w = canvas.clientWidth || 340;
+      const h = canvas.clientHeight || 340;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    };
+    window.addEventListener("resize", resizeHandler);
+
+    visibilityHandler = () => {
+      if (document.hidden) {
+        stopRoseLoop();
+      } else if (renderer && scene && camera && !rafId) {
+        renderFrame();
+      }
+    };
+    document.addEventListener("visibilitychange", visibilityHandler);
+
+    function renderFrame() {
+      if (!renderer || !scene || !camera) return;
+      if (roseGroup) {
+        roseGroup.rotation.y += 0.0045;
+      }
+      renderer.render(scene, camera);
+      rafId = requestAnimationFrame(renderFrame);
+    }
+
+    renderFrame();
+    return true;
+  }
+
+  function runTimeline() {
+    const ahmedEl = document.getElementById("bloomNameAhmed");
+    const ampEl = document.getElementById("bloomNameAmp");
+    const nigarEl = document.getElementById("bloomNameNigar");
+    const enterBtn = document.getElementById("roseBloomEnterBtn");
+
+    if (typeof gsap === "undefined") {
+      if (ahmedEl) ahmedEl.style.opacity = "1";
+      if (ampEl) ampEl.style.opacity = "1";
+      if (nigarEl) nigarEl.style.opacity = "1";
+      if (enterBtn) {
+        enterBtn.style.opacity = "1";
+        enterBtn.style.transform = "translateY(0)";
+      }
+      return;
+    }
+
+    const tl = gsap.timeline({ defaults: { ease: "power2.inOut" } });
+
+    if (roseGroup) {
+      tl.to(roseGroup.scale, { x: 1, y: 1, z: 1, duration: 1.0 }, 0.15);
+    }
+
+    layers.forEach((layer) => {
+      layer.petals.forEach((petal, idx) => {
+        tl.to(
+          petal.rotation,
+          {
+            x: layer.openAngle,
+            duration: 3.1,
+            ease: "sine.inOut"
+          },
+          1.05 + layer.delay + idx * 0.04
+        );
+      });
+    });
+
+    if (ahmedEl) {
+      tl.to(ahmedEl, { opacity: 1, y: 0, scale: 1, duration: 1.0, ease: "power3.out" }, 3.8);
+    }
+    if (ampEl) {
+      tl.to(ampEl, { opacity: 1, duration: 0.7 }, 4.25);
+    }
+    if (nigarEl) {
+      tl.to(nigarEl, { opacity: 1, y: 0, scale: 1, duration: 1.0, ease: "power3.out" }, 4.55);
+    }
+
+    if (enterBtn) {
+      tl.to(enterBtn, { opacity: 1, y: 0, duration: 0.8, ease: "power2.out" }, 5.3);
+    }
+  }
+
+  window.triggerRoseBloomCeremony = function () {
+    if (bloomStarted) return;
+    bloomStarted = true;
+
+    const overlay = document.getElementById("roseBloomOverlay");
+    const canvas = document.getElementById("roseBloomCanvas");
+    const enterBtn = document.getElementById("roseBloomEnterBtn");
+
+    if (!overlay) return;
+
+    overlay.style.display = "flex";
+    requestAnimationFrame(() => {
+      overlay.classList.add("is-open");
+    });
+
+    if (enterBtn) {
+      enterBtn.addEventListener("click", closeRoseOverlay, { once: true });
+    }
+
+    initThreeRose(canvas);
+    runTimeline();
+  };
+})();
