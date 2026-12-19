@@ -9,6 +9,24 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
   <style>
+    html:not(.story-unlocked),
+    body:not(.story-unlocked) {
+      overflow: hidden !important;
+      overscroll-behavior: none !important;
+    }
+    body:not(.story-unlocked) .website,
+    body:not(.story-unlocked) #story {
+      display: none !important;
+      visibility: hidden !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    #birthdayLockScreen,
+    #welcomeNoteScreen,
+    #roseBloomOverlay {
+      overscroll-behavior: contain;
+    }
+
     .lottie-box {
       width: 120px;
       height: 120px;
