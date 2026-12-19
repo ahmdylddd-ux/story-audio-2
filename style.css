@@ -7,6 +7,7 @@
 html {
   scroll-behavior: smooth;
   overflow-x: hidden;
+  overscroll-behavior: none;
 }
 
 body {
@@ -17,7 +18,13 @@ body {
   font-family: 'Cairo', sans-serif;
   direction: rtl;
   overflow-x: hidden;
+  overscroll-behavior: none;
   touch-action: pan-y;
+}
+
+body.story-unlocked,
+html:has(body.story-unlocked) {
+  overscroll-behavior: auto;
 }
 
 /* ======================================================
@@ -25,13 +32,16 @@ body {
    ====================================================== */
 body.locked-mode {
   overflow: hidden;
-  height: 100vh;
 }
 
-body.locked-mode .website {
-  filter: blur(12px) brightness(0.45);
-  pointer-events: none;
+body.locked-mode .website,
+body:not(.story-unlocked) .website {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
   user-select: none;
+  filter: blur(12px) brightness(0.45);
 }
 
 .lock-overlay {
@@ -45,6 +55,7 @@ body.locked-mode .website {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
+  overscroll-behavior: contain;
   background:
     radial-gradient(circle at 20% 15%, rgba(220, 38, 70, 0.36), transparent 42%),
     radial-gradient(circle at 80% 15%, rgba(220, 38, 70, 0.34), transparent 42%),
@@ -312,6 +323,14 @@ body.locked-mode .website {
   box-shadow: 0 0 45px #a51e3d35;
 }
 
+body.story-unlocked .website {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  filter: none;
+}
+
 .cover {
   min-height: 690px;
   padding: 45px 20px;
@@ -476,6 +495,7 @@ body:not(.story-unlocked) #story {
   display: none !important;
   visibility: hidden !important;
   opacity: 0 !important;
+  pointer-events: none !important;
   animation: none !important;
 }
 
@@ -483,6 +503,7 @@ body.story-unlocked #story.story-open {
   display: block !important;
   visibility: visible !important;
   opacity: 1 !important;
+  pointer-events: auto !important;
   animation: reveal 1.1s ease !important;
 }
 
@@ -1122,6 +1143,7 @@ footer {
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
+  overscroll-behavior: contain;
   scroll-behavior: smooth;
   background:
     radial-gradient(circle at top, #fff4f7, transparent 55%),
@@ -1272,4 +1294,3 @@ footer {
 @keyframes heartBeat {
   50% { transform: scale(1.2); }
 }
-
