@@ -3626,3 +3626,42 @@ if (document.readyState === "loading") {
 } else {
   bootstrapApp();
 }
+function initNigarGsapMotion() {
+  if (typeof gsap === "undefined") return;
+
+  if (typeof ScrollTrigger !== "undefined") {
+    gsap.registerPlugin(ScrollTrigger);
+  }
+
+  gsap.from(".photo-frame", {
+    opacity: 0,
+    y: 24,
+    duration: 0.75,
+    stagger: 0.14,
+    ease: "power3.out",
+    clearProps: "transform"
+  });
+
+  if (typeof ScrollTrigger !== "undefined") {
+    gsap.utils.toArray(".gallery-section, .promise-section, .final-section").forEach((sectionEl) => {
+      gsap.from(sectionEl, {
+        opacity: 0,
+        y: 26,
+        duration: 0.8,
+        ease: "power2.out",
+        clearProps: "transform",
+        scrollTrigger: {
+          trigger: sectionEl,
+          start: "top 88%",
+          once: true
+        }
+      });
+    });
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initNigarGsapMotion, { once: true });
+} else {
+  initNigarGsapMotion();
+}
