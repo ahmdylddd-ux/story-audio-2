@@ -1,312 +1,619 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-theme="luxury">
+<html lang="ar">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>AHMED ♥ NIGAR — Black Luxury</title>
-
-  <!-- Fonts -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AHMED ♥ NIGAR</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;600;700&family=Cinzel:wght@500;600;700&family=Great+Vibes&family=Tajawal:wght@300;400;500;700&display=swap" rel="stylesheet" />
-
-  <!-- Icons -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-
-  <!-- Styles -->
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <style>
+    .lottie-box {
+      width: 120px;
+      height: 120px;
+      margin: 10px auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lottie-box--heart {
+      width: 140px;
+      height: 140px;
+    }
+    @media (max-width: 480px) {
+      .lottie-box {
+        width: 96px;
+        height: 96px;
+      }
+      .lottie-box--heart {
+        width: 112px;
+        height: 112px;
+      }
+    }
 
-  <!-- Libraries -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js" defer></script>
+    /* طبقة مشهد الوردة 3D بعد فتح القفل */
+    #roseBloomOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      background: radial-gradient(circle at 50% 35%, #3b0d1e 0%, #1a0610 58%, #090206 100%);
+      opacity: 0;
+      transition: opacity 0.6s ease;
+      overflow: hidden;
+      padding: 20px;
+    }
+    #roseBloomOverlay.is-open {
+      display: flex;
+      opacity: 1;
+    }
+    #roseBloomOverlay.is-closing {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #roseBloomCanvas {
+      width: min(360px, 88vw);
+      height: min(360px, 52vh);
+      display: block;
+    }
+    .rose-bloom-names {
+      position: relative;
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      justify-content: center;
+      margin-top: 8px;
+      min-height: 54px;
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: clamp(30px, 8vw, 46px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #fff1f5;
+      text-shadow: 0 0 18px rgba(251, 191, 36, 0.45), 0 0 32px rgba(244, 63, 94, 0.55);
+    }
+    .rose-bloom-name {
+      opacity: 0;
+      transform: translateY(24px) scale(0.94);
+    }
+    .rose-bloom-amp {
+      opacity: 0;
+      color: #fbbf24;
+      font-size: 0.72em;
+    }
+    .rose-bloom-enter-btn {
+      margin-top: 22px;
+      padding: 12px 28px;
+      border-radius: 999px;
+      border: 1px solid rgba(251, 191, 36, 0.65);
+      background: linear-gradient(135deg, rgba(190, 24, 93, 0.85), rgba(136, 19, 55, 0.92));
+      color: #fff;
+      font-size: 15px;
+      cursor: pointer;
+      opacity: 0;
+      transform: translateY(14px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+  </style>
 </head>
-<body>
-
-  <!-- Ambient Luxury Particles Canvas -->
-  <canvas id="ambientCanvas" aria-hidden="true"></canvas>
-
-  <!-- ================= LOCKSCREEN (20061214) ================= -->
-  <section id="lockScreen" class="lockscreen active" aria-label="شاشة القفل">
-    <div class="lock-card">
-      <div class="lock-lottie" id="lockLottie" aria-hidden="true"></div>
-      <p class="lock-kicker">PRIVATE ROYAL VAULT</p>
-      <h1 class="lock-title">AHMED <span>♥</span> NIGAR</h1>
-      <p class="lock-subtitle">أدخل الرمز السري لفتح الذكريات</p>
-
-      <div class="pin-dots" id="pinDots">
-        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+<body class="locked-mode">
+  <!-- شاشة قفل الموقع بتاريخ الميلاد قبل فتح الموقع -->
+  <div id="birthdayLockScreen" class="lock-overlay" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+    <div class="lock-window" id="lockWindow">
+      <div class="lock-top-showcase" aria-hidden="true">
+        <div class="lock-rose-left">🌹</div>
+        <div class="lock-twin-hearts">
+          <span class="twin-heart-a">❤️</span>
+          <span class="twin-heart-b">❤️</span>
+          <span class="lock-gold-ribbon">〰️</span>
+        </div>
+        <div class="lock-rose-right">🌹</div>
       </div>
 
-      <p class="pin-error" id="pinError" role="alert"></p>
+      <div class="lock-window-body">
+        <h2 id="lockTitle">أحلى حاجة في حياتي .. أنتِ</h2>
+        <div class="lock-title-flourish" aria-hidden="true">
+          <span></span>
+          <i>♡</i>
+          <span></span>
+        </div>
+        <p class="lock-sub">اكتبي تاريخ ميلادك يا نوجا عشان نحكي حكايتنا</p>
 
-      <div class="keypad" id="keypad">
-        <button type="button" class="key-btn" data-key="1">1</button>
-        <button type="button" class="key-btn" data-key="2">2</button>
-        <button type="button" class="key-btn" data-key="3">3</button>
-        <button type="button" class="key-btn" data-key="4">4</button>
-        <button type="button" class="key-btn" data-key="5">5</button>
-        <button type="button" class="key-btn" data-key="6">6</button>
-        <button type="button" class="key-btn" data-key="7">7</button>
-        <button type="button" class="key-btn" data-key="8">8</button>
-        <button type="button" class="key-btn" data-key="9">9</button>
-        <button type="button" class="key-btn key-ghost" data-action="clear" title="مسح"><i class="fa-solid fa-rotate-left"></i></button>
-        <button type="button" class="key-btn" data-key="0">0</button>
-        <button type="button" class="key-btn key-ghost" data-action="back" title="حذف"><i class="fa-solid fa-delete-left"></i></button>
+        <div class="lock-hearts-divider" aria-hidden="true">
+          <span>♡</span>
+          <span>♡</span>
+        </div>
+
+        <div class="lock-display" id="lockDateDisplay" dir="ltr">---- / -- / --</div>
+        <p class="lock-error" id="lockErrorMsg" aria-live="polite"></p>
+
+        <div class="lock-keypad" dir="ltr">
+          <button type="button" class="pad-btn" onclick="pressLockDigit('1')">1</button>
+          <button type="button" class="pad-btn" onclick="pressLockDigit('2')">2</button>
+          <button type="button" class="pad-btn" onclick="pressLockDigit('3')">3</button>
+
+          <button type="button" class="pad-btn" onclick="pressLockDigit('4')">4</button>
+          <button type="button" class="pad-btn" onclick="pressLockDigit('5')">5</button>
+          <button type="button" class="pad-btn" onclick="pressLockDigit('6')">6</button>
+
+          <button type="button" class="pad-btn" onclick="pressLockDigit('7')">7</button>
+          <button type="button" class="pad-btn" onclick="pressLockDigit('8')">8</button>
+          <button type="button" class="pad-btn" onclick="pressLockDigit('9')">9</button>
+
+          <button type="button" class="pad-btn pad-clear" onclick="clearLockDigits()" title="مسح الكل">C</button>
+          <button type="button" class="pad-btn" onclick="pressLockDigit('0')">0</button>
+          <button type="button" class="pad-btn pad-back" onclick="backspaceLockDigit()" title="مسح رقم">⌫</button>
+        </div>
+
+        <button type="button" class="lock-unlock-btn" onclick="verifyLockPassword()">
+          أفتحي مفاجأتك ♥
+        </button>
+
+        <div class="lock-bottom-ribbon" aria-hidden="true">
+          <span class="ribbon-gem">♥</span>
+        </div>
       </div>
     </div>
-  </section>
+  </div>
 
-  <!-- ================= MAIN APP ================= -->
-  <main id="appShell" class="app-shell hidden">
+  <!-- مشهد الوردة 3D السينمائي بعد فتح القفل -->
+  <div id="roseBloomOverlay" role="dialog" aria-modal="true" aria-label="Ahmed and Nigar Rose">
+    <canvas id="roseBloomCanvas" aria-hidden="true"></canvas>
+    <div class="rose-bloom-names" aria-label="Ahmed and Nigar">
+      <span class="rose-bloom-name" id="bloomNameAhmed">Ahmed</span>
+      <span class="rose-bloom-amp" id="bloomNameAmp">♥</span>
+      <span class="rose-bloom-name" id="bloomNameNigar">Nigar</span>
+    </div>
+    <button type="button" id="roseBloomEnterBtn" class="rose-bloom-enter-btn">
+      دخول الموقع ✨
+    </button>
+  </div>
 
-    <!-- Top Luxury Bar -->
-    <header class="topbar">
-      <div class="brand">
-        <span class="brand-script">Ahmed ♥ Nigar</span>
-        <span class="brand-badge">BLACK LUXURY</span>
+  <canvas id="celebrationCanvas" aria-hidden="true"></canvas>
+
+  <!-- شاشة الترحيب الهادئة (تظهر أولاً وتكتب الكلام كلمة كلمة) -->
+  <div id="welcomeNoteScreen">
+    <div class="welcome-note">
+      <div class="note-decoration">♡</div>
+
+      <p class="note-date">A LITTLE MESSAGE FOR YOU</p>
+
+      <h2>قبل ما تكمّلي...</h2>
+
+      <p id="welcomeTypedText" class="note-text"></p>
+
+      <div id="welcomeNoteActions" class="welcome-actions">
+        <div class="note-heart">❤️</div>
+
+        <button type="button" id="enterStoryBtn" onclick="enterOurStory()">
+          دخول <span>←</span>
+        </button>
+
+        <p class="note-footer">Made with love ♡</p>
       </div>
-      <nav class="nav-pills" aria-label="التنقل">
-        <button type="button" class="nav-pill active" data-target="coverSection">الرئيسية</button>
-        <button type="button" class="nav-pill" data-target="storySection">قصتنا</button>
-        <button type="button" class="nav-pill" data-target="gallerySection">المعرض</button>
-        <button type="button" class="nav-pill" data-target="musicSection">الموسيقى</button>
-        <button type="button" class="nav-pill" data-target="vaultSection">الرسائل والخزنة</button>
-      </nav>
-      <button type="button" id="lockNowBtn" class="icon-btn" title="قفل الموقع">
-        <i class="fa-solid fa-lock"></i>
+    </div>
+  </div>
+
+  <div class="website">
+    <section class="cover">
+      <div class="sparkle">✦ ✧ ✦</div>
+      <p class="top-label">A LOVE STORY MADE WITH HEART</p>
+      <p class="ar-trans">ترجمتها — حكاية طالعة من قلبي ليكي</p>
+      <h1>AHMED <span>♥</span> NIGAR</h1>
+      <div class="rose">🌹</div>
+      <h2>إلى نوجا.. أجمل صدفة في حكايتي</h2>
+      <p class="intro">في حكايات بتبدأ بكلمة.. وحكايتنا بدأت بيوم مش هنساه.</p>
+
+      <div class="date-box">
+        <span>THE DAY WE MET</span>
+        <p class="ar-trans">ترجمتها — اليوم اللي شفتك فيه لأول مرة</p>
+        <strong>11 . 08 . 2026</strong>
+        <p>أول صفحة في حكايتنا ❤️</p>
+      </div>
+
+      <section class="memories-timeline">
+        <p class="gold-label">OUR SPECIAL MOMENTS</p>
+        <p class="ar-trans">ترجمتها — كل تفصيلة حلوة حصلت بينا</p>
+        <h2>محطات حكايتنا ❤️</h2>
+        <p>كل تاريخ فيهم وراه حكاية عمرنا ما ننساها</p>
+
+        <div class="memory-item">
+          <strong>11/8/2026</strong>
+          <p>أول يوم شوفنا بعض 👀♥</p>
+        </div>
+        <div class="memory-item">
+          <strong>25/9/2026</strong>
+          <p>أول يوم اتكلمنا ❤🌷❤</p>
+        </div>
+        <div class="memory-item">
+          <strong>1/10/2026</strong>
+          <p>يوم اعترف لي نوجا 🥰❤❤🌷</p>
+        </div>
+        <div class="memory-item">
+          <strong>14/10/2026</strong>
+          <p>أول مكالمة بنا 🫂❤❤🌷</p>
+        </div>
+        <div class="memory-item">
+          <strong>8/11/2026</strong>
+          <p>أول مقابله لينا ❤❤🌷</p>
+        </div>
+        <div class="memory-item">
+          <strong>14/12/2026</strong>
+          <p>تاني مقابلة لينا ❤🥰💗</p>
+        </div>
+      </section>
+
+      <button type="button" class="main-button" onclick="openStory()">
+        🌷💕 افتحي حكايتنا يانوجا 💌
       </button>
-    </header>
+      <div class="scroll-note">A LITTLE SURPRISE FOR YOU ♡</div>
+      <p class="ar-trans">ترجمتها — حاجة بسيطة عملتها عشان تفرحك</p>
+    </section>
 
-    <!-- 1. COVER B -->
-    <section id="coverSection" class="section cover-section active">
-      <div class="cover-b-frame">
-        <img
-          src="https://i.postimg.cc/wjt4vc43/file-00000000b800820a9b05cbdc6886051b.png"
-          alt="Ahmed and Nigar Cover B"
-          class="cover-b-img"
+    <main id="story">
+      <!-- مشغل أغاني الحكاية -->
+      <section class="music-player-section" id="storyMusicPlayer">
+        <p class="gold-label">OUR STORY SOUNDTRACK</p>
+        <p class="ar-trans">ترجمتها — أغاني بتكمل إحساس الحكاية</p>
+        <h2>موسيقى حكايتنا 🎶</h2>
+
+        <div class="player-track-info">
+          <span class="player-badge" id="trackCounter">أغنية 1 من 16</span>
+          <div class="player-title" id="currentTrackTitle">يااجمل حلم ❤ حبك رزق _تامر عاشور</div>
+        </div>
+
+        <input
+          type="range"
+          id="playerSeekBar"
+          class="player-seek"
+          min="0"
+          max="100"
+          value="0"
+          step="0.1"
+          aria-label="التحكم في وقت الأغنية"
         />
-        <div class="cover-b-scrim"></div>
-        <div class="cover-b-content">
-          <div class="cover-lottie" id="heroLottie" aria-hidden="true"></div>
-          <p class="cover-tag">FOREVER &amp; ALWAYS • CAIRO TIME</p>
-          <h2 class="cover-heading">Ahmed <span>♥</span> Nigar</h2>
-          <p class="cover-sub">Together Forever — مساحة خاصة تجمع حكايتنا، صورنا، وأغانينا</p>
 
-          <!-- Live Relationship & Birthday Countdown -->
-          <div class="counters-grid">
-            <div class="counter-box">
-              <span class="counter-label">معاً منذ 11 أغسطس 2026</span>
-              <div class="counter-value" id="relCounter">-- يوم --:--:--</div>
-            </div>
-            <div class="counter-box">
-              <span class="counter-label">العد التنازلي لعيد ميلاد نوجا (14 ديسمبر)</span>
-              <div class="counter-value" id="bdayCounter">-- يوم --:--:--</div>
-            </div>
-          </div>
-
-          <div class="cover-actions">
-            <button type="button" class="btn-gold" data-jump="cardsSection">استكشف عالمنا</button>
-            <button type="button" class="btn-outline" id="giftRevealBtn">مفاجأة عيد الميلاد 🎁</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 2. CARDS D (Our Story / Gallery / Music) -->
-      <div id="cardsSection" class="cards-d-wrapper">
-        <div class="section-head">
-          <h3>بطاقات المحتوى</h3>
-          <p>اختر القسم الذي تريد فتحه الآن</p>
+        <div class="player-time-row">
+          <span id="playerCurrentTime">00:00</span>
+          <span id="playerDuration">00:00</span>
         </div>
 
-        <div class="cards-d-grid">
-          <article class="card-d" data-open="storySection">
-            <img src="https://i.postimg.cc/L51h5WP4/file-00000000f200820a8236c09f39058b22.png" alt="Our Story" loading="lazy" />
-            <div class="card-d-overlay"></div>
-            <div class="card-d-body">
-              <span class="card-d-kicker">01 • LETTER</span>
-              <h4>Our Story</h4>
-              <span class="card-d-cta">Read More <i class="fa-solid fa-arrow-left"></i></span>
-            </div>
-          </article>
-
-          <article class="card-d" data-open="gallerySection">
-            <img src="https://i.postimg.cc/8kJ4QB5y/file-00000000b0d0820ab388e0957786e0ef.png" alt="Gallery" loading="lazy" />
-            <div class="card-d-overlay"></div>
-            <div class="card-d-body">
-              <span class="card-d-kicker">02 • MEMORIES</span>
-              <h4>Gallery</h4>
-              <span class="card-d-cta">View Photos <i class="fa-solid fa-arrow-left"></i></span>
-            </div>
-          </article>
-
-          <article class="card-d" data-open="musicSection">
-            <img src="https://i.postimg.cc/BZLrYFGb/file-000000007634820abc9333029676947b.png" alt="Music" loading="lazy" />
-            <div class="card-d-overlay"></div>
-            <div class="card-d-body">
-              <span class="card-d-kicker">03 • PLAYLIST</span>
-              <h4>Music</h4>
-              <span class="card-d-cta">Listen Now <i class="fa-solid fa-arrow-left"></i></span>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- STORY SECTION -->
-    <section id="storySection" class="section glass-panel">
-      <div class="section-head">
-        <h3>رسالة قلبنا — Our Story</h3>
-        <p>كلمات تخرج من القلب وتبقى للأبد</p>
-      </div>
-      <div class="letter-box">
-        <p id="animatedLetter" class="letter-text"></p>
-        <div class="letter-footer">
-          <button type="button" class="btn-outline" id="replayLetterBtn">
-            <i class="fa-solid fa-rotate-right"></i> إعادة عرض الرسالة
+        <div class="player-controls">
+          <button type="button" id="prevTrackBtn" class="player-btn" onclick="prevTrack()" title="الأغنية السابقة">
+            ⏮ السابق
           </button>
-          <span class="signature">ومن أحمد ليكي بحبك ياحبيبت قلبي يانوجا والجاي احسن مع بعض ياروحي حمودي ♥</span>
+          <button type="button" id="playPauseBtn" class="player-btn player-btn-main" onclick="togglePlayPause()" title="تشغيل أو إيقاف">
+            ▶ تشغيل
+          </button>
+          <button type="button" id="nextTrackBtn" class="player-btn" onclick="nextTrack()" title="الأغنية التالية">
+            التالي ⏭
+          </button>
         </div>
-      </div>
-    </section>
 
-    <!-- 4. GALLERY A (Our Memories) -->
-    <section id="gallerySection" class="section glass-panel">
-      <div class="section-head">
-        <h3>معرض الصور والذكريات — Our Memories</h3>
-        <p>لحظات مختارة بإطار ذهبي دافئ</p>
-      </div>
-
-      <div class="gallery-a-line">
-        <figure class="polaroid tilt-left" data-caption="وردتنا الحمراء — بداية الحكاية">
-          <div class="pin"></div>
-          <img src="https://i.postimg.cc/L51h5WP4/file-00000000f200820a8236c09f39058b22.png" alt="Memory 1" loading="lazy" />
-          <figcaption>Our First Rose</figcaption>
-        </figure>
-
-        <figure class="polaroid tilt-center" data-caption="ذكرياتنا تحت سماء الغروب">
-          <div class="pin"></div>
-          <img src="https://i.postimg.cc/8kJ4QB5y/file-00000000b0d0820ab388e0957786e0ef.png" alt="Memory 2" loading="lazy" />
-          <figcaption>Golden Hour</figcaption>
-        </figure>
-
-        <figure class="polaroid tilt-right" data-caption="باقة حب لا تذبل">
-          <div class="pin"></div>
-          <img src="https://i.postimg.cc/BZLrYFGb/file-000000007634820abc9333029676947b.png" alt="Memory 3" loading="lazy" />
-          <figcaption>Eternal Bouquet</figcaption>
-        </figure>
-      </div>
-
-      <!-- Frost Wiping Heart Reveal -->
-      <div class="frost-card">
-        <h4>امسح الصقيع لتكشف القلب</h4>
-        <div class="frost-stage">
-          <div class="frost-secret">
-            <i class="fa-solid fa-heart"></i>
-            <span>Nigar ♥ Ahmed — Forever</span>
-          </div>
-          <canvas id="frostCanvas" width="420" height="180"></canvas>
-        </div>
-        <button type="button" class="btn-outline" id="resetFrostBtn">إعادة الصقيع</button>
-      </div>
-    </section>
-
-    <!-- 3. MUSIC PLAYER A -->
-    <section id="musicSection" class="section glass-panel">
-      <div class="section-head">
-        <h3>مشغل الموسيقى — Player A</h3>
-        <p>قائمة مختارة مع تلاشي صوتي ناعم</p>
-      </div>
-
-      <div class="player-a">
-        <div class="player-a-cover">
-          <img
-            id="playerCoverImg"
-            src="https://i.postimg.cc/SQMP7pWy/file-0000000087648210abb61924bbd281da.png"
-            alt="Music Player A Cover"
+        <div class="player-volume-row">
+          <button type="button" id="muteBtn" class="volume-icon-btn" onclick="toggleMute()" title="كتم أو تشغيل الصوت">
+            🔊
+          </button>
+          <input
+            type="range"
+            id="playerVolumeBar"
+            class="player-volume"
+            min="0"
+            max="1"
+            step="0.01"
+            value="0.85"
+            aria-label="تعلية وتوطية الصوت"
           />
+          <span id="volumePercent" class="volume-percent">85%</span>
         </div>
-        <div class="player-a-meta">
-          <h4 id="trackTitle">أنا لحبيبي — فيروز</h4>
-          <p id="trackArtist">Ahmed ♥ Nigar Playlist</p>
-          <div class="progress-wrap">
-            <span id="currentTime">0:00</span>
-            <input type="range" id="progressBar" min="0" max="100" value="0" />
-            <span id="durationTime">0:00</span>
+
+        <p id="playerStatusText" class="player-status" aria-live="polite"></p>
+        <audio id="storyAudio" preload="auto" playsinline></audio>
+      </section>
+
+      <section class="timer-section">
+        <p class="gold-label">EVERY SECOND MATTERS</p>
+        <p class="ar-trans">ترجمتها — كل ثانية بتعدي وإنتِ في بالي</p>
+        <h2>من أول مرة شوفتك فيها ❤️</h2>
+        <p>الوقت بيعدّي.. والذكرى ليها مكانها</p>
+
+        <div class="timer">
+          <div class="time-unit">
+            <strong id="days">0</strong>
+            <span>يوم</span>
           </div>
-          <div class="player-a-controls">
-            <button type="button" id="prevTrackBtn" class="icon-btn" title="السابق"><i class="fa-solid fa-backward-step"></i></button>
-            <button type="button" id="playPauseBtn" class="btn-gold play-main" title="تشغيل / إيقاف"><i class="fa-solid fa-play"></i></button>
-            <button type="button" id="nextTrackBtn" class="icon-btn" title="التالي"><i class="fa-solid fa-forward-step"></i></button>
-            <button type="button" id="shuffleBtn" class="icon-btn" title="عشوائي"><i class="fa-solid fa-shuffle"></i></button>
+          <div class="time-unit">
+            <strong id="hours">00</strong>
+            <span>ساعة</span>
+          </div>
+          <div class="time-unit">
+            <strong id="minutes">00</strong>
+            <span>دقيقة</span>
+          </div>
+          <div class="time-unit">
+            <strong id="seconds">00</strong>
+            <span>ثانية</span>
           </div>
         </div>
-      </div>
 
-      <ul class="playlist" id="playlistEl"></ul>
-      <audio id="audioEngine" preload="metadata"></audio>
-    </section>
+        <p class="timer-end">من يوم 11 أغسطس 2026.. بدأت حكايتنا 🌹</p>
+      </section>
 
-    <!-- FIREBASE MESSAGES & AUTOMATED VAULT TRACKING -->
-    <section id="vaultSection" class="section glass-panel">
-      <div class="section-head">
-        <h3>الرسائل والخزنة التلقائية</h3>
-        <p>مزامنة الرسائل وتتبع الزيارات اليومية (بتوقيت القاهرة)</p>
-      </div>
+      <!-- قسم عيد ميلاد نوجا -->
+      <section class="birthday-section" id="birthdaySection">
+        <p class="gold-label">COUNTING DOWN TO YOUR SPECIAL DAY</p>
+        <p class="ar-trans">ترجمتها — مستني يومك بفارغ الصبر</p>
+        <div class="birthday-rose">🎂🌹</div>
+        <h2>نوجا ❤️</h2>
+        <p>14 ديسمبر هذا اليوم ليس ككل الأيام إنه يومك يا نوجا</p>
+        <div class="birthday-date">14 . 12</div>
+        <p class="countdown-label" id="birthdayCountdownLabel">فاضل على يوم ميلادك</p>
 
-      <div class="vault-grid">
-        <div class="vault-card">
-          <h4>إرسال رسالة إلى نوجا</h4>
-          <form id="messageForm" class="message-form">
-            <input type="text" id="senderInput" placeholder="الاسم (مثال: أحمد / حمودي)" required />
-            <textarea id="messageInput" rows="3" placeholder="اكتب رسالتك هنا..." required></textarea>
-            <button type="submit" class="btn-gold">إرسال وحفظ</button>
-          </form>
-          <div id="messagesList" class="messages-list"></div>
+        <div class="timer birthday-timer">
+          <div class="time-unit">
+            <strong id="birthdayDays">0</strong>
+            <span>يوم</span>
+          </div>
+          <div class="time-unit">
+            <strong id="birthdayHours">00</strong>
+            <span>ساعة</span>
+          </div>
+          <div class="time-unit">
+            <strong id="birthdayMinutes">00</strong>
+            <span>دقيقة</span>
+          </div>
+          <div class="time-unit">
+            <strong id="birthdaySeconds">00</strong>
+            <span>ثانية</span>
+          </div>
         </div>
 
-        <div class="vault-card">
-          <h4>سجل الخزنة التلقائي</h4>
-          <div class="vault-stats">
-            <div class="stat-pill">
-              <span>زيارات اليوم</span>
-              <strong id="todayVisitsCount">0</strong>
-            </div>
-            <div class="stat-pill">
-              <span>إجمالي الفتح</span>
-              <strong id="totalUnlocksCount">0</strong>
-            </div>
-            <div class="stat-pill">
-              <span>الجهاز الحالي</span>
-              <strong id="deviceTag">—</strong>
+        <p class="timer-end">مستنيين اليوم اللي اتولدت فيه فرحتك ❤️</p>
+      </section>
+
+      <!-- مفاجأة عيد ميلاد نوجا -->
+      <section class="birthday-surprise" id="birthdaySurprise">
+        <div class="birthday-rose">🎂</div>
+        <div id="roseLottie" class="lottie-box" aria-hidden="true"></div>
+        <p class="gold-label">HAPPY BIRTHDAY MY LOVE</p>
+        <p class="ar-trans">ترجمتها — يا رب دايماً مبسوطة وضحكتك منورة الدنيا</p>
+        <h2>كل سنة وإنتِ أجمل حكاية يا نوجا ❤️</h2>
+
+        <div class="birthday-letter">
+          <p>كل سنة وانتي طيبة يا نوجا يا أجمل بنت وأحن قلب وأحلى حاجة في حياتي. ❤️🎂</p>
+
+          <p>النهارده يوم مميز جدًا بالنسبالي مش عشان عيد ميلادك وبس لكن عشان في يوم زي ده ربنا رزق الدنيا بيكي ورزقني أنا بإنسانة وجودها فرق معايا كتير. نفسي تعرفي إن فرحتك بتفرق معايا وإن ضحكتك من الحاجات اللي بتخليني مبسوط من قلبي وإن أمنية من أمنياتي أشوفك دايمًا أسعد واحدة في الدنيا. 🥹❤️</p>
+
+          <p>يا نوجا أنا مش بتمنى أكون معاكي في عيد ميلاد السنة دي وبس أنا بتمنى نفضل نحتفل سوا كل سنة ونكبر ونحقق أحلامنا جنب بعض. ونفسي السنة الجاية وإحنا بنحتفل بعيد ميلادك تكوني معايا بشكل أحلى ونكون حققنا خطوة كبيرة من حلمنا ونبقى مخطوبين بإذن الله وأبقى ببصلك وأنا عارف إن البنت اللي كنت بتمنّاها بقت رسميًا شريكة حياتي اللي نفسي أكمل معاها عمري. 💍❤️</p>
+
+          <p>وبصي للوقت اللي قدامك ده مش مجرد وقت لعيد ميلادك ده حكاية هتفضل مكملة كل ما سنة تخلص هيبدأ يمشي لسنة جديدة والسنة الجاية هتلاقي رسالة تانية مني مستنياكي ويمكن وقتها نكون بنقرأها وإحنا مخطوبين وبنضحك على الأيام اللي فاتت. والوقت عمره ما هيقف طول ما لسه قدامنا أحلام وذكريات وسنين نفسنا نعيشها سوا. ♾️❤️</p>
+
+          <p>عايزك في سنتك الجديدة تفرحي وتضحكي وتحققي كل اللي نفسك فيه ومهما الدنيا حصل فيها متنسيش إن في حد بيتمنى يشوفك بخير وبيفرح لفرحتك وبيحلم بيوم يكون فيه جنبك ويشاركك كل تفاصيل حياتك.</p>
+
+          <p>كل سنة وانتي حبيبتي ونوجا بتاعتي وكل سنة وانتي أجمل أعيادي ويا رب السنة الجاية أقولك كل سنة وانتي طيبة وأنا ماسك إيدك وبنبدأ مع بعض أجمل فصل في حكايتنا. 💍 بحبك يا نوجا واللي جاي لينا أجمل بإذن الله. ❤️❤️❤️</p>
+        </div>
+
+        <h2>🎁 هدايا مخصوص ليكي</h2>
+        <div class="birthday-gifts">
+          <button type="button" onclick="openBirthdayGift(1)">🎁 الهدية الأولى</button>
+          <button type="button" onclick="openBirthdayGift(2)">🎀 الهدية الثانية</button>
+          <button type="button" onclick="openBirthdayGift(3)">💝 الهدية الثالثة</button>
+        </div>
+        <div id="birthdayGiftMessage" class="gift-message"></div>
+      </section>
+
+      <!-- قسم عيد ميلاد أحمد -->
+      <section class="birthday-section ahmed-birthday-section" id="ahmedBirthdaySection">
+        <div class="birthday-rose">🎈✨</div>
+        <h2>يوم ميلادي</h2>
+        <p>يوم 10 يناير.</p>
+        <div class="birthday-date">10 . 01</div>
+        <p class="countdown-label" id="ahmedBirthdayCountdownLabel">فاضل على عيد ميلادي</p>
+
+        <div class="timer birthday-timer">
+          <div class="time-unit">
+            <strong id="ahmedBirthdayDays">0</strong>
+            <span>يوم</span>
+          </div>
+          <div class="time-unit">
+            <strong id="ahmedBirthdayHours">00</strong>
+            <span>ساعة</span>
+          </div>
+          <div class="time-unit">
+            <strong id="ahmedBirthdayMinutes">00</strong>
+            <span>دقيقة</span>
+          </div>
+          <div class="time-unit">
+            <strong id="ahmedBirthdaySeconds">00</strong>
+            <span>ثانية</span>
+          </div>
+        </div>
+
+        <p class="timer-end">10 يناير — ذكرياتي معاكِ يا نوجا ❤️</p>
+      </section>
+
+      <!-- مفاجأة عيد ميلاد أحمد -->
+      <section class="birthday-surprise ahmed-birthday-surprise" id="ahmedBirthdaySurprise">
+        <div class="birthday-rose">🎂🎈</div>
+        <p class="gold-label">HAPPY BIRTHDAY AHMED</p>
+        <p class="ar-trans">ترجمتها — أجمل يوم ميلاد بوجودك يا نوجا</p>
+        <h2>مع إن اليوم يومي وكده.. بس أحلى حاجة فيه وجودك يا نوجا ❤️</h2>
+
+        <div class="birthday-letter">
+          <p>بصي يا نوجا.. مع إن اليوم يومي وكده، بس بجد أكتر حاجة بتفرحني وبتكمل يومي إنك موجودة في حياتي ومعايا في كل خطوة. ❤️</p>
+
+          <p>الناس بتقولي كل سنة وإنت طيب النهارده، بس أنا شايف إن أكبر هدية جاتلي في سنتي الجديدة إنك جنبي وبتشاركيني فرحتي. وجودك بيخلي كل حاجة ليها طعم تاني. 🥹🌹</p>
+
+          <p>كل سنة وإحنا سوا، وكل سنة وأنا حاسس إنك أماني وفرحتي وحكايتي اللي نفسي تكمل لآخر العمر. بحبك يا نوجا. ❤️❤️</p>
+        </div>
+      </section>
+
+      <!-- قسم الرسائل المشتركة -->
+      <section class="shared-messages-section" id="sharedMessagesSection">
+        <p class="gold-label">OUR PERMANENT NOTES &amp; MESSAGES</p>
+        <p class="ar-trans">ترجمتها — أي كلمة هنكتبها هنا هتفضل ذكرى بينا</p>
+        <h2>رسائلنا الثابتة بيني وبينك 💌</h2>
+        <p class="shared-subtitle">أي كلمة بتتكتب هنا بتتحفظ على طول وبتظهر لينا إحنا الاتنين من أي جهاز</p>
+
+        <div class="message-composers">
+          <div class="composer-box ahmed-box">
+            <h3>مكاني ✍️</h3>
+            <p class="composer-hint">اكتب اللي في قلبك لنوجا</p>
+            <textarea id="ahmedMessageInput" rows="3" placeholder="اكتب رسالتك هنا يا أحمد..."></textarea>
+            <button type="button" class="send-msg-btn" onclick="saveMessage('Ahmed')">
+              حفظ رسالة أحمد ❤️
+            </button>
+          </div>
+
+          <div class="composer-box nigar-box">
+            <h3>مكان نوجا 🌸</h3>
+            <p class="composer-hint">اكتبي اللي حابة تسيبيه لأحمد</p>
+            <textarea id="nigarMessageInput" rows="3" placeholder="اكتبي رسالتك هنا يا نوجا..."></textarea>
+            <button type="button" class="send-msg-btn" onclick="saveMessage('Nigar')">
+              حفظ رسالة نوجا 💕
+            </button>
+          </div>
+        </div>
+
+        <p id="messageStatus" class="message-status" aria-live="polite"></p>
+
+        <div class="saved-messages-wall">
+          <h3>الرسائل المحفوظة</h3>
+          <div id="savedMessagesList" class="messages-list"></div>
+        </div>
+      </section>
+
+      <section class="letter-section">
+        <div class="divider">✦ ─── ♡ ─── ✦</div>
+        <p class="gold-label">A LETTER FROM AHMED</p>
+        <p class="ar-trans">ترجمتها — كلام مني ليكي </p>
+        <h2>حبيبتي نوجا.. ❤️</h2>
+
+        <p>
+          عارفة يا نوجا، يمكن مش كل مرة بعرف أقول كل اللي جوايا،
+          ويمكن ساعات الكلام ميكفيش يوصف إحساسي،
+          عشان كده حبيت أعملك المكان ده،
+          وأسيب فيه كلام يفضل معاكي.
+        </p>
+
+        <p>
+          من أول ما عرفتك، بقي فيه تفاصيل صغيرة بقت
+          ليها طعم مختلف. ضحكتك، كسوفك، طريقتك،
+          كلامك، وحتى أبسط لحظاتنا اللي بتفضل في بالي.
+        </p>
+
+        <p>
+          بحب إنك بقيتي جزء من يومي،
+          وإن فيه حد بحب أطمن عليه وأعرف أخباره،
+          وأشاركه تفاصيل يومي مهما كانت بسيطة.
+          وجودك بقى حاجة حلوة في حياتي.
+        </p>
+
+        <p>
+          أنا مش عايز أقولك إن كل الأيام هتكون سهلة،
+          لكن نفسي نفضل نختار نفهم بعض،
+          ونسمع بعض، ونحتوي بعض،
+          ونكون سند لبعض مهما الدنيا اتغيرت.
+        </p>
+
+        <p>
+          نفسي يكون لينا صور كتير،
+          وضحكات أكتر، وذكريات لما نفتكرها بعد سنين
+          نبتسم ونقول: فاكرة اليوم ده؟
+        </p>
+
+        <div class="quote">
+          <span>❝</span>
+          <h2>إنتِ مش مجرد شخص في حياتي..</h2>
+          <p>إنتِ حكاية نفسي أعيش تفاصيلها يوم ورا يوم.</p>
+          <span>❞</span>
+        </div>
+
+        <p>
+          ولو في يوم حسيتي إن الكلام الحلو قل،
+          افتكري إن فيه أحمد حب يعملك موقع كامل،
+          بس عشان يشوف ابتسامتك وإنتِ بتفتحيه.
+        </p>
+
+        <div class="divider">♡ ♡ ♡</div>
+        <h2>بحبك يا نوجا 🌹</h2>
+        <p class="signature">من أحمد.. بكل الحب والحنية.</p>
+      </section>
+
+      <section class="gallery-section">
+        <p class="gold-label">OUR MEMORIES</p>
+        <p class="ar-trans">ترجمتها — صورنا وذكرياتنا اللي بتفرحني</p>
+        <h2>عالمنا الصغير 📸</h2>
+        <p>كل واحد فينا ليه صورة.. والاتنين ليهم حكاية</p>
+
+        <div class="gallery">
+          <div class="photo-frame">
+            <img src="https://i.postimg.cc/tCnHDYps/IMG-20261013-022311-709.jpg" alt="Ahmed" />
+            <div class="photo-caption">
+              <h3>Ahmed ❤️</h3>
+              <p>صاحب الحكاية</p>
             </div>
           </div>
-          <ul id="vaultLogList" class="vault-log"></ul>
-        </div>
-      </div>
-    </section>
-  </main>
 
-  <!-- Lightbox Modal -->
-  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true">
-    <button type="button" id="closeLightbox" class="lightbox-close" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
-    <img id="lightboxImg" src="" alt="Preview" />
-    <p id="lightboxCaption"></p>
+          <div class="photo-frame">
+            <img src="https://i.postimg.cc/yYLShp6x/IMG-20261013-021315-691.jpg" alt="Nigar" />
+            <div class="photo-caption">
+              <h3>Nigar 🌸</h3>
+              <p>نوجا أجمل تفاصيل الحكاية</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="promise-section">
+        <div class="rose">🌹</div>
+        <p class="gold-label">A PROMISE FROM MY HEART</p>
+        <p class="ar-trans">ترجمتها — كلمتي ليكي وهفضل قدها</p>
+        <h2>حاجة نفسي تفضل بينا</h2>
+        <p>
+          إننا نفضل على طبيعتنا،
+          نضحك من قلبنا،
+          ونحكي لبعض من غير خوف،
+          ونحافظ على الاحترام والاهتمام،
+          ونفتكر دايمًا إننا في نفس الفريق.
+        </p>
+        <div class="divider">✧ ♡ ✧</div>
+      </section>
+
+      <section class="final-section">
+        <div class="big-heart">❤️</div>
+        <div id="heartLottie" class="lottie-box lottie-box--heart" aria-hidden="true"></div>
+        <p class="gold-label">TO MY FAVORITE PERSON</p>
+        <p class="ar-trans">ترجمتها — إنتِ أحلى حاجة حصلتلي</p>
+        <h2>إلى نوجا..</h2>
+        <p>
+          لو رجع بيا الزمن لأول يوم،
+          كنت هحب أعيش اللحظة دي تاني،
+          وأبدأ معاكي حكاية جديدة.
+        </p>
+        <h2 class="final-title">لسه أجمل حكاياتنا قدامنا</h2>
+        <div class="divider">♡ ───── ♡</div>
+        <h2>AHMED <span>♥</span> NIGAR</h2>
+        <p class="signature">Made with love, just for you.</p>
+        <p class="ar-trans">  —ك</p>
+        <p class="date-end">11 . 08 . 2026</p>
+      </section>
+    </main>
+
+    <footer>ONE STORY • TWO HEARTS • MANY MEMORIES ❤️</footer>
   </div>
 
-  <!-- Gift Modal -->
-  <div id="giftModal" class="lightbox hidden" role="dialog" aria-modal="true">
-    <div class="gift-box">
-      <button type="button" id="closeGift" class="lightbox-close" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
-      <i class="fa-solid fa-gift gift-icon"></i>
-      <h3>مفاجأة 14 ديسمبر لنوجا</h3>
-      <p>كل عام وأنتِ أجمل ما في حياتي يا نوجا. وجودك لحاله عيد، والجاي أحلى بينا بإذن الله.</p>
-    </div>
-  </div>
+  <!-- Firebase Realtime Database SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lottie-web@5/build/player/lottie.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 
-  <!-- Firebase SDK (compat for easy drop-in config) -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js" defer></script>
-  <script src="script.js" defer></script>
+  <script src="script.js"></script>
 </body>
 </html>
