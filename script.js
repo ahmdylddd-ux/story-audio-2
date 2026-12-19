@@ -3741,12 +3741,25 @@ if (document.readyState === "loading") {
 (function () {
   let bloomStarted = false;
   let rafId = null;
+  let cleanupThree = null;
+  let autoEnterTimer = null;
+
+  const HEART_SVG_D =
+    "M300 490 C300 490 70 340 70 205 C70 120 135 70 205 70 C252 70 284 98 300 132 C316 98 348 70 395 70 C465 70 530 120 530 205 C530 340 300 490 300 490 Z";
 
   function closeRoseOverlay() {
     const overlay = document.getElementById("roseBloomOverlay");
+    if (autoEnterTimer !== null) {
+      clearTimeout(autoEnterTimer);
+      autoEnterTimer = null;
+    }
     if (rafId !== null) {
       cancelAnimationFrame(rafId);
       rafId = null;
+    }
+    if (typeof cleanupThree === "function") {
+      cleanupThree();
+      cleanupThree = null;
     }
     if (overlay) {
       overlay.classList.add("is-closing");
@@ -3757,156 +3770,217 @@ if (document.readyState === "loading") {
     }
   }
 
-  // توليد نقاط وردة + ساق + ورق بمعادلات قطبية ناعمة
-  function buildRoseParticles(cx, cy, scale) {
-    const pts = [];
-
-    // 1. بتلات الوردة (أحمر + عنابي + لمعة وردية)
-    const totalRosePts = 2600;
-    for (let i = 0; i < totalRosePts; i++) {
-      const u = Math.random();
-      const v = Math.random();
-      const theta = u * Math.PI * 10;
-      const r = Math.pow(v, 0.55) * scale;
-
-      const petalWave = 0.72 + 0.28 * Math.cos(theta * 2.5 - v * 4.2);
-      const x = cx + Math.cos(theta) * r * petalWave * 1.15;
-      const y = cy - scale * 0.22 + Math.sin(theta) * r * petalWave * 0.78 - (1 - v) * scale * 0.35;
-
-      const depth = (Math.sin(theta * 1.5) * 0.5 + 0.5);
-      const red = Math.round(135 + depth * 115);
-      const green = Math.round(8 + depth * 28);
-      const blue = Math.round(25 + depth * 45);
-
-      pts.push({
-        x,
-        y,
-        tx: x,
-        ty: y,
-        sx: cx + (Math.random() - 0.5) * scale * 2.4,
-        sy: cy + (Math.random() - 0.5) * scale * 2.4,
-        size: 0.9 + Math.random() * 1.8,
-        color: `rgba(${red},${green},${blue},${0.55 + Math.random() * 0.45})`,
-        delay: Math.random() * 0.35
-      });
-    }
-
-    // 2. الساق الأخضر
-    const stemLen = scale * 1.38;
-    for (let i = 0; i < 420; i++) {
-      const t = Math.random();
-      const y = cy + scale * 0.25 + t * stemLen;
-      const curve = Math.sin(t * Math.PI) * scale * 0.06;
-      const x = cx + curve + (Math.random() - 0.5) * (scale * 0.075);
-
-      pts.push({
-        x,
-        y,
-        tx: x,
-        ty: y,
-        sx: cx + (Math.random() - 0.5) * scale * 1.4,
-        sy: y + (Math.random() - 0.5) * 120,
-        size: 0.9 + Math.random() * 1.5,
-        color: `rgba(${25 + Math.floor(Math.random() * 40)},${155 + Math.floor(Math.random() * 90)},${55 + Math.floor(Math.random() * 45)},${0.6 + Math.random() * 0.4})`,
-        delay: 0.25 + t * 0.35
-      });
-    }
-
-    // 3. ورقتان خضراء على الجنبين
-    const leafCenters = [
-      { lx: cx - scale * 0.36, ly: cy + scale * 0.92, ang: -0.52, dir: -1 },
-      { lx: cx + scale * 0.36, ly: cy + scale * 0.72, ang: 0.48, dir: 1 }
-    ];
-
-    leafCenters.forEach((leaf, lIdx) => {
-      for (let i = 0; i < 360; i++) {
-        const u = Math.random();
-        const v = (Math.random() - 0.5) * 2;
-        const len = u * scale * 0.55;
-        const wid = Math.sin(u * Math.PI) * scale * 0.17 * v;
-
-        const cosA = Math.cos(leaf.ang);
-        const sinA = Math.sin(leaf.ang);
-        const px = leaf.lx + (len * cosA - wid * sinA);
-        const py = leaf.ly + (len * sinA + wid * cosA);
-
-        pts.push({
-          x: px,
-          y: py,
-          tx: px,
-          ty: py,
-          sx: cx + leaf.dir * scale * 1.3,
-          sy: py + (Math.random() - 0.5) * 90,
-          size: 0.9 + Math.random() * 1.6,
-          color: `rgba(${30 + Math.floor(Math.random() * 45)},${165 + Math.floor(Math.random() * 85)},${65 + Math.floor(Math.random() * 45)},${0.6 + Math.random() * 0.4})`,
-          delay: 0.45 + lIdx * 0.12 + Math.random() * 0.25
-        });
-      }
-    });
-
-    return pts;
+  function createSoftDotTexture() {
+    const c = document.createElement("canvas");
+    c.width = 32;
+    c.height = 32;
+    const ctx = c.getContext("2d");
+    const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    g.addColorStop(0, "rgba(255,225,240,1)");
+    g.addColorStop(0.35, "rgba(255,120,185,0.85)");
+    g.addColorStop(1, "rgba(255,60,140,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 32, 32);
+    return new THREE.CanvasTexture(c);
   }
 
-  function startParticleRose(canvas) {
-    if (!canvas) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const width = canvas.clientWidth || 360;
-    const height = canvas.clientHeight || 420;
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-
-    const ctx = canvas.getContext("2d");
-    const cx = width * 0.5;
-    const cy = height * 0.36;
-    const scale = Math.min(width, height) * 0.42;
-
-    const particles = buildRoseParticles(cx, cy, scale);
-    const startTime = performance.now();
-
-    function draw(now) {
-      const elapsed = (now - startTime) / 1000;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, width, height);
-
-      // توهج أحمر خفيف ورا الوردة
-      const bgGlow = ctx.createRadialGradient(cx, cy, 10, cx, cy, scale * 1.35);
-      bgGlow.addColorStop(0, "rgba(210, 20, 60, 0.22)");
-      bgGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = bgGlow;
-      ctx.fillRect(0, 0, width, height);
-
-      // رسم الجزيئات وهي بتتجمع في شكل الوردة
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        const t = Math.max(0, Math.min(1, (elapsed - p.delay) / 1.8));
-        const ease = 1 - Math.pow(1 - t, 3);
-
-        const breath = Math.sin(elapsed * 2.2 + i * 0.05) * 1.4;
-        const x = p.sx + (p.tx - p.sx) * ease + breath * 0.35;
-        const y = p.sy + (p.ty - p.sy) * ease + breath * 0.35;
-
-        ctx.fillStyle = p.color;
-        ctx.fillRect(x, y, p.size, p.size);
-      }
-
-      // قوس ضوء أخضر ناعم يلف حوالين الساق (زي الصورة التانية)
-      const sweep = Math.min(1, Math.max(0, (elapsed - 1.3) / 1.8));
-      if (sweep > 0) {
-        ctx.save();
-        ctx.strokeStyle = "rgba(95, 255, 135, 0.72)";
-        ctx.lineWidth = 2.2;
-        ctx.shadowColor = "rgba(95, 255, 135, 0.9)";
-        ctx.shadowBlur = 12;
-        ctx.beginPath();
-        ctx.arc(cx, cy + scale * 0.95, scale * 0.44, Math.PI * 0.85, Math.PI * 0.85 + Math.PI * 1.35 * sweep);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      rafId = requestAnimationFrame(draw);
+  function startThreeHeartParticles(canvas, onFinished) {
+    if (!canvas || typeof THREE === "undefined") {
+      if (typeof onFinished === "function") onFinished();
+      return;
     }
 
-    rafId = requestAnimationFrame(draw);
+    const width = Math.max(canvas.clientWidth || window.innerWidth || 360, 300);
+    const height = Math.max(canvas.clientHeight || 420, 300);
+
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      alpha: true,
+      antialias: true
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height, false);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(48, width / height, 1, 3000);
+    camera.position.set(0, 0, 680);
+
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    const path = document.createElementNS(svgNS, "path");
+    path.setAttribute("d", HEART_SVG_D);
+    svg.appendChild(path);
+
+    const totalLength = path.getTotalLength();
+    const vertices = [];
+    const step = Math.max(0.8, totalLength / 4200);
+
+    for (let i = 0; i < totalLength; i += step) {
+      const pt = path.getPointAtLength(i);
+      const vector = new THREE.Vector3(pt.x - 300, -(pt.y - 280), 0);
+      vector.x += (Math.random() - 0.5) * 34;
+      vector.y += (Math.random() - 0.5) * 34;
+      vector.z += (Math.random() - 0.5) * 78;
+      vertices.push(vector);
+    }
+
+    const count = vertices.length;
+    const currentPositions = new Float32Array(count * 3);
+    const targetPositions = new Float32Array(count * 3);
+    const scatterPositions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+
+    const startOrigin = { x: 600 / 2 - 300, y: -(552 / 2 - 280), z: 0 };
+
+    for (let i = 0; i < count; i++) {
+      const v = vertices[i];
+      const idx = i * 3;
+      targetPositions[idx] = v.x;
+      targetPositions[idx + 1] = v.y;
+      targetPositions[idx + 2] = v.z;
+
+      currentPositions[idx] = startOrigin.x + (Math.random() - 0.5) * 140;
+      currentPositions[idx + 1] = startOrigin.y + (Math.random() - 0.5) * 140;
+      currentPositions[idx + 2] = (Math.random() - 0.5) * 260;
+
+      // اتجاه التطاير وقت إزالة القلب
+      const outAngle = Math.random() * Math.PI * 2;
+      const outDist = 260 + Math.random() * 480;
+      scatterPositions[idx] = v.x + Math.cos(outAngle) * outDist;
+      scatterPositions[idx + 1] = v.y + Math.sin(outAngle) * outDist + (Math.random() - 0.5) * 180;
+      scatterPositions[idx + 2] = v.z + (Math.random() - 0.5) * 520;
+
+      const mix = Math.random();
+      colors[idx] = 0.95 + mix * 0.05;
+      colors[idx + 1] = 0.35 + mix * 0.42;
+      colors[idx + 2] = 0.62 + mix * 0.32;
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(currentPositions, 3));
+    geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+
+    const texture = createSoftDotTexture();
+    const material = new THREE.PointsMaterial({
+      size: 7.5,
+      map: texture,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+
+    const points = new THREE.Points(geometry, material);
+    scene.add(points);
+
+    const animState = {
+      assemble: 0, // 0 -> 1 اكتمال القلب
+      dissolve: 0  // 0 -> 1 تفكك وإزالة القلب
+    };
+
+    const startPosCopy = new Float32Array(currentPositions);
+    const delays = new Float32Array(count);
+    const durations = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      delays[i] = Math.min(2.2, i * 0.002 * 0.35);
+      durations[i] = 2 + Math.random() * 2.5;
+    }
+
+    let masterTl = null;
+    if (typeof gsap !== "undefined") {
+      masterTl = gsap.timeline({
+        onComplete: () => {
+          if (typeof onFinished === "function") onFinished();
+        }
+      });
+
+      // 1) اكتمال القلب
+      masterTl.to(animState, {
+        assemble: 1,
+        duration: 4.6,
+        ease: "power2.inOut"
+      });
+
+      // 2) زاوية يمين
+      masterTl.to(points.rotation, {
+        y: 0.55,
+        duration: 0.95,
+        ease: "sine.inOut"
+      });
+
+      // 3) زاوية شمال
+      masterTl.to(points.rotation, {
+        y: -0.55,
+        duration: 1.45,
+        ease: "sine.inOut"
+      });
+
+      // رجوع خفيف للواجهة قبل التفكك
+      masterTl.to(points.rotation, {
+        y: 0,
+        duration: 0.55,
+        ease: "power2.out"
+      });
+
+      // 4) يتشال (يتفكك ويختفي)
+      masterTl.to(animState, {
+        dissolve: 1,
+        duration: 1.6,
+        ease: "power3.in"
+      });
+      masterTl.to(material, {
+        opacity: 0,
+        duration: 0.9,
+        ease: "power2.in"
+      }, "-=0.9");
+    } else {
+      autoEnterTimer = setTimeout(() => {
+        if (typeof onFinished === "function") onFinished();
+      }, 6500);
+    }
+
+    const clockStart = performance.now();
+    function renderLoop(now) {
+      const elapsed = (now - clockStart) / 1000;
+      const posAttr = geometry.getAttribute("position");
+      const arr = posAttr.array;
+
+      for (let i = 0; i < count; i++) {
+        const localT = Math.max(0, Math.min(1, (animState.assemble * 4.6 - delays[i]) / durations[i]));
+        const easeIn = localT < 0.5 ? 2 * localT * localT : 1 - Math.pow(-2 * localT + 2, 2) / 2;
+
+        const idx = i * 3;
+        let x = startPosCopy[idx] + (targetPositions[idx] - startPosCopy[idx]) * easeIn;
+        let y = startPosCopy[idx + 1] + (targetPositions[idx + 1] - startPosCopy[idx + 1]) * easeIn;
+        let z = startPosCopy[idx + 2] + (targetPositions[idx + 2] - startPosCopy[idx + 2]) * easeIn;
+
+        if (animState.dissolve > 0) {
+          const d = animState.dissolve;
+          x += (scatterPositions[idx] - targetPositions[idx]) * d;
+          y += (scatterPositions[idx + 1] - targetPositions[idx + 1]) * d;
+          z += (scatterPositions[idx + 2] - targetPositions[idx + 2]) * d;
+        }
+
+        arr[idx] = x;
+        arr[idx + 1] = y;
+        arr[idx + 2] = z;
+      }
+      posAttr.needsUpdate = true;
+
+      points.position.y = Math.sin(elapsed * 1.4) * 5 * (1 - animState.dissolve);
+      renderer.render(scene, camera);
+      rafId = requestAnimationFrame(renderLoop);
+    }
+    rafId = requestAnimationFrame(renderLoop);
+
+    cleanupThree = () => {
+      if (masterTl) masterTl.kill();
+      geometry.dispose();
+      material.dispose();
+      texture.dispose();
+      renderer.dispose();
+    };
   }
 
   function showNamesAndButton() {
@@ -3947,7 +4021,9 @@ if (document.readyState === "loading") {
       enterBtn.addEventListener("click", closeRoseOverlay, { once: true });
     }
 
-    startParticleRose(canvas);
+    startThreeHeartParticles(canvas, () => {
+      closeRoseOverlay();
+    });
     showNamesAndButton();
   };
 })();
