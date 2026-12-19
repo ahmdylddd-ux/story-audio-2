@@ -92,6 +92,18 @@ let exitLoggedForCurrentLeave = false;
 let disconnectHookedSessionId = "";
 let previousVisitCapturedForSession = false;
 
+function setStoryUnlockedState(unlocked) {
+  storyUnlockedByReading = Boolean(unlocked);
+  if (document.documentElement) {
+    document.documentElement.classList.toggle("story-unlocked", storyUnlockedByReading);
+    document.documentElement.style.overflow = storyUnlockedByReading ? "" : "hidden";
+  }
+  if (document.body) {
+    document.body.classList.toggle("story-unlocked", storyUnlockedByReading);
+    document.body.style.overflow = storyUnlockedByReading ? "" : "hidden";
+  }
+}
+
 function loadVaultTimeScale() {
   try {
     const raw = localStorage.getItem(LOCAL_TIME_SCALE_KEY);
@@ -1080,13 +1092,7 @@ function syncStoryVisibilityBeforeEntry() {
   const website = document.querySelector(".website");
 
   if (!storyUnlockedByReading) {
-    if (document.body) {
-      document.body.classList.remove("story-unlocked");
-      document.body.style.overflow = "hidden";
-    }
-    if (document.documentElement) {
-      document.documentElement.style.overflow = "hidden";
-    }
+    setStoryUnlockedState(false);
     if (website) {
       website.style.display = "none";
       website.style.visibility = "hidden";
@@ -1157,14 +1163,7 @@ function skipWelcomeAndEnterStory() {
   logVaultStep("skipped_welcome");
   logVaultStep("entered_story");
 
-  storyUnlockedByReading = true;
-  if (document.body) {
-    document.body.classList.add("story-unlocked");
-    document.body.style.overflow = "";
-  }
-  if (document.documentElement) {
-    document.documentElement.style.overflow = "";
-  }
+  setStoryUnlockedState(true);
 
   const welcome = document.getElementById("welcomeNoteScreen");
   if (!welcome) {
@@ -1504,7 +1503,7 @@ function startWelcomeWordByWordTyping(forceRestart = false) {
   if (!container) return;
   if (welcomeTypingStarted && !forceRestart) return;
 
-  storyUnlockedByReading = false;
+  setStoryUnlockedState(false);
   syncStoryVisibilityBeforeEntry();
   welcomeTypingStarted = true;
   welcomeTypingCompleted = false;
@@ -2372,13 +2371,7 @@ function openStory() {
     return;
   }
 
-  if (document.body) {
-    document.body.classList.add("story-unlocked");
-    document.body.style.overflow = "";
-  }
-  if (document.documentElement) {
-    document.documentElement.style.overflow = "";
-  }
+  setStoryUnlockedState(true);
 
   const website = document.querySelector(".website");
   if (website) {
@@ -2435,14 +2428,7 @@ function enterOurStory() {
 
   stopSmoothWelcomeScroll();
   logVaultStep("entered_story");
-  storyUnlockedByReading = true;
-  if (document.body) {
-    document.body.classList.add("story-unlocked");
-    document.body.style.overflow = "";
-  }
-  if (document.documentElement) {
-    document.documentElement.style.overflow = "";
-  }
+  setStoryUnlockedState(true);
 
   const welcome = document.getElementById("welcomeNoteScreen");
   if (!welcome) {
