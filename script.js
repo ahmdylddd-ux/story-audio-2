@@ -3665,3 +3665,73 @@ if (document.readyState === "loading") {
 } else {
   initNigarGsapMotion();
 }
+function initAhmedNigarLottie() {
+  if (typeof lottie === "undefined") return;
+
+  const heartContainer = document.getElementById("heartLottie");
+  if (heartContainer && !heartContainer.dataset.lottieLoaded) {
+    heartContainer.dataset.lottieLoaded = "1";
+    const heartAnim = lottie.loadAnimation({
+      container: heartContainer,
+      renderer: "svg",
+      loop: true,
+      autoplay: true,
+      path: "ahmed-nigar-heart.json"
+    });
+    heartAnim.addEventListener("data_failed", () => {
+      heartContainer.style.display = "none";
+    });
+  }
+
+  const roseContainer = document.getElementById("roseLottie");
+  if (roseContainer && !roseContainer.dataset.lottieLoaded) {
+    roseContainer.dataset.lottieLoaded = "1";
+    const roseAnim = lottie.loadAnimation({
+      container: roseContainer,
+      renderer: "svg",
+      loop: false,
+      autoplay: false,
+      path: "ahmed-nigar-rose.json"
+    });
+    roseAnim.addEventListener("data_failed", () => {
+      roseContainer.style.display = "none";
+    });
+
+    const surpriseSection = document.getElementById("birthdaySurprise");
+    let rosePlayed = false;
+    const playRoseOnce = () => {
+      if (rosePlayed) return;
+      rosePlayed = true;
+      roseAnim.goToAndPlay(0, true);
+    };
+
+    if ("IntersectionObserver" in window && surpriseSection) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              playRoseOnce();
+              observer.disconnect();
+            }
+          });
+        },
+        { threshold: 0.25 }
+      );
+      observer.observe(surpriseSection);
+    }
+
+    if (typeof window.openBirthdayGift === "function") {
+      const originalGiftFn = window.openBirthdayGift;
+      window.openBirthdayGift = function (...args) {
+        playRoseOnce();
+        return originalGiftFn.apply(this, args);
+      };
+    }
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initAhmedNigarLottie, { once: true });
+} else {
+  initAhmedNigarLottie();
+}
