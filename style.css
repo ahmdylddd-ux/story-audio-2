@@ -1147,13 +1147,9 @@ footer {
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
   overscroll-behavior: contain;
-  scroll-behavior: smooth;
+  pointer-events: auto;
   background:
     radial-gradient(circle at 50% 8%, #3c0815 0%, #1c030a 58%, #0d0104 100%);
-  transform: translateZ(0);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  contain: layout style paint;
 }
 
 .welcome-note {
@@ -1178,11 +1174,9 @@ footer {
   justify-content: flex-start;
   gap: 8px;
   position: relative;
-  overflow: hidden;
+  overflow: visible;
   touch-action: pan-y;
-  transform: translateZ(0);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+  pointer-events: auto;
   transition: box-shadow 0.35s ease, border-color 0.35s ease;
   animation: noteAppear 0.9s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -1197,8 +1191,6 @@ footer {
   mix-blend-mode: screen;
   pointer-events: none;
   z-index: 1;
-  transform: translateZ(0);
-  backface-visibility: hidden;
 }
 
 .welcome-petals-layer {
@@ -1207,7 +1199,6 @@ footer {
   overflow: hidden;
   pointer-events: none;
   z-index: 2;
-  transform: translateZ(0);
 }
 
 .welcome-petal-img {
@@ -1216,8 +1207,6 @@ footer {
   user-select: none;
   filter: drop-shadow(0 6px 10px rgba(45, 5, 14, 0.22));
   animation: welcomePetalFloat 9s ease-in-out infinite;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
 }
 
 .welcome-petal-1 { top: -8px; right: 10px; width: 58px; transform: rotate(-18deg); opacity: 0.9; animation-delay: 0s; }
@@ -1235,6 +1224,7 @@ footer {
   position: relative;
   z-index: 3;
   width: 100%;
+  pointer-events: auto;
 }
 
 .note-decoration {
@@ -1289,6 +1279,7 @@ footer {
   position: relative;
   margin-top: 18px;
   padding-top: 10px;
+  pointer-events: auto;
 }
 
 .welcome-rose-hero {
@@ -1329,13 +1320,11 @@ footer {
     0 0 24px rgba(212, 162, 76, 0.18) inset;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
   text-align: center;
-  overflow: hidden;
+  overflow: visible;
   touch-action: pan-y;
+  pointer-events: auto;
   overflow-wrap: break-word;
   word-break: break-word;
-  transform: translateZ(0);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
 }
 
 .typed-word {
@@ -1359,6 +1348,7 @@ footer {
   width: 100%;
   margin-top: 6px;
   opacity: 0.45;
+  pointer-events: auto;
   transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -1416,6 +1406,7 @@ footer {
   font-family: 'Cairo', sans-serif;
   font-size: 12.5px;
   line-height: 1.75;
+  pointer-events: auto;
   box-shadow: 0 10px 22px rgba(28, 3, 9, 0.25);
 }
 
