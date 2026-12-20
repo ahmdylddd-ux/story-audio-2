@@ -96,11 +96,21 @@ function setStoryUnlockedState(unlocked) {
   storyUnlockedByReading = Boolean(unlocked);
   if (document.documentElement) {
     document.documentElement.classList.toggle("story-unlocked", storyUnlockedByReading);
+    document.documentElement.classList.toggle("locked-mode", !storyUnlockedByReading);
     document.documentElement.style.overflow = storyUnlockedByReading ? "" : "hidden";
+    document.documentElement.style.overflowX = "hidden";
+    document.documentElement.style.overflowY = storyUnlockedByReading ? "auto" : "hidden";
+    document.documentElement.style.height = storyUnlockedByReading ? "auto" : "100%";
   }
   if (document.body) {
     document.body.classList.toggle("story-unlocked", storyUnlockedByReading);
+    document.body.classList.toggle("locked-mode", !storyUnlockedByReading);
     document.body.style.overflow = storyUnlockedByReading ? "" : "hidden";
+    document.body.style.overflowX = "hidden";
+    document.body.style.overflowY = storyUnlockedByReading ? "auto" : "hidden";
+    document.body.style.position = storyUnlockedByReading ? "static" : "";
+    document.body.style.height = storyUnlockedByReading ? "auto" : "100%";
+    document.body.style.touchAction = storyUnlockedByReading ? "pan-y pinch-zoom" : "pan-y";
   }
 }
 
@@ -474,7 +484,6 @@ function registerVisitAndGetPrevious(meta, nowMs, sid) {
       } else {
         visitRef
           .update({
-            sessionId: sid,
             lastActiveAt: nowMs,
             lastActiveLabel: nowLabel
           })
@@ -1172,6 +1181,7 @@ function skipWelcomeAndEnterStory() {
   }
 
   welcome.style.opacity = "0";
+  welcome.style.pointerEvents = "none";
   welcome.style.transition = "opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1)";
 
   setTimeout(() => {
@@ -1219,7 +1229,6 @@ function initWelcomeNoteBackground() {
     document.head.appendChild(styleEl);
   }
 
-  // لا يغطي على التصميم العنابي والذهبي الجديد بالصور الأربعة في index.html و style.css
   styleEl.textContent = `
     #welcomeTypedText .red-heart-emoji,
     .red-heart-emoji {
@@ -1936,7 +1945,6 @@ let seekTouchStartX = 0;
 let seekTouchStartY = 0;
 let isVerticalScrollGesture = false;
 
-// مؤقتات ومتتبعات انتقال الأغاني لتفادي تعليق الموبايل أو التأخير
 let autoAdvanceTimerId = null;
 let autoAdvanceWatchdogId = null;
 let trackLoadToken = 0;
@@ -2424,11 +2432,20 @@ function openStory() {
 
   setStoryUnlockedState(true);
 
+  const welcome = document.getElementById("welcomeNoteScreen");
+  if (welcome) {
+    welcome.style.display = "none";
+    welcome.style.pointerEvents = "none";
+  }
+
   const website = document.querySelector(".website");
   if (website) {
     website.style.display = "block";
     website.style.visibility = "visible";
     website.style.opacity = "1";
+    website.style.overflow = "visible";
+    website.style.height = "auto";
+    website.style.position = "static";
   }
 
   const story = document.getElementById("story");
@@ -2440,6 +2457,9 @@ function openStory() {
     story.style.display = "block";
     story.style.visibility = "visible";
     story.style.opacity = "1";
+    story.style.overflow = "visible";
+    story.style.height = "auto";
+    story.style.position = "static";
   }
 
   if (button) button.innerText = "حكايتنا اتفتحت ❤️";
@@ -2461,9 +2481,9 @@ function openStory() {
   }
 
   setTimeout(() => {
-    if (story) story.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.scrollTo({ top: 0, behavior: "auto" });
     updateCurrentScrollMetrics();
-  }, 150);
+  }, 100);
 }
 
 function enterOurStory() {
@@ -2488,6 +2508,7 @@ function enterOurStory() {
   }
 
   welcome.style.opacity = "0";
+  welcome.style.pointerEvents = "none";
   welcome.style.transition = "opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1)";
 
   setTimeout(() => {
