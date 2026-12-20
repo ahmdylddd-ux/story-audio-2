@@ -156,7 +156,6 @@ function saveVaultMaxSecCap(capVal) {
   return clean;
 }
 
-// يضبط أي مدة زمنية: يطبق المعامل (مثل 0.4 لتحويل 20 إلى 8) ثم يهدّي الأرقام العالية (مثل 20 أو 23) تحت السقف (مثل 10 أو 8 أو 7)
 function normalizeVaultDurationSec(secVal) {
   const baseSec = Math.max(0, Math.round(Number(secVal) || 0));
   if (baseSec === 0) return 0;
@@ -708,7 +707,6 @@ function flushActiveDurations(nowMs = Date.now()) {
   }
 }
 
-// تصفير وإزالة جلسات/رسائل متابعة أحمد كل ساعة لتجنب الزحمة (بدون مسح الرسائل الدائمة)
 function checkAndRunHourlyOwnerCleanup(forceNow = false) {
   try {
     if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) return;
@@ -1172,12 +1170,12 @@ function skipWelcomeAndEnterStory() {
   }
 
   welcome.style.opacity = "0";
-  welcome.style.transition = "opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1)";
+  welcome.style.transition = "opacity 0.35s ease";
 
   setTimeout(() => {
     welcome.style.display = "none";
     openStory();
-  }, 550);
+  }, 350);
 }
 
 function updateEnterButtonLabel() {
@@ -1219,8 +1217,31 @@ function initWelcomeNoteBackground() {
     document.head.appendChild(styleEl);
   }
 
-  // لا يغطي على التصميم العنابي والذهبي الجديد بالصور الأربعة في index.html و style.css
   styleEl.textContent = `
+    #welcomeNoteScreen,
+    #welcomeNoteScreen .welcome-note,
+    #welcomeTypedText {
+      font-family: "Cairo", system-ui, -apple-system, sans-serif;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      transform: translateZ(0);
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    #welcomeNoteScreen h1,
+    #welcomeNoteScreen h2,
+    #welcomeNoteScreen .welcome-title {
+      font-family: "Amiri", "Cairo", serif;
+      letter-spacing: 0;
+    }
+
+    #welcomeNoteScreen,
+    #welcomeNoteScreen * {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+
     #welcomeTypedText .red-heart-emoji,
     .red-heart-emoji {
       color: #ff2a55 !important;
@@ -1414,25 +1435,12 @@ function bindWelcomeFreeScroll() {
   });
 }
 
+// سكرول مرة واحدة فقط لو المستخدم لسه ما لمسش الشاشة (عشان مفيش شد وجذب يسبب وميض)
 function keepWelcomeViewSmoothIfUntouched() {
   if (userScrolledWelcomeManually) return;
   const welcomeScreen = document.getElementById("welcomeNoteScreen");
   if (!welcomeScreen || welcomeScreen.scrollHeight <= welcomeScreen.clientHeight) return;
-
-  const targetTop = welcomeScreen.scrollHeight - welcomeScreen.clientHeight;
-  const diff = targetTop - welcomeScreen.scrollTop;
-  if (diff <= 1) return;
-
-  if (smoothScrollRafId) cancelAnimationFrame(smoothScrollRafId);
-  smoothScrollRafId = requestAnimationFrame(() => {
-    smoothScrollRafId = null;
-    if (userScrolledWelcomeManually || !welcomeScreen) return;
-    const currentTarget = welcomeScreen.scrollHeight - welcomeScreen.clientHeight;
-    const delta = currentTarget - welcomeScreen.scrollTop;
-    if (delta > 1) {
-      welcomeScreen.scrollTop += Math.min(delta, Math.max(2, delta * 0.16));
-    }
-  });
+  welcomeScreen.scrollTop = welcomeScreen.scrollHeight - welcomeScreen.clientHeight;
 }
 
 function getRandomTopThreeTrackIndex() {
@@ -1524,7 +1532,7 @@ function startWelcomeWordByWordTyping(forceRestart = false) {
         container.insertBefore(document.createElement("br"), caretEl);
         container.insertBefore(document.createElement("br"), caretEl);
         keepWelcomeViewSmoothIfUntouched();
-        welcomeTypingTimer = setTimeout(stepNextCharacter, 680);
+        welcomeTypingTimer = setTimeout(stepNextCharacter, 260);
       } else {
         stepNextCharacter();
       }
@@ -1541,11 +1549,10 @@ function startWelcomeWordByWordTyping(forceRestart = false) {
     } else {
       container.insertBefore(document.createTextNode(character), caretEl);
     }
-    keepWelcomeViewSmoothIfUntouched();
 
-    let delay = 40;
-    if ("،,؛;:".includes(character)) delay = 240;
-    else if (".!؟?".includes(character)) delay = 360;
+    let delay = 16;
+    if ("،,؛;:".includes(character)) delay = 85;
+    else if (".!؟?".includes(character)) delay = 130;
 
     welcomeTypingTimer = setTimeout(stepNextCharacter, delay);
   }
@@ -1609,7 +1616,7 @@ function verifyLockPassword() {
       lockOverlay.classList.add("unlocking");
       setTimeout(() => {
         lockOverlay.style.display = "none";
-      }, 550);
+      }, 450);
     }
     if (document.body) document.body.classList.remove("locked-mode");
     startWelcomeWordByWordTyping(false);
@@ -1936,7 +1943,6 @@ let seekTouchStartX = 0;
 let seekTouchStartY = 0;
 let isVerticalScrollGesture = false;
 
-// مؤقتات ومتتبعات انتقال الأغاني لتفادي تعليق الموبايل أو التأخير
 let autoAdvanceTimerId = null;
 let autoAdvanceWatchdogId = null;
 let trackLoadToken = 0;
@@ -2488,12 +2494,12 @@ function enterOurStory() {
   }
 
   welcome.style.opacity = "0";
-  welcome.style.transition = "opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1)";
+  welcome.style.transition = "opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1)";
 
   setTimeout(() => {
     welcome.style.display = "none";
     openStory();
-  }, 750);
+  }, 450);
 }
 
 const FIRST_MEETING_UTC_MS = cairoDateTimeToUtcMs(2026, 8, 11, 0, 0, 0);
