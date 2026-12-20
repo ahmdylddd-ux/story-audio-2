@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Amiri:wght@600;700&family=Cairo:wght@400;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap');
 
 * {
   box-sizing: border-box;
@@ -816,6 +816,9 @@ footer {
   z-index: 9999;
   pointer-events: none;
   animation: floatUp 6s linear forwards;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 @keyframes reveal {
@@ -1147,6 +1150,10 @@ footer {
   scroll-behavior: smooth;
   background:
     radial-gradient(circle at 50% 8%, #3c0815 0%, #1c030a 58%, #0d0104 100%);
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  contain: layout style paint;
 }
 
 .welcome-note {
@@ -1174,6 +1181,8 @@ footer {
   overflow: hidden;
   touch-action: pan-y;
   transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   transition: box-shadow 0.35s ease, border-color 0.35s ease;
   animation: noteAppear 0.9s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -1188,6 +1197,8 @@ footer {
   mix-blend-mode: screen;
   pointer-events: none;
   z-index: 1;
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 .welcome-petals-layer {
@@ -1196,6 +1207,7 @@ footer {
   overflow: hidden;
   pointer-events: none;
   z-index: 2;
+  transform: translateZ(0);
 }
 
 .welcome-petal-img {
@@ -1204,6 +1216,8 @@ footer {
   user-select: none;
   filter: drop-shadow(0 6px 10px rgba(45, 5, 14, 0.22));
   animation: welcomePetalFloat 9s ease-in-out infinite;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .welcome-petal-1 { top: -8px; right: 10px; width: 58px; transform: rotate(-18deg); opacity: 0.9; animation-delay: 0s; }
@@ -1256,9 +1270,10 @@ footer {
 }
 
 .welcome-note h2 {
+  font-family: 'Amiri', 'Cairo', serif;
   color: #4f0614;
-  font-size: clamp(23px, 6.2vw, 29px);
-  font-weight: 800;
+  font-size: clamp(25px, 6.6vw, 31px);
+  font-weight: 700;
   margin: 4px 0 18px;
   line-height: 1.4;
 }
@@ -1294,10 +1309,10 @@ footer {
   z-index: 4;
   color: #fff9f9;
   -webkit-text-fill-color: #fff9f9;
-  font-family: 'Cairo', sans-serif;
-  font-size: clamp(15.5px, 4.3vw, 18px);
+  font-family: 'Amiri', 'Cairo', serif;
+  font-size: clamp(17.5px, 4.8vw, 20.5px);
   font-weight: 700;
-  line-height: 1.98;
+  line-height: 1.92;
   margin: 0 auto 12px;
   padding: 32px 20px 26px;
   min-height: 215px;
@@ -1318,6 +1333,9 @@ footer {
   touch-action: pan-y;
   overflow-wrap: break-word;
   word-break: break-word;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .typed-word {
