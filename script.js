@@ -1224,9 +1224,6 @@ function initWelcomeNoteBackground() {
       font-family: "Cairo", system-ui, -apple-system, sans-serif;
       -webkit-overflow-scrolling: touch;
       overscroll-behavior: contain;
-      transform: translateZ(0);
-      backface-visibility: hidden;
-      -webkit-backface-visibility: hidden;
     }
 
     #welcomeNoteScreen h1,
