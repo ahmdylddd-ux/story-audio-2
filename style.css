@@ -1223,19 +1223,15 @@ footer {
   pointer-events: none;
   user-select: none;
   filter: drop-shadow(0 6px 10px rgba(45, 5, 14, 0.22));
-  animation: welcomePetalFloat 9s ease-in-out infinite;
+  animation: none;
+  will-change: auto;
 }
 
-.welcome-petal-1 { top: -8px; right: 10px; width: 58px; transform: rotate(-18deg); opacity: 0.9; animation-delay: 0s; }
-.welcome-petal-2 { top: 122px; right: -10px; width: 54px; transform: rotate(34deg); opacity: 0.92; animation-delay: -2.2s; }
-.welcome-petal-3 { bottom: 138px; left: -6px; width: 48px; transform: rotate(-42deg); opacity: 0.85; animation-delay: -4.1s; }
-.welcome-petal-4 { bottom: 92px; right: -10px; width: 60px; transform: rotate(16deg); opacity: 0.9; animation-delay: -1.4s; }
-.welcome-petal-5 { bottom: -14px; left: 6px; width: 64px; transform: rotate(26deg); opacity: 0.86; animation-delay: -3.2s; }
-
-@keyframes welcomePetalFloat {
-  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  50% { transform: translate3d(-4px, 8px, 0) rotate(6deg); }
-}
+.welcome-petal-1 { top: -8px; right: 10px; width: 58px; transform: rotate(-18deg); opacity: 0.9; }
+.welcome-petal-2 { top: 122px; right: -10px; width: 54px; transform: rotate(34deg); opacity: 0.92; }
+.welcome-petal-3 { bottom: 138px; left: -6px; width: 48px; transform: rotate(-42deg); opacity: 0.85; }
+.welcome-petal-4 { bottom: 92px; right: -10px; width: 60px; transform: rotate(16deg); opacity: 0.9; }
+.welcome-petal-5 { bottom: -14px; left: 6px; width: 64px; transform: rotate(26deg); opacity: 0.86; }
 
 .welcome-inner-content {
   position: relative;
@@ -1307,6 +1303,8 @@ footer {
   user-select: none;
   filter: drop-shadow(0 12px 18px rgba(28, 3, 9, 0.45));
   transform: rotate(-6deg);
+  animation: none;
+  will-change: auto;
 }
 
 .note-text {
@@ -1437,7 +1435,7 @@ footer {
 }
 
 /* ======================================================
-   بطاقة الغلاف النبيتي (#romanceCoverScreen) — بعد رسالة الترحيب
+   بطاقة الغلاف النبيتي (#romanceCoverScreen) — الواجهة الرئيسية
    ====================================================== */
 #romanceCoverScreen {
   position: fixed;
@@ -1458,7 +1456,7 @@ footer {
   color: #fff2f4;
   font-family: 'Cairo', sans-serif;
   opacity: 0;
-  transition: opacity 0.45s ease;
+  transition: opacity 0.35s ease;
   transform: translateZ(0);
 }
 
@@ -1511,7 +1509,7 @@ footer {
   border-radius: 50%;
   background: #2b040c;
   border: 1.5px solid #ffe7a3;
-  box-shadow: 0 0 10px rgba(255, 214, 118, 0.45);
+  box-shadow: 0 0 8px rgba(255, 214, 118, 0.35);
   display: grid;
   place-items: center;
   font-size: 10px;
@@ -1598,7 +1596,7 @@ footer {
 #romanceCoverScreen .heart-3d {
   -webkit-text-fill-color: #ff254e;
   color: #ff254e;
-  animation: romancePulse 2.6s ease-in-out infinite;
+  animation: none;
 }
 
 #romanceCoverScreen .rose-showcase {
@@ -1616,16 +1614,16 @@ footer {
   width: 100px;
   height: auto;
   object-fit: contain;
-  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.65));
-  animation: romanceFloat 4.2s ease-in-out infinite;
-  will-change: transform;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55));
+  animation: none;
+  will-change: auto;
 }
 
 #romanceCoverScreen .glow-heart {
   position: absolute;
   color: #ffe7a3;
   pointer-events: none;
-  animation: romancePulse 3s ease-in-out infinite;
+  animation: none;
 }
 
 #romanceCoverScreen .glow-heart.g1 {
@@ -1638,7 +1636,6 @@ footer {
   top: 44px;
   right: 2px;
   font-size: 12px;
-  animation-delay: 0.9s;
 }
 
 #romanceCoverScreen .dedication-ar {
@@ -1681,16 +1678,6 @@ footer {
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
-}
-
-@keyframes romanceFloat {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
-}
-
-@keyframes romancePulse {
-  0%, 100% { transform: scale(1); opacity: 0.92; }
-  50% { transform: scale(1.12); opacity: 1; }
 }
 
 @media (max-width: 380px) {
