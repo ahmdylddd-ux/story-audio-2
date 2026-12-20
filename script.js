@@ -46,6 +46,7 @@ const SKIP_BUTTON_LABEL_TEXT =
   "تخطي لو مش عايزة تكميلي قراءة الرسالة في 4 رسايل بتغير يانوجا كل متدخلي تلقائي انا كتبهم خت وقت عشلن اقول ولو جزء صغير جوايا ليكي ياروحي تخطي";
 
 let storyUnlockedByReading = false;
+let romanceCoverShownForSession = false;
 let daysTapCount = 0;
 let daysTapTimer = null;
 let hideUnassignedInVault = true;
@@ -857,6 +858,7 @@ function getArabicStepLabel(stepName) {
     reading_started: "بدء قراءة رسالة الترحيب",
     reading_finished: "إنهاء قراءة رسالة الترحيب",
     skipped_welcome: "تخطي رسالة الترحيب",
+    romance_cover_shown: "عرض بطاقة الغلاف النبيتي",
     entered_story: "دخول الحكاية",
     music_interacted: "التفاعل مع الموسيقى",
     gift_opened: "فتح هدية عيد الميلاد",
@@ -1099,6 +1101,7 @@ function bindLiveBehaviorWatchers() {
 function syncStoryVisibilityBeforeEntry() {
   const story = document.getElementById("story");
   const website = document.querySelector(".website");
+  const cover = document.getElementById("romanceCoverScreen");
 
   if (!storyUnlockedByReading) {
     setStoryUnlockedState(false);
@@ -1112,6 +1115,12 @@ function syncStoryVisibilityBeforeEntry() {
       story.style.display = "none";
       story.style.visibility = "hidden";
       story.style.opacity = "0";
+    }
+    if (cover && !romanceCoverShownForSession) {
+      cover.classList.remove("is-open", "is-leaving");
+      cover.style.display = "none";
+      cover.style.opacity = "0";
+      cover.style.pointerEvents = "none";
     }
   }
 }
@@ -1161,6 +1170,71 @@ function ensureSkipWelcomeButton() {
   skipBtn.style.opacity = "0.94";
 }
 
+function showRomanceCoverThenStory(fromSkip = false) {
+  const cover = document.getElementById("romanceCoverScreen");
+  if (!cover) {
+    if (fromSkip) logVaultStep("entered_story");
+    openStory();
+    return;
+  }
+
+  romanceCoverShownForSession = true;
+  setStoryUnlockedState(true);
+
+  const welcome = document.getElementById("welcomeNoteScreen");
+  if (welcome) {
+    welcome.style.display = "none";
+    welcome.style.pointerEvents = "none";
+  }
+
+  cover.style.display = "flex";
+  cover.style.visibility = "visible";
+  cover.style.pointerEvents = "auto";
+  cover.classList.remove("is-leaving");
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      cover.classList.add("is-open");
+      cover.style.opacity = "1";
+    });
+  });
+
+  logVaultStep("romance_cover_shown", fromSkip ? "بعد التخطي" : "بعد رسالة الترحيب");
+
+  const ctaBtn = cover.querySelector(".card-cta, #openStoryFromCoverBtn, [data-open-story]");
+  const proceedToStory = (e) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (cover.dataset.transitioning === "1") return;
+    cover.dataset.transitioning = "1";
+
+    cover.classList.remove("is-open");
+    cover.classList.add("is-leaving");
+    cover.style.opacity = "0";
+    cover.style.pointerEvents = "none";
+
+    logVaultStep("entered_story", "من بطاقة الغلاف النبيتي");
+
+    setTimeout(() => {
+      cover.style.display = "none";
+      cover.dataset.transitioning = "0";
+      openStory();
+    }, 520);
+  };
+
+  if (ctaBtn && ctaBtn.dataset.coverBound !== "1") {
+    ctaBtn.dataset.coverBound = "1";
+    ctaBtn.addEventListener("click", proceedToStory);
+  } else if (!ctaBtn && cover.dataset.coverFallbackBound !== "1") {
+    cover.dataset.coverFallbackBound = "1";
+    cover.addEventListener("click", proceedToStory);
+  }
+
+  window.openStoryFromRomanceCover = proceedToStory;
+}
+
 function skipWelcomeAndEnterStory() {
   if (welcomeTypingTimer) {
     clearTimeout(welcomeTypingTimer);
@@ -1170,13 +1244,12 @@ function skipWelcomeAndEnterStory() {
   hideWelcomeWaitNotice();
   welcomeTypingCompleted = true;
   logVaultStep("skipped_welcome");
-  logVaultStep("entered_story");
 
   setStoryUnlockedState(true);
 
   const welcome = document.getElementById("welcomeNoteScreen");
   if (!welcome) {
-    openStory();
+    showRomanceCoverThenStory(true);
     return;
   }
 
@@ -1186,7 +1259,7 @@ function skipWelcomeAndEnterStory() {
 
   setTimeout(() => {
     welcome.style.display = "none";
-    openStory();
+    showRomanceCoverThenStory(true);
   }, 550);
 }
 
@@ -2438,6 +2511,13 @@ function openStory() {
     welcome.style.pointerEvents = "none";
   }
 
+  const cover = document.getElementById("romanceCoverScreen");
+  if (cover) {
+    cover.classList.remove("is-open", "is-leaving");
+    cover.style.display = "none";
+    cover.style.pointerEvents = "none";
+  }
+
   const website = document.querySelector(".website");
   if (website) {
     website.style.display = "block";
@@ -2498,12 +2578,11 @@ function enterOurStory() {
   }
 
   stopSmoothWelcomeScroll();
-  logVaultStep("entered_story");
   setStoryUnlockedState(true);
 
   const welcome = document.getElementById("welcomeNoteScreen");
   if (!welcome) {
-    openStory();
+    showRomanceCoverThenStory(false);
     return;
   }
 
@@ -2513,7 +2592,7 @@ function enterOurStory() {
 
   setTimeout(() => {
     welcome.style.display = "none";
-    openStory();
+    showRomanceCoverThenStory(false);
   }, 750);
 }
 
