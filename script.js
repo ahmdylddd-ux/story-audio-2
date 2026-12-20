@@ -1170,7 +1170,185 @@ function ensureSkipWelcomeButton() {
   skipBtn.style.opacity = "0.94";
 }
 
+// يبني الغلاف النبيتي الجديد مكان القديم (إطار ذهبي، قلوب، وردة حمراء، ومن غير أسماء عايمة فوق الكلام)
+function initRomanceCoverDesign() {
+  const cover = document.getElementById("romanceCoverScreen");
+  if (!cover) return;
+
+  if (document.head && !document.getElementById("ahmedNigarNewCoverStyle")) {
+    const styleEl = document.createElement("style");
+    styleEl.id = "ahmedNigarNewCoverStyle";
+    styleEl.textContent = `
+      #romanceCoverScreen {
+        position: fixed;
+        inset: 0;
+        z-index: 9500;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 18px 14px;
+        background: radial-gradient(circle at 50% 22%, #5e1123 0%, #2c0712 58%, #160309 100%);
+        overflow-y: auto;
+        direction: rtl;
+        opacity: 0;
+        transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      #romanceCoverScreen.is-open {
+        opacity: 1;
+      }
+      .nigar-new-cover-frame {
+        position: relative;
+        width: 100%;
+        max-width: 410px;
+        margin: auto;
+        padding: 28px 22px 24px;
+        border-radius: 26px;
+        border: 1.5px solid rgba(232, 190, 118, 0.78);
+        background: linear-gradient(170deg, rgba(72, 12, 27, 0.96), rgba(36, 6, 16, 0.98));
+        box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 209, 102, 0.25);
+        text-align: center;
+        color: #fff3e0;
+      }
+      .nigar-cover-divider {
+        height: 1px;
+        width: 72%;
+        margin: 10px auto;
+        background: linear-gradient(90deg, transparent, rgba(232, 190, 118, 0.8), transparent);
+      }
+      .nigar-cover-twin-hearts {
+        color: #e8be76;
+        font-size: 20px;
+        letter-spacing: 3px;
+      }
+      .nigar-cover-en-title {
+        font-size: 12.5px;
+        letter-spacing: 2.2px;
+        color: #f3d5a5;
+        text-transform: uppercase;
+        margin: 4px 0 8px;
+      }
+      .nigar-cover-gold-dot {
+        color: #e8be76;
+        font-size: 12px;
+        margin: 4px 0;
+      }
+      .nigar-cover-sub-ar {
+        font-size: 14px;
+        color: #ffe6d5;
+        margin: 6px 0 10px;
+        line-height: 1.7;
+      }
+      .nigar-cover-couple {
+        font-size: 23px;
+        font-weight: 800;
+        color: #f5d69b;
+        letter-spacing: 1.5px;
+        margin: 6px 0 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+      }
+      .nigar-cover-couple .heart-red {
+        color: #ff2a55;
+        font-size: 21px;
+      }
+      .nigar-cover-rose-wrap {
+        position: relative;
+        width: 148px;
+        height: 158px;
+        margin: 10px auto 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .nigar-cover-rose-emoji {
+        font-size: 98px;
+        line-height: 1;
+        filter: drop-shadow(0 10px 24px rgba(255, 42, 85, 0.35));
+      }
+      .nigar-cover-mini-heart-1 {
+        position: absolute;
+        top: 26px;
+        right: 6px;
+        color: #f5d69b;
+        font-size: 15px;
+      }
+      .nigar-cover-mini-heart-2 {
+        position: absolute;
+        top: 56px;
+        right: 14px;
+        color: #f5d69b;
+        font-size: 12px;
+      }
+      .nigar-cover-dedication {
+        font-size: 24px;
+        font-weight: 800;
+        line-height: 1.45;
+        color: #fff6ea;
+        margin: 8px 0 10px;
+      }
+      .nigar-cover-outline-heart {
+        color: #f5d69b;
+        font-size: 18px;
+        margin: 6px 0;
+      }
+      .nigar-cover-caption {
+        font-size: 14px;
+        line-height: 1.8;
+        color: #f2dcd4;
+        margin: 6px 0 14px;
+      }
+      .nigar-cover-enter-btn {
+        width: 100%;
+        padding: 13px 16px;
+        border-radius: 16px;
+        border: 1.5px solid #e8be76;
+        background: linear-gradient(135deg, #7c1830, #460b1b);
+        color: #fff2dc;
+        font-family: inherit;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
+      }
+    `;
+    document.head.appendChild(styleEl);
+  }
+
+  cover.innerHTML = `
+    <div class="nigar-new-cover-frame">
+      <div class="nigar-cover-twin-hearts">♡ ♡</div>
+      <div class="nigar-cover-divider"></div>
+      <div class="nigar-cover-en-title">A LOVE STORY MADE WITH HEART</div>
+      <div class="nigar-cover-gold-dot">♥</div>
+      <div class="nigar-cover-sub-ar">تربجها .. حكاية طالعة من قلبي ليكي</div>
+      <div class="nigar-cover-couple" dir="ltr">
+        <span>AHMED</span>
+        <span class="heart-red">♥</span>
+        <span>NIGAR</span>
+      </div>
+      <div class="nigar-cover-divider"></div>
+      <div class="nigar-cover-gold-dot">♥</div>
+      <div class="nigar-cover-rose-wrap">
+        <span class="nigar-cover-rose-emoji">🌹</span>
+        <span class="nigar-cover-mini-heart-1">♡</span>
+        <span class="nigar-cover-mini-heart-2">♡</span>
+      </div>
+      <div class="nigar-cover-dedication">إلى نوجا.. أجمل صديقة<br>في حياتي</div>
+      <div class="nigar-cover-outline-heart">♡</div>
+      <div class="nigar-cover-caption">في حكايات تبدأ بكلمة .. وحكايتنا بدأت بيوم<br>مش هنساها. ✦</div>
+      <div class="nigar-cover-divider"></div>
+      <div class="nigar-cover-outline-heart">♡</div>
+      <button type="button" id="openStoryFromCoverBtn" class="nigar-cover-enter-btn" data-open-story="1">
+        افتحي الحكاية يا نوجا ❤️
+      </button>
+    </div>
+  `;
+}
+
 function showRomanceCoverThenStory(fromSkip = false) {
+  initRomanceCoverDesign();
   const cover = document.getElementById("romanceCoverScreen");
   if (!cover) {
     if (fromSkip) logVaultStep("entered_story");
@@ -3739,6 +3917,7 @@ function bootstrapApp() {
   exitLoggedForCurrentLeave = false;
 
   syncStoryVisibilityBeforeEntry();
+  initRomanceCoverDesign();
   updateLockScreenUI();
   bindLockKeypadFallback();
   initWelcomeNoteBackground();
