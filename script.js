@@ -1117,18 +1117,18 @@ function ensureSkipWelcomeButton() {
     skipBtn = document.createElement("button");
     skipBtn.type = "button";
     skipBtn.id = "skipWelcomeNoteBtn";
-    skipBtn.style.marginTop = "12px";
-    skipBtn.style.maxWidth = "420px";
+    skipBtn.style.marginTop = "14px";
+    skipBtn.style.maxWidth = "100%";
     skipBtn.style.width = "100%";
-    skipBtn.style.padding = "10px 14px";
-    skipBtn.style.borderRadius = "16px";
-    skipBtn.style.border = "1px solid rgba(255, 198, 168, 0.42)";
-    skipBtn.style.background = "rgba(42, 8, 20, 0.76)";
-    skipBtn.style.color = "#ffd6e0";
+    skipBtn.style.padding = "12px 14px";
+    skipBtn.style.borderRadius = "18px";
+    skipBtn.style.border = "1px solid rgba(212, 162, 76, 0.55)";
+    skipBtn.style.background = "linear-gradient(165deg, rgba(64, 11, 24, 0.92), rgba(38, 6, 15, 0.96))";
+    skipBtn.style.color = "#ffe3e8";
     skipBtn.style.fontFamily = "inherit";
     skipBtn.style.fontSize = "12.5px";
     skipBtn.style.fontWeight = "600";
-    skipBtn.style.lineHeight = "1.65";
+    skipBtn.style.lineHeight = "1.75";
     skipBtn.style.cursor = "pointer";
     skipBtn.style.display = "block";
     skipBtn.style.marginInline = "auto";
@@ -1219,50 +1219,8 @@ function initWelcomeNoteBackground() {
     document.head.appendChild(styleEl);
   }
 
+  // لا يغطي على التصميم العنابي والذهبي الجديد بالصور الأربعة في index.html و style.css
   styleEl.textContent = `
-    #welcomeNoteScreen {
-      position: fixed;
-      inset: 0;
-      z-index: 9500;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      background: #1b0912;
-    }
-
-    #welcomeTypedText {
-      position: relative;
-      max-width: 420px;
-      width: 100%;
-      margin: 0 auto;
-      border-radius: 22px;
-      padding: 22px 18px;
-      min-height: 220px;
-      font-size: 15.5px !important;
-      overflow: hidden;
-      color: #fff8fa !important;
-      -webkit-text-fill-color: #fff8fa !important;
-      font-weight: 600 !important;
-      line-height: 1.92 !important;
-      letter-spacing: 0.12px;
-      background:
-        radial-gradient(circle at top right, rgba(255, 117, 159, 0.14), transparent 55%),
-        radial-gradient(circle at bottom left, rgba(255, 209, 102, 0.1), transparent 55%),
-        linear-gradient(165deg, rgba(24, 13, 20, 0.78) 0%, rgba(15, 12, 18, 0.84) 100%) !important;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 155, 185, 0.26);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.12),
-        0 14px 32px rgba(0, 0, 0, 0.36);
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65) !important;
-      transition: min-height 0.45s cubic-bezier(0.22, 1, 0.36, 1), padding 0.4s ease;
-    }
-
-    #welcomeTypedText * {
-      color: #fff8fa !important;
-      -webkit-text-fill-color: #fff8fa !important;
-    }
-
     #welcomeTypedText .red-heart-emoji,
     .red-heart-emoji {
       color: #ff2a55 !important;
@@ -1978,6 +1936,42 @@ let seekTouchStartX = 0;
 let seekTouchStartY = 0;
 let isVerticalScrollGesture = false;
 
+// مؤقتات ومتتبعات انتقال الأغاني لتفادي تعليق الموبايل أو التأخير
+let autoAdvanceTimerId = null;
+let autoAdvanceWatchdogId = null;
+let trackLoadToken = 0;
+let preloadAudioEl = null;
+
+function clearAutoAdvanceTimers() {
+  if (autoAdvanceTimerId) {
+    clearTimeout(autoAdvanceTimerId);
+    autoAdvanceTimerId = null;
+  }
+  if (autoAdvanceWatchdogId) {
+    clearTimeout(autoAdvanceWatchdogId);
+    autoAdvanceWatchdogId = null;
+  }
+}
+
+function preloadNextTrack(fromIndex) {
+  try {
+    if (isNigarDayTrackActive || !STORY_PLAYLIST.length) return;
+    const total = STORY_PLAYLIST.length;
+    const nextIdx = (fromIndex + 1) % total;
+    const nextTrack = STORY_PLAYLIST[nextIdx];
+    if (!nextTrack || !nextTrack.src) return;
+
+    if (!preloadAudioEl && typeof Audio !== "undefined") {
+      preloadAudioEl = new Audio();
+      preloadAudioEl.preload = "auto";
+    }
+    if (preloadAudioEl && preloadAudioEl.src !== nextTrack.src) {
+      preloadAudioEl.src = nextTrack.src;
+      preloadAudioEl.load();
+    }
+  } catch (_) {}
+}
+
 function getFirstTrackIndex() {
   return 0;
 }
@@ -2080,10 +2074,12 @@ function updateVolumeUI() {
 }
 
 function loadTrack(index, shouldAutoPlay = false, switchReason = "اختيار") {
+  clearAutoAdvanceTimers();
   flushActiveDurations(Date.now());
   const audio = document.getElementById("storyAudio");
   if (!audio || !STORY_PLAYLIST.length) return;
 
+  const myToken = ++trackLoadToken;
   const total = STORY_PLAYLIST.length;
   const prevIdx = currentTrackIndex;
   const hadPreviousTrack = Boolean(audio.src || lastListenedTrackTitle);
@@ -2108,25 +2104,59 @@ function loadTrack(index, shouldAutoPlay = false, switchReason = "اختيار")
   setText("currentTrackTitle", track.title || "");
   setText("playerCurrentTime", "00:00");
   setText("playerDuration", "00:00");
-  setPlayerStatus("");
+  setPlayerStatus(shouldAutoPlay ? "جاري تجهيز الأغنية..." : "");
 
   const seekBar = document.getElementById("playerSeekBar");
   if (seekBar) seekBar.value = "0";
 
   if (shouldAutoPlay) userPausedManually = false;
 
-  audio.preload = "metadata";
-  if (audio.src !== track.src) {
+  audio.preload = "auto";
+  const sameSrc = audio.src === track.src;
+
+  if (!sameSrc) {
+    try {
+      audio.pause();
+    } catch (_) {}
     audio.src = track.src;
     audio.load();
-  } else if (shouldAutoPlay && audio.paused) {
+  } else {
     try {
       audio.currentTime = 0;
     } catch (_) {}
   }
 
-  if (shouldAutoPlay) playCurrentTrack(true);
-  else updatePlayPauseButton();
+  preloadNextTrack(currentTrackIndex);
+
+  if (shouldAutoPlay) {
+    const attemptPlay = () => {
+      if (myToken !== trackLoadToken) return;
+      playCurrentTrack(true);
+    };
+
+    if (audio.readyState >= 2 && sameSrc) {
+      attemptPlay();
+    } else {
+      const onReady = () => {
+        audio.removeEventListener("canplay", onReady);
+        audio.removeEventListener("loadeddata", onReady);
+        attemptPlay();
+      };
+      audio.addEventListener("canplay", onReady, { once: true });
+      audio.addEventListener("loadeddata", onReady, { once: true });
+
+      autoAdvanceWatchdogId = setTimeout(() => {
+        audio.removeEventListener("canplay", onReady);
+        audio.removeEventListener("loadeddata", onReady);
+        if (myToken !== trackLoadToken) return;
+        if (audio.paused && !userPausedManually) {
+          attemptPlay();
+        }
+      }, 1800);
+    }
+  } else {
+    updatePlayPauseButton();
+  }
 }
 
 function playCurrentTrack(isAutoTrigger = false) {
@@ -2146,12 +2176,14 @@ function playCurrentTrack(isAutoTrigger = false) {
   if (playPromise && typeof playPromise.then === "function") {
     playPromise
       .then(() => {
+        clearAutoAdvanceTimers();
         setPlayerStatus("");
         updatePlayPauseButton();
         const titleNow =
           (STORY_PLAYLIST[currentTrackIndex] && STORY_PLAYLIST[currentTrackIndex].title) || "";
         if (titleNow) lastListenedTrackTitle = titleNow;
         lastMusicTickMs = Date.now();
+        preloadNextTrack(currentTrackIndex);
         logVaultStep("heartbeat_sync", "", false);
       })
       .catch(() => {
@@ -2176,6 +2208,7 @@ function togglePlayPause() {
     playCurrentTrack(false);
     logVaultStep("music_interacted", `تشغيل #${currentTrackIndex + 1}: ${STORY_PLAYLIST[currentTrackIndex]?.title || ""}`);
   } else {
+    clearAutoAdvanceTimers();
     flushActiveDurations(Date.now());
     userPausedManually = true;
     audio.pause();
@@ -2185,6 +2218,7 @@ function togglePlayPause() {
 }
 
 function nextTrack() {
+  clearAutoAdvanceTimers();
   flushActiveDurations(Date.now());
   const audio = document.getElementById("storyAudio");
   const keepPlaying = audio ? !audio.paused || !userPausedManually : true;
@@ -2192,6 +2226,7 @@ function nextTrack() {
 }
 
 function prevTrack() {
+  clearAutoAdvanceTimers();
   flushActiveDurations(Date.now());
   const audio = document.getElementById("storyAudio");
   const keepPlaying = audio ? !audio.paused || !userPausedManually : true;
@@ -2222,7 +2257,7 @@ function initMusicPlayer() {
   if (!audio) return;
 
   lastSavedVolume = loadSavedVolumePreference();
-  audio.preload = "metadata";
+  audio.preload = "auto";
   audio.volume = lastSavedVolume;
   audio.muted = lastSavedVolume === 0;
   updateVolumeUI();
@@ -2239,12 +2274,14 @@ function initMusicPlayer() {
   });
 
   audio.addEventListener("playing", () => {
+    clearAutoAdvanceTimers();
     setPlayerStatus("");
     updatePlayPauseButton();
     const titleNow =
       (STORY_PLAYLIST[currentTrackIndex] && STORY_PLAYLIST[currentTrackIndex].title) || "";
     if (titleNow) lastListenedTrackTitle = titleNow;
     lastMusicTickMs = Date.now();
+    preloadNextTrack(currentTrackIndex);
   });
 
   audio.addEventListener("timeupdate", () => {
@@ -2267,18 +2304,32 @@ function initMusicPlayer() {
   });
 
   audio.addEventListener("ended", () => {
+    clearAutoAdvanceTimers();
     flushActiveDurations(Date.now());
     sessionCompletedTracksCount += 1;
     if (isNigarDayTrackActive) {
-      loadTrack(0, true, "انتهت وأُعيدت");
+      autoAdvanceTimerId = setTimeout(() => {
+        loadTrack(0, true, "انتهت وأُعيدت");
+      }, 180);
       return;
     }
-    loadTrack(currentTrackIndex + 1, true, "انتهت وانتقل تلقائيًا");
+    const targetNext = currentTrackIndex + 1;
+    setPlayerStatus("جاري الانتقال للأغنية التالية...");
+    autoAdvanceTimerId = setTimeout(() => {
+      loadTrack(targetNext, true, "انتهت وانتقل تلقائيًا");
+    }, 180);
   });
 
   audio.addEventListener("error", () => {
+    clearAutoAdvanceTimers();
     flushActiveDurations(Date.now());
     updatePlayPauseButton();
+    if (!userPausedManually && !isNigarDayTrackActive && STORY_PLAYLIST.length > 1) {
+      setPlayerStatus("تعذر تحميل الأغنية، جاري الانتقال للتالية...");
+      autoAdvanceTimerId = setTimeout(() => {
+        loadTrack(currentTrackIndex + 1, true, "تخطي خطأ تحميل");
+      }, 900);
+    }
   });
 
   if (seekBar) {
