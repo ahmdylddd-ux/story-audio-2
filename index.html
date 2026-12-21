@@ -421,13 +421,14 @@
     }
 
     /* ============================================================
-       بطاقة الغلاف النبيتي الرئيسية (تفتح على الحكاية القديمة مباشرة)
+       إبقاء بطاقة الغلاف النبيتي مخفية افتراضياً حتى لا تعترض الدخول المباشر
        ============================================================ */
     #romanceCoverScreen {
       position: fixed;
       inset: 0;
       z-index: 9600;
-      display: none;
+      display: none !important;
+      visibility: hidden !important;
       align-items: center;
       justify-content: center;
       overflow-y: auto;
@@ -439,7 +440,8 @@
         linear-gradient(180deg, #4b0714 0%, #27030b 52%, #120105 100%);
       color: #fff2f4;
       font-family: "Cairo", sans-serif;
-      opacity: 0;
+      opacity: 0 !important;
+      pointer-events: none !important;
       transition: opacity 0.35s ease;
     }
 
@@ -790,7 +792,7 @@
     </div>
   </div>
 
-  <!-- بطاقة الغلاف النبيتي الرئيسية (تفتح على الحكاية القديمة مباشرة) -->
+  <!-- بطاقة الغلاف النبيتي الرئيسية (تبقى مخفية افتراضياً ولا تعترض الدخول المباشر) -->
   <section id="romanceCoverScreen" aria-label="بطاقة أحمد ونوجا">
     <aside class="gold-rail gold-rail-left" aria-hidden="true"></aside>
     <aside class="gold-rail gold-rail-right" aria-hidden="true"></aside>
@@ -1277,55 +1279,40 @@
       const lockOverlay = document.getElementById("birthdayLockScreen");
       const enterBtn = document.getElementById("enterStoryBtn");
       const continueBtn = document.getElementById("continueToStoryFromCoverBtn");
-      if (!cover) return;
 
-      cover.querySelectorAll(".gold-rail").forEach((rail) => {
-        if (rail.dataset.populated === "1") return;
-        rail.dataset.populated = "1";
-        const frag = document.createDocumentFragment();
-        for (let i = 0; i < 7; i += 1) {
-          const dot = document.createElement("span");
-          dot.className = "rail-heart";
-          dot.textContent = "♥";
-          frag.appendChild(dot);
+      if (cover) {
+        cover.querySelectorAll(".gold-rail").forEach((rail) => {
+          if (rail.dataset.populated === "1") return;
+          rail.dataset.populated = "1";
+          const frag = document.createDocumentFragment();
+          for (let i = 0; i < 7; i += 1) {
+            const dot = document.createElement("span");
+            dot.className = "rail-heart";
+            dot.textContent = "♥";
+            frag.appendChild(dot);
+          }
+          rail.appendChild(frag);
+        });
+      }
+
+      function hideCoverAndOpenSite() {
+        if (cover) {
+          cover.classList.remove("is-open");
+          cover.classList.add("is-closing");
+          cover.style.setProperty("display", "none", "important");
+          cover.style.setProperty("visibility", "hidden", "important");
+          cover.style.setProperty("opacity", "0", "important");
+          cover.style.setProperty("pointer-events", "none", "important");
         }
-        rail.appendChild(frag);
-      });
-
-      function showRomanceCoverAsMain() {
         if (welcome) {
           welcome.style.display = "none";
           welcome.style.pointerEvents = "none";
         }
-        cover.classList.remove("is-closing");
-        cover.classList.add("is-open");
-        cover.style.display = "flex";
-        cover.style.visibility = "visible";
-        cover.style.opacity = "1";
-        cover.style.pointerEvents = "auto";
-        cover.scrollTop = 0;
-      }
-
-      const lockVisible =
-        lockOverlay &&
-        window.getComputedStyle(lockOverlay).display !== "none" &&
-        window.getComputedStyle(lockOverlay).visibility !== "hidden";
-
-      if (!lockVisible) {
-        showRomanceCoverAsMain();
-      } else if (lockOverlay) {
-        const origVerify = window.verifyLockPassword;
-        if (typeof origVerify === "function") {
-          window.verifyLockPassword = function () {
-            origVerify();
-            setTimeout(() => {
-              const stillLocked =
-                lockOverlay && window.getComputedStyle(lockOverlay).display !== "none";
-              if (!stillLocked) {
-                showRomanceCoverAsMain();
-              }
-            }, 600);
-          };
+        if (typeof window.setStoryUnlockedState === "function") {
+          window.setStoryUnlockedState(true);
+        }
+        if (typeof window.openStory === "function") {
+          window.openStory();
         }
       }
 
@@ -1335,7 +1322,11 @@
           (ev) => {
             ev.preventDefault();
             ev.stopImmediatePropagation();
-            showRomanceCoverAsMain();
+            if (typeof window.enterOurStory === "function") {
+              window.enterOurStory();
+            } else {
+              hideCoverAndOpenSite();
+            }
           },
           true
         );
@@ -1346,22 +1337,21 @@
           "click",
           (ev) => {
             ev.preventDefault();
-            cover.classList.add("is-closing");
-            cover.style.opacity = "0";
-            cover.style.pointerEvents = "none";
-            setTimeout(() => {
-              cover.classList.remove("is-open", "is-closing");
-              cover.style.display = "none";
-              if (typeof window.setStoryUnlockedState === "function") {
-                window.setStoryUnlockedState(true);
-              }
-              if (typeof window.openStory === "function") {
-                window.openStory();
-              }
-            }, 350);
+            hideCoverAndOpenSite();
           },
           { passive: false }
         );
+      }
+
+      const lockVisible =
+        lockOverlay &&
+        window.getComputedStyle(lockOverlay).display !== "none" &&
+        window.getComputedStyle(lockOverlay).visibility !== "hidden";
+
+      if (!lockVisible && welcome && typeof window.startWelcomeWordByWordTyping === "function") {
+        welcome.style.display = "flex";
+        welcome.style.opacity = "1";
+        window.startWelcomeWordByWordTyping(false);
       }
     })();
   </script>
