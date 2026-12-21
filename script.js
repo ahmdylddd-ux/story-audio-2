@@ -177,6 +177,7 @@ let welcomeScrollListenersBound = false;
 let smoothScrollRafId = null;
 
 let enteredLockDigits = "";
+let lastLockKeypadActionAt = 0;
 let messagesDbRef = null;
 
 let STORY_PLAYLIST = [...REGULAR_STORY_PLAYLIST];
@@ -203,7 +204,6 @@ let roseBloomGroup = null;
 let roseBloomRafId = null;
 let roseBloomPetals = [];
 let roseBloomAutoCloseTimer = null;
-
 function getVaultDb() {
   try {
     if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) return null;
@@ -455,6 +455,7 @@ function saveLocalLastVisitCache(mapObj) {
     localStorage.setItem(LOCAL_LAST_VISIT_CACHE_KEY, JSON.stringify(mapObj || {}));
   } catch (_) {}
 }
+
 function normalizeVaultDurationSec(secVal) {
   const baseSec = Math.max(0, Math.round(Number(secVal) || 0));
   if (baseSec === 0) return 0;
@@ -1573,6 +1574,7 @@ function renderSecretVaultModal() {
       bodyEl.innerText = "تعذر تحميل السجل الآن.";
     });
 }
+
 function clearAutoAdvanceTimers() {
   if (autoAdvanceTimerId) {
     clearTimeout(autoAdvanceTimerId);
@@ -2062,6 +2064,7 @@ function initMusicPlayer() {
     });
   }
 }
+
 function initSharedMessagesFirebase() {
   try {
     const db = getVaultDb();
@@ -2202,7 +2205,6 @@ function renderPermanentMessages(messages) {
     })
     .join("");
 }
-
 function syncStoryVisibilityBeforeEntry() {
   const story = document.getElementById("story");
   const website = document.querySelector(".website");
@@ -2706,17 +2708,39 @@ function bindLockKeypadFallback() {
   if (!lockOverlay || lockOverlay.dataset.keypadBound === "1") return;
   lockOverlay.dataset.keypadBound = "1";
 
+  lockOverlay.querySelectorAll("button").forEach((btn) => {
+    btn.removeAttribute("onclick");
+  });
+
   lockOverlay.addEventListener("click", (e) => {
     const btn = e.target && typeof e.target.closest === "function"
       ? e.target.closest("button")
       : null;
-    if (!btn) return;
+    if (!btn || !lockOverlay.contains(btn)) return;
+
+    const now = Date.now();
+    if (now - lastLockKeypadActionAt < 220) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    lastLockKeypadActionAt = now;
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const digitAttr = btn.getAttribute("data-digit");
+    if (digitAttr && /^[0-9]$/.test(digitAttr)) {
+      pressLockDigit(digitAttr);
+      return;
+    }
 
     const txt = (btn.innerText || btn.textContent || "").trim();
     if (/^[0-9]$/.test(txt)) pressLockDigit(txt);
     else if (/^c$/i.test(txt)) clearLockDigits();
-    else if (txt.includes("⌫") || txt.includes("✖") || btn.classList.contains("backspace")) backspaceLockDigit();
-    else if (txt.includes("مفاجأتك") || txt.includes("افتح") || btn.classList.contains("unlock-btn")) verifyLockPassword();
+    else if (txt.includes("⌫") || txt.includes("✖") || btn.classList.contains("backspace") || btn.classList.contains("pad-back")) backspaceLockDigit();
+    else if (btn.classList.contains("pad-clear")) clearLockDigits();
+    else if (txt.includes("مفاجأتك") || txt.includes("افتح") || btn.classList.contains("unlock-btn") || btn.classList.contains("lock-unlock-btn")) verifyLockPassword();
   });
 }
 
@@ -2774,11 +2798,6 @@ function openStory() {
   }
 
   if (button) button.innerText = "حكايتنا اتفتحت ❤️";
-
-  setTimeout(() => {
-    createFloatingHeart();
-    createRomanticRoseRain();
-  }, 400);
 
   const cairo = getCairoParts(new Date());
   const nextActive = isNigarsSpecialDay(cairo);
@@ -2921,7 +2940,7 @@ function buildSideRail(sideClass, isLeft) {
 }
 
 function initRomanticSideRails() {
-  if (!document.body) return;
+  if (!document.body || isMobileViewport()) return;
   if (document.querySelector(".ahmed-nigar-side-rail-left")) return;
   document.body.appendChild(buildSideRail("ahmed-nigar-side-rail-left", true));
   document.body.appendChild(buildSideRail("ahmed-nigar-side-rail-right", false));
@@ -3107,69 +3126,10 @@ function startCelebration() {
   renderCelebrationFrame();
 }
 
-function pickSafeFloatingLeftPercent() {
-  const mobile = isMobileViewport();
-  if (mobile) {
-    return Math.random() < 0.5 ? 3 + Math.random() * 7 : 88 + Math.random() * 7;
-  }
-  return 6 + Math.random() * 82;
-}
-
-function createFloatingHeart() {
-  if (!storyUnlockedByReading || (typeof document !== "undefined" && document.hidden)) return;
-  const maxHearts = isMobileViewport() ? 4 : 8;
-  const activeHearts = document.querySelectorAll(".floating-heart").length;
-  if (activeHearts >= maxHearts) return;
-
-  const mobile = isMobileViewport();
-  const heart = document.createElement("div");
-  heart.className = "floating-heart";
-  const icons = ["🌹", "❤️", "💕", "🌸", "🌷", "✨", "💗"];
-  heart.innerText = icons[Math.floor(Math.random() * icons.length)];
-  heart.style.left = `${pickSafeFloatingLeftPercent().toFixed(1)}vw`;
-  heart.style.fontSize = mobile
-    ? `${(Math.random() * 4 + 11).toFixed(1)}px`
-    : `${(Math.random() * 8 + 14).toFixed(1)}px`;
-  heart.style.opacity = mobile ? "0.68" : "0.85";
-  heart.style.pointerEvents = "none";
-  heart.style.zIndex = "2";
-  const dur = (Math.random() * 2.5 + 7.5).toFixed(1);
-  heart.style.animationDuration = `${dur}s`;
-  document.body.appendChild(heart);
-
-  setTimeout(() => heart.remove(), (Number(dur) + 1.2) * 1000);
-}
-
-function createRomanticRoseRain() {
-  if (!storyUnlockedByReading || (typeof document !== "undefined" && document.hidden)) return;
-  const maxRoses = isMobileViewport() ? 3 : 6;
-  const activeRoses = document.querySelectorAll(".floating-heart.rose-drop").length;
-  if (activeRoses >= maxRoses) return;
-
-  const mobile = isMobileViewport();
-  const rose = document.createElement("div");
-  rose.className = "floating-heart rose-drop";
-  const roseIcons = ["🌹", "🌷", "🌺", "💐"];
-  rose.innerText = roseIcons[Math.floor(Math.random() * roseIcons.length)];
-  rose.style.left = `${pickSafeFloatingLeftPercent().toFixed(1)}vw`;
-  rose.style.fontSize = mobile
-    ? `${(Math.random() * 4 + 12).toFixed(1)}px`
-    : `${(Math.random() * 7 + 15).toFixed(1)}px`;
-  rose.style.opacity = mobile ? "0.65" : "0.82";
-  rose.style.pointerEvents = "none";
-  rose.style.zIndex = "2";
-  const dur = (Math.random() * 3 + 8.5).toFixed(1);
-  rose.style.animationDuration = `${dur}s`;
-  document.body.appendChild(rose);
-
-  setTimeout(() => rose.remove(), (Number(dur) + 1.2) * 1000);
-}
-
+function createFloatingHeart() {}
+function createRomanticRoseRain() {}
 function createCoupleRainPair() {}
 function createFloatingName() {}
-
-setInterval(createFloatingHeart, 3400);
-setInterval(createRomanticRoseRain, 4600);
 
 function initLottieAnimations() {
   if (isMobileViewport() || typeof lottie === "undefined") return;
@@ -3497,69 +3457,3 @@ setInterval(() => {
   updateAhmedBirthdayCountdown();
   syncMusicPlaylistForDay(false, false);
 }, 1000);
-(function fixDuplicateKeypadOnce() {
-  function run() {
-    const keypad = document.querySelector('.lock-keypad');
-    if (!keypad || keypad.dataset.nogaFixed === '1') return;
-    keypad.dataset.nogaFixed = '1';
-
-    const display =
-      document.getElementById('lockDisplay') ||
-      document.querySelector('.lock-display');
-    const errorEl =
-      document.getElementById('lockError') ||
-      document.querySelector('.lock-error');
-
-    // إزالة أي listeners قديمة مكررة على أزرار الكيباد
-    keypad.querySelectorAll('.pad-btn').forEach((btn) => {
-      btn.removeAttribute('onclick');
-      const fresh = btn.cloneNode(true);
-      btn.replaceWith(fresh);
-    });
-
-    let lastFire = 0;
-
-    keypad.addEventListener('click', (e) => {
-      const btn = e.target.closest('.pad-btn');
-      if (!btn || !keypad.contains(btn)) return;
-
-      const now = Date.now();
-      if (now - lastFire < 180) return;
-      lastFire = now;
-
-      e.preventDefault();
-      e.stopPropagation();
-
-      if (errorEl) errorEl.textContent = '';
-
-      if (!display) return;
-      const raw = (display.dataset.value || display.textContent || '').replace(/\D/g, '');
-
-      if (btn.classList.contains('pad-clear')) {
-        display.dataset.value = '';
-        display.textContent = '-- / -- / --';
-        return;
-      }
-
-      if (btn.classList.contains('pad-back')) {
-        const next = raw.slice(0, -1);
-        display.dataset.value = next;
-        display.textContent = next || '-- / -- / --';
-        return;
-      }
-
-      const digit = (btn.dataset.digit || btn.textContent || '').trim();
-      if (/^\d$/.test(digit) && raw.length < 8) {
-        const next = raw + digit;
-        display.dataset.value = next;
-        display.textContent = next;
-      }
-    });
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', run, { once: true });
-  } else {
-    run();
-  }
-})();
