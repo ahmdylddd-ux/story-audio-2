@@ -1756,3 +1756,107 @@ body.birthday-confetti-active #celebrationCanvas {
     transition-duration: 0.01ms !important;
   }
 }
+/* =========================================================
+   توصيل الإطار الجانبي بالغلاف (فوق) والفوتر (تحت) - إضافة فقط
+   ========================================================= */
+
+/* 1) تمديد الخطوط الجانبية الخارجية للأعلى والأسفل بشكل متصل */
+.ahmed-nigar-side-rail-left::after,
+.ahmed-nigar-side-rail-right::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  right: auto;
+  top: 0;
+  width: 1.5px;
+  height: 26px;
+  background: linear-gradient(to bottom, transparent, rgba(245, 214, 176, 0.95), rgba(255, 143, 171, 0.85));
+  border-radius: 999px;
+  opacity: 0.95;
+  box-shadow: 0 0 10px rgba(255, 143, 171, 0.55);
+}
+
+.ahmed-nigar-side-rail-right::after {
+  left: auto;
+  right: 5px;
+  background: linear-gradient(to bottom, transparent, rgba(245, 214, 176, 0.95), rgba(255, 143, 171, 0.85));
+}
+
+/* 2) تاج علوي صغير (قلوب/نجوم) يوصل الجانبين بالإطار العلوي */
+.ahmed-nigar-side-rail-left::before,
+.ahmed-nigar-side-rail-right::before {
+  box-shadow: 0 0 14px rgba(255, 143, 171, 0.35);
+}
+
+/* 3) زخرفة علوية للغلاف تتصل بالخطوط الجانبية */
+.cover::before {
+  content: "♥ ─── ✦ ─── ♥";
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #ffe7a3;
+  font-size: 14px;
+  letter-spacing: 4px;
+  text-shadow: 0 0 12px rgba(255, 214, 118, 0.65);
+  opacity: 0.92;
+  pointer-events: none;
+  z-index: 3;
+  white-space: nowrap;
+}
+
+/* 4) زخرفة سفلية عند الفوتر تتصل بالخطوط الجانبية */
+footer {
+  position: relative;
+}
+
+footer::before {
+  content: "♥ ─── ✦ ─── ♥";
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #ffe7a3;
+  font-size: 14px;
+  letter-spacing: 4px;
+  text-shadow: 0 0 12px rgba(255, 214, 118, 0.65);
+  opacity: 0.92;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* 5) توصيل الخطوط الداخلية في كارت الغلاف بالخارجية */
+#storyInlineCoverCard::before,
+#storyInlineCoverCard::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60%;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, rgba(246, 206, 128, 0.85), transparent);
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+#storyInlineCoverCard::before {
+  top: -2px;
+}
+
+#storyInlineCoverCard::after {
+  bottom: -2px;
+}
+
+/* 6) تحسين مظهر الخطوط الجانبية على الموبايل لتكون متصلة أوضح */
+@media (max-width: 540px) {
+  .ahmed-nigar-side-rail-left::after,
+  .ahmed-nigar-side-rail-right::after {
+    height: 20px;
+  }
+
+  .cover::before,
+  footer::before {
+    font-size: 12px;
+    letter-spacing: 3px;
+  }
+}
