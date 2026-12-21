@@ -2795,24 +2795,52 @@ function startCelebration() {
   renderCelebrationFrame();
 }
 
-function createFloatingHeart() {
-  if (!storyUnlockedByReading) return;
-  const activeHearts = document.querySelectorAll(".floating-heart").length;
-  if (activeHearts >= 5) return;
-
-  const heart = document.createElement("div");
-  heart.className = "floating-heart";
-  const icons = ["❤️", "💕", "🌹", "🌸", "✨", "⭐"];
-  heart.innerText = icons[Math.floor(Math.random() * icons.length)];
-  heart.style.left = Math.random() * 92 + "vw";
-  heart.style.fontSize = Math.random() * 14 + 14 + "px";
-  heart.style.animationDuration = Math.random() * 3 + 4.8 + "s";
-  document.body.appendChild(heart);
-
-  setTimeout(() => heart.remove(), 8000);
+function isMobileViewport() {
+  return typeof window !== "undefined" && window.innerWidth <= 540;
 }
 
-setInterval(createFloatingHeart, 2600);
+function pickSafeFloatingLeftPercent(isName = false) {
+  const mobile = isMobileViewport();
+  if (mobile) {
+    const zones = isName
+      ? [
+          [4, 20],
+          [66, 82]
+        ]
+      : [
+          [5, 18],
+          [46, 56],
+          [80, 92]
+        ];
+    const [minP, maxP] = zones[Math.floor(Math.random() * zones.length)];
+    return minP + Math.random() * (maxP - minP);
+  }
+  return 8 + Math.random() * 78;
+}
+
+function createFloatingHeart() {
+  if (!storyUnlockedByReading) return;
+  const maxHearts = isMobileViewport() ? 4 : 6;
+  const activeHearts = document.querySelectorAll(".floating-heart").length;
+  if (activeHearts >= maxHearts) return;
+
+  const mobile = isMobileViewport();
+  const heart = document.createElement("div");
+  heart.className = "floating-heart";
+  const icons = ["❤️", "💕", "🌹", "🌸", "✨"];
+  heart.innerText = icons[Math.floor(Math.random() * icons.length)];
+  heart.style.left = `${pickSafeFloatingLeftPercent(false).toFixed(1)}vw`;
+  heart.style.fontSize = mobile
+    ? `${(Math.random() * 6 + 11).toFixed(1)}px`
+    : `${(Math.random() * 10 + 14).toFixed(1)}px`;
+  heart.style.opacity = mobile ? "0.68" : "0.82";
+  heart.style.pointerEvents = "none";
+  heart.style.zIndex = "1";
+  heart.style.animationDuration = `${(Math.random() * 2.5 + 6.5).toFixed(1)}s`;
+  document.body.appendChild(heart);
+
+  setTimeout(() => heart.remove(), 9500);
+}
 
 const FLOATING_NAME_VARIANTS = [
   { text: "Ahmed 💕 Nigar", className: "name-couple" },
@@ -2823,22 +2851,33 @@ const FLOATING_NAME_VARIANTS = [
 
 function createFloatingName() {
   if (!storyUnlockedByReading) return;
+  const maxNames = isMobileViewport() ? 2 : 3;
   const activeNames = document.querySelectorAll(".floating-name").length;
-  if (activeNames >= 3) return;
+  if (activeNames >= maxNames) return;
 
+  const mobile = isMobileViewport();
   const variant = FLOATING_NAME_VARIANTS[Math.floor(Math.random() * FLOATING_NAME_VARIANTS.length)];
   const nameEl = document.createElement("div");
   nameEl.className = `floating-name ${variant.className}`;
   nameEl.innerText = variant.text;
-  nameEl.style.left = Math.random() * 72 + 10 + "vw";
-  nameEl.style.animationDuration = Math.random() * 2.2 + 6.2 + "s";
+  nameEl.style.left = `${pickSafeFloatingLeftPercent(true).toFixed(1)}vw`;
+  nameEl.style.maxWidth = mobile ? "36vw" : "240px";
+  nameEl.style.whiteSpace = "nowrap";
+  nameEl.style.overflow = "hidden";
+  nameEl.style.textOverflow = "ellipsis";
+  nameEl.style.fontSize = mobile ? "12px" : "16px";
+  nameEl.style.opacity = mobile ? "0.42" : "0.62";
+  nameEl.style.pointerEvents = "none";
+  nameEl.style.zIndex = "1";
+  nameEl.style.animationDuration = `${(Math.random() * 2.5 + 8.5).toFixed(1)}s`;
 
   document.body.appendChild(nameEl);
 
-  setTimeout(() => nameEl.remove(), 9000);
+  setTimeout(() => nameEl.remove(), 11500);
 }
 
-setInterval(createFloatingName, 4600);
+setInterval(createFloatingHeart, 3400);
+setInterval(createFloatingName, 6500);
 
 function initDaysSecretVaultTrigger() {
   const daysEl = document.getElementById("days");
