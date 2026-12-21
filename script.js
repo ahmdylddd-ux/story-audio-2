@@ -11,6 +11,10 @@ const FIREBASE_CONFIG = {
   measurementId: "G-SG3X2QFQ7K"
 };
 
+// خامات التصميم الجديد المعتمدة
+const NEW_COVER_ROSE_URL = "https://i.postimg.cc/2S2t3vtW/file-0000000056fc820aa8aa130b337ea99b.png";
+const NEW_COVER_PETAL_URL = "https://i.postimg.cc/YC7QmsFh/file-000000008ba08210baef43b146b9c563.png";
+
 // مقفول دائماً في الوضع الطبيعي: يعتمد فقط على التاريخ الفعلي بتوقيت القاهرة
 const TEST_TODAY_MODE = false;
 const NIGAR_BDAY = { month: 12, day: 14 };
@@ -1170,7 +1174,11 @@ function ensureSkipWelcomeButton() {
   skipBtn.style.opacity = "0.94";
 }
 
-// يبني البطاقة النبيتي مدمجة في أول الحكاية (بدون شاشة fixed تغطي الشاشة وتمنع الفتح)
+function buildInlineCoverRailHtml() {
+  return Array.from({ length: 5 }, () => `<span class="nigar-cover-rail-gem">♥</span>`).join("");
+}
+
+// يبني البطاقة النبيتي مدمجة في أول الحكاية بالتصميم الجديد (107196) والصور الجديدة
 function initRomanceCoverDesign() {
   const cover = document.getElementById("romanceCoverScreen");
   if (cover) {
@@ -1181,131 +1189,18 @@ function initRomanceCoverDesign() {
     cover.style.pointerEvents = "none";
   }
 
-  if (document.head && !document.getElementById("ahmedNigarNewCoverStyle")) {
-    const styleEl = document.createElement("style");
-    styleEl.id = "ahmedNigarNewCoverStyle";
-    styleEl.textContent = `
-      #romanceCoverScreen {
-        display: none !important;
-        visibility: hidden !important;
-        pointer-events: none !important;
-      }
-      #storyInlineCoverCard {
-        width: 100%;
-        max-width: 420px;
-        margin: 14px auto 22px;
-        padding: 26px 20px 22px;
-        border-radius: 26px;
-        border: 1.5px solid rgba(232, 190, 118, 0.78);
-        background: linear-gradient(170deg, rgba(72, 12, 27, 0.96), rgba(36, 6, 16, 0.98));
-        box-shadow: 0 18px 45px rgba(0, 0, 0, 0.52), inset 0 0 0 1px rgba(255, 209, 102, 0.25);
-        text-align: center;
-        color: #fff3e0;
-        direction: rtl;
-      }
-      .nigar-cover-divider {
-        height: 1px;
-        width: 72%;
-        margin: 10px auto;
-        background: linear-gradient(90deg, transparent, rgba(232, 190, 118, 0.8), transparent);
-      }
-      .nigar-cover-twin-hearts {
-        color: #e8be76;
-        font-size: 20px;
-        letter-spacing: 3px;
-      }
-      .nigar-cover-en-title {
-        font-size: 12.5px;
-        letter-spacing: 2.2px;
-        color: #f3d5a5;
-        text-transform: uppercase;
-        margin: 4px 0 8px;
-      }
-      .nigar-cover-gold-dot {
-        color: #e8be76;
-        font-size: 12px;
-        margin: 4px 0;
-      }
-      .nigar-cover-sub-ar {
-        font-size: 14px;
-        color: #ffe6d5;
-        margin: 6px 0 10px;
-        line-height: 1.7;
-      }
-      .nigar-cover-couple {
-        font-size: 23px;
-        font-weight: 800;
-        color: #f5d69b;
-        letter-spacing: 1.5px;
-        margin: 6px 0 10px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-      }
-      .nigar-cover-couple .heart-red {
-        color: #ff2a55;
-        font-size: 21px;
-      }
-      .nigar-cover-rose-wrap {
-        position: relative;
-        width: 140px;
-        height: 148px;
-        margin: 10px auto 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
-      .nigar-cover-rose-emoji {
-        font-size: 92px;
-        line-height: 1;
-        filter: drop-shadow(0 10px 24px rgba(255, 42, 85, 0.35));
-      }
-      .nigar-cover-mini-heart-1 {
-        position: absolute;
-        top: 22px;
-        right: 6px;
-        color: #f5d69b;
-        font-size: 15px;
-      }
-      .nigar-cover-mini-heart-2 {
-        position: absolute;
-        top: 52px;
-        right: 14px;
-        color: #f5d69b;
-        font-size: 12px;
-      }
-      .nigar-cover-dedication {
-        font-size: 23px;
-        font-weight: 800;
-        line-height: 1.45;
-        color: #fff6ea;
-        margin: 8px 0 10px;
-      }
-      .nigar-cover-outline-heart {
-        color: #f5d69b;
-        font-size: 18px;
-        margin: 6px 0;
-      }
-      .nigar-cover-caption {
-        font-size: 14px;
-        line-height: 1.8;
-        color: #f2dcd4;
-        margin: 6px 0 10px;
-      }
-    `;
-    document.head.appendChild(styleEl);
-  }
-
   const storyEl = document.getElementById("story");
   if (storyEl && !document.getElementById("storyInlineCoverCard")) {
     const inlineCard = document.createElement("div");
     inlineCard.id = "storyInlineCoverCard";
     inlineCard.innerHTML = `
-      <div class="nigar-cover-twin-hearts">♡ ♡</div>
-      <div class="nigar-cover-divider"></div>
-      <div class="nigar-cover-en-title">A LOVE STORY MADE WITH HEART</div>
-      <div class="nigar-cover-gold-dot">♥</div>
+      <aside class="nigar-cover-rail-left" aria-hidden="true">${buildInlineCoverRailHtml()}</aside>
+      <aside class="nigar-cover-rail-right" aria-hidden="true">${buildInlineCoverRailHtml()}</aside>
+      <div class="nigar-cover-top-bar" aria-hidden="true">
+        <span class="nigar-cover-twin-hearts">♡♡</span>
+      </div>
+      <div class="nigar-cover-en-title" dir="ltr">A LOVE STORY MADE WITH HEART</div>
+      <div class="nigar-cover-gold-dot" aria-hidden="true">♥</div>
       <div class="nigar-cover-sub-ar">تربجها .. حكاية طالعة من قلبي ليكي</div>
       <div class="nigar-cover-couple" dir="ltr">
         <span>AHMED</span>
@@ -1313,14 +1208,53 @@ function initRomanceCoverDesign() {
         <span>NIGAR</span>
       </div>
       <div class="nigar-cover-divider"></div>
-      <div class="nigar-cover-gold-dot">♥</div>
+      <div class="nigar-cover-gold-dot" aria-hidden="true">♥</div>
       <div class="nigar-cover-rose-wrap">
-        <span class="nigar-cover-rose-emoji">🌹</span>
-        <span class="nigar-cover-mini-heart-1">♡</span>
-        <span class="nigar-cover-mini-heart-2">♡</span>
+        <span class="nigar-cover-rose-glow" aria-hidden="true"></span>
+        <img
+          src="${NEW_COVER_PETAL_URL}"
+          alt=""
+          aria-hidden="true"
+          class="nigar-cover-petal-img nigar-cover-petal-tl"
+          loading="eager"
+          decoding="async"
+        />
+        <img
+          src="${NEW_COVER_PETAL_URL}"
+          alt=""
+          aria-hidden="true"
+          class="nigar-cover-petal-img nigar-cover-petal-br"
+          loading="eager"
+          decoding="async"
+        />
+        <img
+          src="${NEW_COVER_PETAL_URL}"
+          alt=""
+          aria-hidden="true"
+          class="nigar-cover-petal-img nigar-cover-petal-edge-l"
+          loading="eager"
+          decoding="async"
+        />
+        <img
+          src="${NEW_COVER_PETAL_URL}"
+          alt=""
+          aria-hidden="true"
+          class="nigar-cover-petal-img nigar-cover-petal-edge-r"
+          loading="eager"
+          decoding="async"
+        />
+        <img
+          src="${NEW_COVER_ROSE_URL}"
+          alt="وردة حمراء"
+          class="nigar-cover-rose-img"
+          loading="eager"
+          decoding="async"
+        />
+        <span class="nigar-cover-mini-heart-1" aria-hidden="true">♡</span>
+        <span class="nigar-cover-mini-heart-2" aria-hidden="true">♡</span>
       </div>
       <div class="nigar-cover-dedication">إلى نوجا.. أجمل صديقة<br>في حياتي</div>
-      <div class="nigar-cover-outline-heart">♡</div>
+      <div class="nigar-cover-outline-heart" aria-hidden="true">♡</div>
       <div class="nigar-cover-caption">في حكايات تبدأ بكلمة .. وحكايتنا بدأت بيوم<br>مش هنساها. ✦</div>
       <div class="nigar-cover-divider"></div>
     `;
@@ -2798,1021 +2732,255 @@ function buildSideRail(sideClass, isLeft) {
     badge.style.border = isCenter
       ? "1px solid rgba(255, 143, 171, 0.85)"
       : "1px solid rgba(255, 209, 102, 0.65)";
-    badge.style.boxShadow = "0 0 8px rgba(255, 77, 109, 0.45)";
+    badge.style.boxShadow = "0 0 8px rgba(255, 117, 159, 0.35)";
     rail.appendChild(badge);
   });
 
   return rail;
 }
 
-function initSideAccents() {
-  if (!document.body || document.getElementById("ahmedNigarSideAccents")) return;
-
-  const wrapper = document.createElement("div");
-  wrapper.id = "ahmedNigarSideAccents";
-  wrapper.style.position = "fixed";
-  wrapper.style.inset = "0";
-  wrapper.style.pointerEvents = "none";
-  wrapper.style.userSelect = "none";
-  wrapper.style.zIndex = "2";
-  wrapper.style.overflow = "hidden";
-
-  const leftRail = buildSideRail("side-accent-left", true);
-  const rightRail = buildSideRail("side-accent-right", false);
-
-  wrapper.appendChild(leftRail);
-  wrapper.appendChild(rightRail);
-  document.body.appendChild(wrapper);
-
-  const applyResponsiveSpacing = () => {
-    const isCompact = window.innerWidth <= 480;
-    leftRail.style.left = isCompact ? "2px" : "4px";
-    rightRail.style.right = isCompact ? "2px" : "4px";
-  };
-
-  applyResponsiveSpacing();
-  window.addEventListener("resize", applyResponsiveSpacing);
-}
-
-const FLOATING_NAMES = ["نوجا", "احمد", "Noga", "Ahmed", "Nigar", "Ahmed 💗 Nigar"];
-const FLOATING_SYMBOLS = ["❤️", "💕", "💗", "🌹", "✨"];
-const FLOATING_NAME_STYLES = [
-  { color: "#ff85a1", shadow: "0 1px 6px rgba(255, 117, 159, 0.42)", bg: "rgba(255, 117, 159, 0.12)", border: "rgba(255, 133, 161, 0.34)" },
-  { color: "#ff4d6d", shadow: "0 1px 6px rgba(255, 77, 109, 0.45)", bg: "rgba(255, 77, 109, 0.12)", border: "rgba(255, 77, 109, 0.34)" },
-  { color: "#ffd166", shadow: "0 1px 6px rgba(255, 209, 102, 0.38)", bg: "rgba(255, 209, 102, 0.12)", border: "rgba(255, 209, 102, 0.32)" },
-  { color: "#ff2a55", shadow: "0 1px 6px rgba(255, 42, 85, 0.45)", bg: "rgba(255, 42, 85, 0.12)", border: "rgba(255, 42, 85, 0.34)" }
-];
-
-const MAX_FLOATING_HEARTS = 15;
-const MAX_FLOATING_NAMES = 9;
-
-function isPhoneViewport() {
-  return typeof window !== "undefined" && window.innerWidth <= 600;
-}
-
-function createHeart() {
+function initRomanticSideRails() {
   if (!document.body) return;
-  const activeHearts = document.querySelectorAll(".floating-heart");
-  if (activeHearts.length >= MAX_FLOATING_HEARTS) return;
+  if (document.querySelector(".ahmed-nigar-side-rail-left")) return;
 
-  const isPhone = isPhoneViewport();
-  const heart = document.createElement("div");
-
-  heart.className = "floating-heart";
-  heart.innerText = FLOATING_SYMBOLS[Math.floor(Math.random() * FLOATING_SYMBOLS.length)];
-  heart.style.left = (isPhone ? 7 + Math.random() * 82 : Math.random() * 94) + "vw";
-  heart.style.fontSize = (isPhone ? 15 + Math.random() * 10 : 15 + Math.random() * 17) + "px";
-  heart.style.zIndex = "1";
-  heart.style.pointerEvents = "none";
-  heart.style.userSelect = "none";
-
-  document.body.appendChild(heart);
-  setTimeout(() => heart.remove(), 6000);
-}
-
-function buildColoredCoupleLabel(containerEl) {
-  const ahmedSpan = document.createElement("span");
-  ahmedSpan.innerText = "Ahmed";
-  ahmedSpan.style.color = "#ff9ebb";
-  ahmedSpan.style.fontWeight = "700";
-
-  const heartSpan = document.createElement("span");
-  heartSpan.innerText = " 💗 ";
-  heartSpan.style.color = "#ff2a55";
-
-  const nigarSpan = document.createElement("span");
-  nigarSpan.innerText = "Nigar";
-  nigarSpan.style.color = "#ffd166";
-  nigarSpan.style.fontWeight = "700";
-
-  containerEl.appendChild(ahmedSpan);
-  containerEl.appendChild(heartSpan);
-  containerEl.appendChild(nigarSpan);
-}
-
-function createFloatingName() {
-  if (!document.body) return;
-  const activeNames = document.querySelectorAll(".floating-name");
-  if (activeNames.length >= MAX_FLOATING_NAMES) return;
-
-  const isPhone = isPhoneViewport();
-  const nameEl = document.createElement("div");
-  const pickedName = FLOATING_NAMES[Math.floor(Math.random() * FLOATING_NAMES.length)];
-  const pickedStyle = FLOATING_NAME_STYLES[Math.floor(Math.random() * FLOATING_NAME_STYLES.length)];
-  const isCoupleCombo = pickedName === "Ahmed 💗 Nigar";
-
-  const minLeft = isPhone ? 9 : 8;
-  const maxSpan = isPhone ? (isCoupleCombo ? 46 : 58) : 76;
-  const startLeft = minLeft + Math.random() * maxSpan;
-  const driftX = (Math.random() > 0.5 ? 1 : -1) * (isPhone ? 4 + Math.random() * 6 : 8 + Math.random() * 12);
-  const tiltDeg = (Math.random() > 0.5 ? 1 : -1) * (isPhone ? 1 + Math.random() * 2 : 1.5 + Math.random() * 2.5);
-  const durationMs = 7000 + Math.random() * 1800;
-
-  nameEl.className = "floating-name";
-  nameEl.dir = "ltr";
-
-  if (isCoupleCombo) {
-    buildColoredCoupleLabel(nameEl);
-  } else {
-    nameEl.innerText = pickedName;
-    nameEl.style.color = pickedStyle.color;
-  }
-
-  nameEl.style.position = "fixed";
-  nameEl.style.bottom = "-38px";
-  nameEl.style.left = startLeft + "vw";
-  nameEl.style.maxWidth = isPhone ? "76vw" : "none";
-  nameEl.style.padding = isPhone ? (isCoupleCombo ? "3px 9px" : "2px 8px") : (isCoupleCombo ? "3px 10px" : "2px 9px");
-  nameEl.style.borderRadius = "999px";
-  nameEl.style.background = pickedStyle.bg;
-  nameEl.style.border = `1px solid ${pickedStyle.border}`;
-  nameEl.style.fontSize = (isPhone ? (isCoupleCombo ? 15.5 : 13.5 + Math.random() * 1.5) : (isCoupleCombo ? 15 : 13.5)) + "px";
-  nameEl.style.fontWeight = "600";
-  nameEl.style.letterSpacing = isPhone ? "0.3px" : "0.4px";
-  nameEl.style.textShadow = pickedStyle.shadow;
-  nameEl.style.pointerEvents = "none";
-  nameEl.style.userSelect = "none";
-  nameEl.style.whiteSpace = "nowrap";
-  nameEl.style.zIndex = "1";
-  nameEl.style.opacity = "0";
-  nameEl.style.willChange = "transform, opacity";
-  nameEl.style.transform = "translate3d(0, 0, 0) rotate(0deg)";
-  nameEl.style.transition = `transform ${durationMs}ms linear, opacity ${Math.round(durationMs * 0.2)}ms ease-in-out`;
-
-  document.body.appendChild(nameEl);
-
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      nameEl.style.opacity = "0.62";
-      nameEl.style.transform = `translate3d(${driftX}px, -112vh, 0) rotate(${tiltDeg}deg)`;
-
-      setTimeout(() => {
-        nameEl.style.opacity = "0";
-      }, Math.round(durationMs * 0.8));
-    });
-  });
-
-  setTimeout(() => nameEl.remove(), durationMs + 250);
+  document.body.appendChild(buildSideRail("ahmed-nigar-side-rail-left", true));
+  document.body.appendChild(buildSideRail("ahmed-nigar-side-rail-right", false));
 }
 
 function isSameMonthDay(cairo, month, day) {
-  return Boolean(cairo && cairo.month === month && cairo.day === day);
+  return cairo.month === month && cairo.day === day;
 }
 
-function getNextAnnualDateUtcMs(nowMs, cairo, month, day) {
+function getNextBirthdayTargetMs(month, day, nowMs = Date.now()) {
+  const cairo = getCairoParts(new Date(nowMs));
   let targetYear = cairo.year;
-  if (cairo.month > month || (cairo.month === month && cairo.day > day)) {
-    targetYear = cairo.year + 1;
+  let targetMs = cairoDateTimeToUtcMs(targetYear, month, day, 0, 0, 0);
+
+  if (nowMs >= targetMs) {
+    targetYear += 1;
+    targetMs = cairoDateTimeToUtcMs(targetYear, month, day, 0, 0, 0);
   }
-  return {
-    year: targetYear,
-    utcMs: cairoDateTimeToUtcMs(targetYear, month, day, 0, 0, 0)
-  };
-}
-
-let celebrationActive = false;
-let celebrationCanvas = null;
-let celebrationCtx = null;
-let rockets = [];
-let sparks = [];
-let confettiPieces = [];
-let celebrationLoopId = null;
-let lastRocketLaunchMs = 0;
-
-const CELEBRATION_COLORS = ["#ff2a55", "#ffb703", "#ffd6b0", "#ff759f", "#ffd166", "#ff4d6d"];
-
-function initCelebrationCanvas() {
-  celebrationCanvas = document.getElementById("celebrationCanvas");
-  if (!celebrationCanvas || typeof celebrationCanvas.getContext !== "function") return;
-  celebrationCtx = celebrationCanvas.getContext("2d");
-  resizeCelebrationCanvas();
-  window.addEventListener("resize", resizeCelebrationCanvas);
-}
-
-function resizeCelebrationCanvas() {
-  if (!celebrationCanvas || !celebrationCtx) return;
-  const dpr = Math.min(2, Number(window.devicePixelRatio) || 1);
-  const cssWidth = window.innerWidth;
-  const cssHeight = window.innerHeight;
-  celebrationCanvas.width = Math.round(cssWidth * dpr);
-  celebrationCanvas.height = Math.round(cssHeight * dpr);
-  celebrationCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-}
-
-function spawnRocket() {
-  if (!celebrationCanvas) return;
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  rockets.push({
-    x: w * (0.15 + Math.random() * 0.7),
-    y: h + 10,
-    vx: (Math.random() - 0.5) * 2.2,
-    vy: -(7.5 + Math.random() * 3.5),
-    targetY: h * (0.16 + Math.random() * 0.34),
-    color: CELEBRATION_COLORS[Math.floor(Math.random() * CELEBRATION_COLORS.length)]
-  });
-}
-
-function explodeRocket(rocket) {
-  const count = 34;
-  for (let i = 0; i < count; i++) {
-    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.2;
-    const speed = 1.8 + Math.random() * 4.2;
-    sparks.push({
-      x: rocket.x,
-      y: rocket.y,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-      alpha: 1,
-      decay: 0.015 + Math.random() * 0.015,
-      color: rocket.color,
-      size: 2 + Math.random() * 2.2
-    });
-  }
-}
-
-function spawnConfettiBatch(amount = 14) {
-  if (!celebrationCanvas) return;
-  const w = window.innerWidth;
-  for (let i = 0; i < amount; i++) {
-    confettiPieces.push({
-      x: Math.random() * w,
-      y: -15 - Math.random() * 40,
-      w: 6 + Math.random() * 6,
-      h: 4 + Math.random() * 5,
-      vy: 1.8 + Math.random() * 2.6,
-      vx: (Math.random() - 0.5) * 1.8,
-      angle: Math.random() * Math.PI * 2,
-      spin: (Math.random() - 0.5) * 0.14,
-      color: CELEBRATION_COLORS[Math.floor(Math.random() * CELEBRATION_COLORS.length)]
-    });
-  }
-}
-
-function renderCelebrationFrame(nowMs) {
-  if (!celebrationCanvas || !celebrationCtx) return;
-
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  celebrationCtx.clearRect(0, 0, w, h);
-
-  if (celebrationActive && nowMs - lastRocketLaunchMs > 1100) {
-    spawnRocket();
-    if (confettiPieces.length < 75) spawnConfettiBatch(8);
-    lastRocketLaunchMs = nowMs;
-  }
-
-  for (let i = rockets.length - 1; i >= 0; i--) {
-    const r = rockets[i];
-    r.x += r.vx;
-    r.y += r.vy;
-    r.vy += 0.08;
-
-    celebrationCtx.beginPath();
-    celebrationCtx.arc(r.x, r.y, 3, 0, Math.PI * 2);
-    celebrationCtx.fillStyle = r.color;
-    celebrationCtx.fill();
-
-    if (r.y <= r.targetY || r.vy >= 0) {
-      explodeRocket(r);
-      rockets.splice(i, 1);
-    }
-  }
-
-  for (let i = sparks.length - 1; i >= 0; i--) {
-    const s = sparks[i];
-    s.x += s.vx;
-    s.y += s.vy;
-    s.vy += 0.05;
-    s.vx *= 0.985;
-    s.alpha -= s.decay;
-
-    if (s.alpha <= 0) {
-      sparks.splice(i, 1);
-      continue;
-    }
-
-    celebrationCtx.save();
-    celebrationCtx.globalAlpha = Math.max(0, s.alpha);
-    celebrationCtx.beginPath();
-    celebrationCtx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
-    celebrationCtx.fillStyle = s.color;
-    celebrationCtx.fill();
-    celebrationCtx.restore();
-  }
-
-  for (let i = confettiPieces.length - 1; i >= 0; i--) {
-    const c = confettiPieces[i];
-    c.x += c.vx + Math.sin(c.angle) * 0.5;
-    c.y += c.vy;
-    c.angle += c.spin;
-
-    if (c.y > h + 20) {
-      confettiPieces.splice(i, 1);
-      continue;
-    }
-
-    celebrationCtx.save();
-    celebrationCtx.translate(c.x, c.y);
-    celebrationCtx.rotate(c.angle);
-    celebrationCtx.fillStyle = c.color;
-    celebrationCtx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
-    celebrationCtx.restore();
-  }
-
-  if (celebrationActive || rockets.length > 0 || sparks.length > 0 || confettiPieces.length > 0) {
-    celebrationLoopId = requestAnimationFrame(renderCelebrationFrame);
-  } else {
-    celebrationLoopId = null;
-  }
-}
-
-function setCelebrationState(shouldCelebrate) {
-  celebrationActive = Boolean(shouldCelebrate);
-  if (celebrationActive) {
-    if (!celebrationCanvas) initCelebrationCanvas();
-    if (confettiPieces.length === 0) spawnConfettiBatch(24);
-    if (!celebrationLoopId && celebrationCanvas && celebrationCtx) {
-      celebrationLoopId = requestAnimationFrame(renderCelebrationFrame);
-    }
-  }
+  return targetMs;
 }
 
 function updateBirthdayCountdown() {
   const nowMs = Date.now();
   const cairo = getCairoParts(new Date(nowMs));
+  const isNigarDay = isNigarsSpecialDay(cairo);
 
-  const countdownSection = document.getElementById("birthdaySection");
-  const surpriseSection = document.getElementById("birthdaySurprise");
   const labelEl = document.getElementById("birthdayCountdownLabel");
+  const surpriseEl = document.getElementById("birthdaySurprise");
 
-  const ahmedCountdownSection = document.getElementById("ahmedBirthdaySection");
-  const ahmedSurpriseSection = document.getElementById("ahmedBirthdaySurprise");
-  const ahmedLabelEl = document.getElementById("ahmedBirthdayCountdownLabel");
+  if (isNigarDay) {
+    if (labelEl) labelEl.innerText = "النهارده عيد ميلاد نوجا ❤️🎂";
+    setText("birthdayDays", "0");
+    setText("birthdayHours", "00");
+    setText("birthdayMinutes", "00");
+    setText("birthdaySeconds", "00");
 
-  const isNigarBirthday = isNigarsSpecialDay(cairo);
-  const isAhmedBirthday = isAhmedsSpecialDay(cairo);
-
-  if (isNigarBirthday) {
-    if (countdownSection) countdownSection.style.display = "none";
-    if (surpriseSection) surpriseSection.style.display = "block";
+    if (surpriseEl && surpriseEl.style.display !== "block") {
+      surpriseEl.style.display = "block";
+      startCelebration();
+    }
   } else {
-    if (countdownSection) countdownSection.style.display = "block";
-    if (surpriseSection) surpriseSection.style.display = "none";
+    if (labelEl) labelEl.innerText = "فاضل على يوم ميلادك";
+    if (surpriseEl) surpriseEl.style.display = "none";
 
-    const nextNigar = getNextAnnualDateUtcMs(nowMs, cairo, NIGAR_BDAY.month, NIGAR_BDAY.day);
-    if (labelEl) labelEl.innerText = `فاضل على يوم ميلادك (${nextNigar.year})`;
-    const b = splitDuration(nextNigar.utcMs - nowMs);
-    setText("birthdayDays", b.days);
-    setText("birthdayHours", padZero(b.hours));
-    setText("birthdayMinutes", padZero(b.minutes));
-    setText("birthdaySeconds", padZero(b.seconds));
+    const targetMs = getNextBirthdayTargetMs(NIGAR_BDAY.month, NIGAR_BDAY.day, nowMs);
+    const t = splitDuration(targetMs - nowMs);
+    setText("birthdayDays", t.days);
+    setText("birthdayHours", padZero(t.hours));
+    setText("birthdayMinutes", padZero(t.minutes));
+    setText("birthdaySeconds", padZero(t.seconds));
   }
-
-  const nextAhmed = getNextAnnualDateUtcMs(nowMs, cairo, AHMED_BDAY.month, AHMED_BDAY.day);
-  if (isAhmedBirthday) {
-    if (ahmedCountdownSection) ahmedCountdownSection.style.display = "none";
-    if (ahmedSurpriseSection) ahmedSurpriseSection.style.display = "block";
-  } else {
-    if (ahmedCountdownSection) ahmedCountdownSection.style.display = "block";
-    if (ahmedSurpriseSection) ahmedSurpriseSection.style.display = "none";
-
-    if (ahmedLabelEl) ahmedLabelEl.innerText = `فاضل على عيد ميلادي (${nextAhmed.year})`;
-    const a = splitDuration(nextAhmed.utcMs - nowMs);
-    setText("ahmedBirthdayDays", a.days);
-    setText("ahmedBirthdayHours", padZero(a.hours));
-    setText("ahmedBirthdayMinutes", padZero(a.minutes));
-    setText("ahmedBirthdaySeconds", padZero(a.seconds));
-  }
-
-  syncMusicPlaylistForDay(false, false);
-  setCelebrationState(isNigarBirthday || isAhmedBirthday);
 }
 
-function openBirthdayGift(number) {
-  const message = document.getElementById("birthdayGiftMessage");
+function updateAhmedBirthdayCountdown() {
+  const nowMs = Date.now();
+  const cairo = getCairoParts(new Date(nowMs));
+  const isAhmedDay = isAhmedsSpecialDay(cairo);
+
+  const labelEl = document.getElementById("ahmedBirthdayCountdownLabel");
+  const surpriseEl = document.getElementById("ahmedBirthdaySurprise");
+
+  if (isAhmedDay) {
+    if (labelEl) labelEl.innerText = "النهارده يوم ميلادي ❤️🎈";
+    setText("ahmedBirthdayDays", "0");
+    setText("ahmedBirthdayHours", "00");
+    setText("ahmedBirthdayMinutes", "00");
+    setText("ahmedBirthdaySeconds", "00");
+
+    if (surpriseEl && surpriseEl.style.display !== "block") {
+      surpriseEl.style.display = "block";
+    }
+  } else {
+    if (labelEl) labelEl.innerText = "فاضل على عيد ميلادي";
+    if (surpriseEl) surpriseEl.style.display = "none";
+
+    const targetMs = getNextBirthdayTargetMs(AHMED_BDAY.month, AHMED_BDAY.day, nowMs);
+    const t = splitDuration(targetMs - nowMs);
+    setText("ahmedBirthdayDays", t.days);
+    setText("ahmedBirthdayHours", padZero(t.hours));
+    setText("ahmedBirthdayMinutes", padZero(t.minutes));
+    setText("ahmedBirthdaySeconds", padZero(t.seconds));
+  }
+}
+
+function openBirthdayGift(num) {
+  const box = document.getElementById("birthdayGiftMessage");
+  if (!box) return;
 
   const gifts = {
-    1: "🎁 الأولى ♥ وعد مني إني أفضل أقدّر وجودك وأفرح لفرحتك وأكون سند ليكي",
-    2: "🎀 الثانية ♥ كل ذكرى حلوة بينا تستاهل تتعاش من جديد ولسه مستنينا ذكريات أجمل",
-    3: "كل سنة وانتي طيبة يا حبيبتي وكل سنة وانتي أجمل حاجة في حياتي في يوم ميلادك عايز أوعدك إني هفضل معاكي وجنبك في كل وقت ومهما حصل مش هسيب إيدك وهكون سندك وأمانك في فرحك وزعلك وهتلاقيني دايما جنبك ومش هتواجهي أي حاجة لوحدك أوعدك إني أفضل متمسك بيكي وأختارك كل يوم وأعمل كل اللي أقدر عليه عشان أشوفك مبسوطة ونفسي أكون معاكي في كل عيد ميلاد جاي ونعيش عمرنا سوا ونحقق أحلامنا مع بعض وكل سنة وانتي حبيبتي وأجمل نصيب ليا ❤️\nان شاءلله ❤"
+    1: "🎁 الهدية الأولى: وعد مني إن ضحكتك هتفضل أهم حاجة عندي في الدنيا، ومهما الدنيا لفت بينا هتلاقيني دايمًا جنبك. ❤️",
+    2: "🎀 الهدية الثانية: كل صورة وكل مكالمة وكل كلمة بينا متشالة في قلبي كأنها حصلت النهارده. 🌷",
+    3: "💝 الهدية الثالثة: دعوة من القلب إن ربنا يجمعنا على خير ويكتبلي أفرح بيكي العمر كله يا نوجا. ♾️❤️"
   };
 
-  const giftLabels = { 1: "الهدية الأولى", 2: "الهدية الثانية", 3: "الهدية التالتة" };
-
-  if (message && gifts[number]) {
-    message.innerText = gifts[number];
-    message.style.display = "block";
-    const gLabel = giftLabels[number] || `هدية رقم ${number}`;
-    if (!sessionGiftsOpenedLabels.includes(gLabel)) {
-      sessionGiftsOpenedLabels.push(gLabel);
-    }
-    logVaultStep("gift_opened", gLabel);
+  const giftLabel =
+    num === 1 ? "الهدية الأولى" : num === 2 ? "الهدية الثانية" : "الهدية الثالثة";
+  if (!sessionGiftsOpenedLabels.includes(giftLabel)) {
+    sessionGiftsOpenedLabels.push(giftLabel);
   }
+  logVaultStep("gift_opened", giftLabel);
+
+  box.style.display = "block";
+  box.innerHTML = gifts[num] || "";
 }
 
-function classifyVaultRow(row) {
-  const meta = row.deviceMeta || {};
-  const fp = row.fingerprintKey || buildDeviceFingerprintKey(meta);
-  const isOwner =
-    Boolean(row.isOwnerDevice) ||
-    (fp && Boolean(knownOwnerFingerprintsMap[fp]));
+const celebrationCanvas = document.getElementById("celebrationCanvas");
+const celebrationCtx = celebrationCanvas ? celebrationCanvas.getContext("2d") : null;
+let confetti = [];
+let celebrationLoopId = null;
 
-  if (isOwner) {
-    return {
-      category: "ahmed",
-      title: `جهاز أحمد (${row.deviceInfo || meta.summary || "جهازك"})`,
-      fingerprintKey: fp
-    };
-  }
-
-  const nigarRecord = fp ? knownNigarFingerprintsMap[fp] : null;
-  const isNigar =
-    Boolean(nigarRecord) ||
-    Boolean(row.isIdentifiedNigar) ||
-    Boolean(row.identifiedAsNigar);
-
-  if (isNigar) {
-    const firstIdLabel =
-      row.identifiedByMessageLabel || (nigarRecord && nigarRecord.firstIdentifiedLabel) || "";
-    const firstMsgPrev =
-      row.lastNigarMessagePreview || (nigarRecord && nigarRecord.firstMessagePreview) || "";
-    return {
-      category: "nigar",
-      title: `نوجا — تليفون معروف ✓ (${row.deviceInfo || meta.summary || "جهاز نوجا"})`,
-      fingerprintKey: fp,
-      identifiedAtLabel: firstIdLabel,
-      firstMessagePreview: firstMsgPrev
-    };
-  }
-
-  return {
-    category: "unassigned",
-    title: `غير محدّد (${row.deviceInfo || meta.summary || "جهاز آخر"})`,
-    fingerprintKey: fp
-  };
+function resizeCanvas() {
+  if (!celebrationCanvas) return;
+  celebrationCanvas.width = window.innerWidth;
+  celebrationCanvas.height = window.innerHeight;
 }
 
-function getReadingStatusText(r, category = "nigar") {
-  if (category === "ahmed") {
-    if (r.readingFinished) return "أتم القراءة";
-    if (r.skippedWelcome) return "تخطى الترحيب";
-    if (r.readingStarted) return "بدأ ولم يكمل";
-    return "لم يبدأ";
-  }
-  if (r.readingFinished) return "أكملت القراءة بالكامل";
-  if (r.skippedWelcome) return "تخطت القراءة";
-  if (r.readingStarted) return "بدأت ولم تكمل بعد";
-  return "لم تبدأ القراءة";
-}
+window.addEventListener("resize", resizeCanvas);
+resizeCanvas();
 
-function buildSessionComparisonHtml(currentRow, previousRow, currentSerial, prevSerial) {
-  if (!previousRow) {
-    return `
-      <div style="margin-top:6px;padding:7px 9px;border-radius:9px;background:rgba(255,209,102,0.06);border:1px dashed rgba(255,209,102,0.28);font-size:11px;color:#ffd6e0;">
-        <strong>مقارنة باللي قبلها:</strong> ده أول دخول مسجّل لنوجا في الفترة الحالية (لا يوجد دخول سابق للمقارنة).
-      </div>
-    `;
-  }
-
-  const curStart = Number(currentRow.sessionStartedAt || currentRow.lastSeenAt) || 0;
-  const prevStart = Number(previousRow.sessionStartedAt || previousRow.lastSeenAt) || 0;
-  const gapSec = curStart && prevStart ? Math.max(0, Math.round((curStart - prevStart) / 1000)) : 0;
-
-  const curAdjStay = normalizeVaultDurationSec(currentRow.stayDurationSec || 0);
-  const prevAdjStay = normalizeVaultDurationSec(previousRow.stayDurationSec || 0);
-  const stayDiff = curAdjStay - prevAdjStay;
-
-  const curAdjMusic = normalizeVaultDurationSec(currentRow.musicListenedSec || 0);
-  const prevAdjMusic = normalizeVaultDurationSec(previousRow.musicListenedSec || 0);
-  const musicDiff = curAdjMusic - prevAdjMusic;
-
-  const scrollDiff = (Number(currentRow.maxScrollPercent) || 0) - (Number(previousRow.maxScrollPercent) || 0);
-  const curSkip = Number(currentRow.skipCount) || (currentRow.skippedWelcome ? 1 : 0);
-  const prevSkip = Number(previousRow.skipCount) || (previousRow.skippedWelcome ? 1 : 0);
-  const skipDiff = curSkip - prevSkip;
-
-  const curGifts = Number(currentRow.giftsOpenedCount) || (currentRow.giftOpened ? 1 : 0);
-  const prevGifts = Number(previousRow.giftsOpenedCount) || (previousRow.giftOpened ? 1 : 0);
-  const giftsDiff = curGifts - prevGifts;
-
-  const curMsgs = Number(currentRow.messagesSentCount) || (currentRow.messageSent ? 1 : 0);
-  const prevMsgs = Number(previousRow.messagesSentCount) || (previousRow.messageSent ? 1 : 0);
-  const msgsDiff = curMsgs - prevMsgs;
-
-  const prevTimeLabel = normalizeTimestampDisplay(
-    previousRow.sessionStartedLabel || previousRow.lastSeenLabel || "-"
-  );
-
-  return `
-    <div style="margin-top:6px;padding:7px 9px;border-radius:9px;background:rgba(120,220,180,0.08);border:1px solid rgba(120,220,180,0.34);font-size:11px;line-height:1.75;color:#e8fff5;">
-      <div style="font-weight:800;color:#9ef0c8;margin-bottom:2px;">مقارنة دخول (#${currentSerial}) باللي قبله (#${prevSerial} — <span dir="ltr">${escapeHtml(
-        prevTimeLabel
-      )}</span>):</div>
-      <div><strong>الفرق الزمني بين الدخولين:</strong> ${escapeHtml(
-        gapSec > 0 ? formatDurationHumanArabic(gapSec) : "أقل من ثانية / متقارب"
-      )}</div>
-      <div><strong>مدة القعدة (مضبوطة):</strong> ${escapeHtml(
-        formatSignedDeltaDurationArabic(stayDiff)
-      )} (الآن ${escapeHtml(formatDurationHumanArabic(curAdjStay))} مقابل ${escapeHtml(
-        formatDurationHumanArabic(prevAdjStay)
-      )})</div>
-      <div><strong>سماع الموسيقى (مضبوط):</strong> ${escapeHtml(
-        formatSignedDeltaDurationArabic(musicDiff)
-      )} (الآن ${escapeHtml(formatDurationHumanArabic(curAdjMusic))} مقابل ${escapeHtml(
-        formatDurationHumanArabic(prevAdjMusic)
-      )})</div>
-      <div><strong>التخطي:</strong> ${escapeHtml(
-        formatSignedDeltaNumber(skipDiff, "مرة")
-      )} | <strong>أقصى تمرير:</strong> ${escapeHtml(
-        formatSignedDeltaNumber(scrollDiff, "%")
-      )} | <strong>الهدايا:</strong> ${escapeHtml(
-        formatSignedDeltaNumber(giftsDiff)
-      )} | <strong>الرسائل:</strong> ${escapeHtml(formatSignedDeltaNumber(msgsDiff))}</div>
-    </div>
-  `;
-}
-
-function buildTrackSwitchesHtml(row) {
-  const switches = Array.isArray(row.trackSwitches)
-    ? row.trackSwitches
-    : row.trackSwitches && typeof row.trackSwitches === "object"
-    ? Object.values(row.trackSwitches)
-    : [];
-  if (!switches.length) return "";
-
-  const lines = switches.slice(-15).map((sw) => {
-    const adjStr = formatAdjustedDuration(sw.listenedSec || 0);
-    const swTime = normalizeTimestampDisplay(sw.timeLabel || "");
-    return `<li><span dir="ltr">${escapeHtml(swTime)}</span> — أغنية رقم <strong>#${
-      sw.fromIndex || "?"
-    }</strong> (${escapeHtml(sw.fromTitle || "")}) اتسمعت <strong>${escapeHtml(
-      adjStr
-    )}</strong> قبل التغيير -> إلى رقم <strong>#${sw.toIndex || "?"}</strong> (${escapeHtml(
-      sw.toTitle || ""
-    )}) [${escapeHtml(sw.reason || "")}]</li>`;
-  });
-
-  return `
-    <div style="margin-top:6px;padding:6px 8px;border-radius:9px;background:rgba(255,209,102,0.08);border:1px solid rgba(255,209,102,0.35);">
-      <div style="font-weight:700;color:#ffd166;margin-bottom:3px;">سجل تبديل الأغاني (${lines.length}):</div>
-      <ul style="margin:0;padding-right:16px;font-size:11px;line-height:1.65;color:#fff3d6;">
-        ${lines.join("")}
-      </ul>
-    </div>
-  `;
-}
-
-function buildTimelineHtml(row) {
-  const rawTl = row.timeline;
-  if (!rawTl || typeof rawTl !== "object") return "";
-  const items = Object.values(rawTl)
-    .filter((x) => x && typeof x === "object")
-    .sort((a, b) => (a.at || 0) - (b.at || 0));
-  if (!items.length) return "";
-
-  const recent = items.slice(-25).map((ev) => {
-    const det = ev.detail ? ` (${escapeHtml(ev.detail)})` : "";
-    const evTime = normalizeTimestampDisplay(ev.timeLabel || "");
-    return `<li><span dir="ltr">${escapeHtml(evTime)}</span> — ${escapeHtml(
-      ev.label || ev.step || ""
-    )}${det}</li>`;
-  });
-
-  return `
-    <div style="margin-top:6px;padding:6px 8px;border-radius:9px;background:rgba(0,0,0,0.28);border:1px dashed rgba(255,209,102,0.35);">
-      <div style="font-weight:700;color:#ffd166;margin-bottom:3px;">سجل خطوات الجلسة بالتفصيل (${recent.length}):</div>
-      <ul style="margin:0;padding-right:16px;font-size:11px;line-height:1.65;color:#ffecee;">
-        ${recent.join("")}
-      </ul>
-    </div>
-  `;
-}
-
-function buildNigarCumulativeSummaryHtml(nigarRows) {
-  if (!nigarRows || !nigarRows.length) return "";
-  let totalAdjStaySec = 0;
-  let totalAdjMusicSec = 0;
-  let totalSkips = 0;
-  let totalGifts = 0;
-  let totalMsgs = 0;
-  let maxScroll = 0;
-
-  nigarRows.forEach(({ row: r }) => {
-    totalAdjStaySec += normalizeVaultDurationSec(r.stayDurationSec || 0);
-    totalAdjMusicSec += normalizeVaultDurationSec(r.musicListenedSec || 0);
-    totalSkips += Number(r.skipCount) || (r.skippedWelcome ? 1 : 0);
-    totalGifts += Number(r.giftsOpenedCount) || (r.giftOpened ? 1 : 0);
-    totalMsgs += Number(r.messagesSentCount) || (r.messageSent ? 1 : 0);
-    const sp = Number(r.maxScrollPercent) || 0;
-    if (sp > maxScroll) maxScroll = sp;
-  });
-
-  return `
-    <div style="padding:9px 11px;margin-bottom:10px;border-radius:12px;background:rgba(255,209,102,0.12);border:1px solid rgba(255,209,102,0.45);font-size:11.5px;line-height:1.75;color:#fff3d6;">
-      <div dir="rtl" style="font-weight:800;color:#ffd166;margin-bottom:2px;">ملخص نوجا الكامل في الفترة الحالية</div>
-      <div dir="rtl" style="font-size:11px;color:#ffe6a7;margin-bottom:3px;">معامل الوقت: <span dir="ltr">${vaultTimeScale}x</span> • السقف: <span dir="ltr">${vaultMaxSecCap}ث</span></div>
-      <div>عدد مرات الدخول: <strong>${nigarRows.length}</strong> | إجمالي القعدة: <strong>${escapeHtml(
-        formatDurationHumanArabic(totalAdjStaySec)
-      )}</strong></div>
-      <div>إجمالي سماع الموسيقى: <strong>${escapeHtml(
-        formatDurationHumanArabic(totalAdjMusicSec)
-      )}</strong> | أقصى تمرير: <strong>${maxScroll}%</strong></div>
-      <div>التخطي: <strong>${totalSkips}</strong> | الهدايا: <strong>${totalGifts}</strong> | الرسايل: <strong>${totalMsgs}</strong></div>
-    </div>
-  `;
-}
-
-function renderVaultModal(rows, metaInfo = {}) {
-  let modal = document.getElementById("ahmedSecretVaultModal");
-  if (!modal) {
-    modal = document.createElement("div");
-    modal.id = "ahmedSecretVaultModal";
-    modal.style.position = "fixed";
-    modal.style.inset = "0";
-    modal.style.zIndex = "30000";
-    modal.style.background = "rgba(10, 2, 6, 0.92)";
-    modal.style.display = "flex";
-    modal.style.alignItems = "center";
-    modal.style.justifyContent = "center";
-    modal.style.padding = "16px";
-    document.body.appendChild(modal);
-  }
-
-  const ownerMarked = isOwnerDeviceSaved();
-  const classifiedList = rows.map((r) => ({ row: r, info: classifyVaultRow(r) }));
-  const nigarItems = classifiedList.filter((item) => item.info.category === "nigar");
-  const nigarCount = nigarItems.length;
-  const ahmedCount = classifiedList.filter((item) => item.info.category === "ahmed").length;
-  const hiddenCount = classifiedList.filter((item) => item.info.category === "unassigned").length;
-
-  const nigarChronological = [...nigarItems].sort(
-    (a, b) =>
-      (Number(a.row.sessionStartedAt || a.row.lastSeenAt) || 0) -
-      (Number(b.row.sessionStartedAt || b.row.lastSeenAt) || 0)
-  );
-  const nigarIndexMap = new Map();
-  nigarChronological.forEach((item, i) => {
-    nigarIndexMap.set(item.row, {
-      serial: i + 1,
-      prevRow: i > 0 ? nigarChronological[i - 1].row : null,
-      prevSerial: i > 0 ? i : 0
+function spawnConfettiBatch(count) {
+  if (!celebrationCanvas) return;
+  const colors = ["#ff4d6d", "#ffd166", "#ff85a1", "#fff0df", "#e5bb78"];
+  for (let i = 0; i < count; i++) {
+    confetti.push({
+      x: Math.random() * celebrationCanvas.width,
+      y: Math.random() * -celebrationCanvas.height,
+      r: Math.random() * 6 + 4,
+      d: Math.random() * count,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      tilt: Math.random() * 10 - 10,
+      tiltAngle: 0,
+      tiltAngleIncrement: Math.random() * 0.07 + 0.05
     });
-  });
-
-  const visibleItems = classifiedList.filter((item) => {
-    if (onlyShowNigarInVault) return item.info.category === "nigar";
-    if (hideUnassignedInVault && item.info.category === "unassigned") return false;
-    return true;
-  });
-
-  const lastWeeklyResetLabel = normalizeTimestampDisplay(
-    metaInfo.lastWeeklyResetLabel || "تلقائي كل 7 أيام"
-  );
-  const nigarSummaryHtml = buildNigarCumulativeSummaryHtml(nigarItems);
-
-  const rowsHtml = visibleItems.length
-    ? visibleItems
-        .map(({ row: r, info }) => {
-          const meta = r.deviceMeta || {};
-          const isAhmedCard = info.category === "ahmed";
-          const nigarSeqInfo = info.category === "nigar" ? nigarIndexMap.get(r) : null;
-          const entrySerial = nigarSeqInfo ? nigarSeqInfo.serial : 1;
-          const prevNigarRow = nigarSeqInfo ? nigarSeqInfo.prevRow : null;
-          const prevNigarSerial = nigarSeqInfo ? nigarSeqInfo.prevSerial : 0;
-
-          const readingStatus = getReadingStatusText(r, info.category);
-          const skipCount = Number(r.skipCount) || (r.skippedWelcome ? 1 : 0);
-          const stayText = formatAdjustedDuration(r.stayDurationSec || 0);
-          const welcomeSecText = formatAdjustedDuration(r.welcomeReadSec || 0);
-          const storySecText = formatAdjustedDuration(r.storyStaySec || 0);
-          const musicDurationText = formatAdjustedDuration(r.musicListenedSec || 0);
-
-          const curTrackNum = Number(r.currentTrackIndex) || 1;
-          const totalTracksNum = Number(r.totalPlaylistTracks) || REGULAR_STORY_PLAYLIST.length;
-          const lastTrack = r.lastMusicTrackTitle || "لم تُشغّل أغنية بعد";
-          const topTrack = r.topTrackTitle || lastTrack;
-          const topTracksList = buildTopTracksSummaryText(r);
-          const completedTracks = Number(r.completedTracksCount) || 0;
-          const seekCount = Number(r.seekCount) || 0;
-          const muteCount = Number(r.muteToggleCount) || 0;
-          const wrongLockCount = Number(r.wrongLockAttempts) || 0;
-          const returnCount = Number(r.returnCount) || 0;
-          const scrollPct = Number(r.maxScrollPercent) || 0;
-          const draftChars = Number(r.nigarDraftMaxChars) || 0;
-          const storyDone = r.enteredStory ? "نعم" : "لا";
-          const giftCount = Number(r.giftsOpenedCount) || (r.giftOpened ? 1 : 0);
-          const giftsListStr = r.giftsOpenedList || (giftCount > 0 ? `${giftCount} هدية` : "لا يوجد");
-          const msgCount = Number(r.messagesSentCount) || (r.messageSent ? 1 : 0);
-          const frameTag = meta.isEmbeddedFrame ? "إطار مضمّن" : "صفحة كاملة";
-          const orientTag = meta.orientation ? ` | ${meta.orientation}` : "";
-
-          const openedAtStr = normalizeTimestampDisplay(
-            r.sessionStartedLabel || r.lastSeenLabel || "-"
-          );
-          const prevVisitStr = r.previousVisitLabel
-            ? normalizeTimestampDisplay(r.previousVisitLabel)
-            : "أول زيارة مسجلة لهذا الجهاز";
-          const onlineSinceStr = r.isOnlineNow
-            ? normalizeTimestampDisplay(r.onlineSinceLabel || openedAtStr)
-            : "غير متصلة الآن";
-          const lastSeenFormatted = normalizeTimestampDisplay(r.lastSeenLabel || "-");
-          const exitedFormatted = r.exitedLabel ? normalizeTimestampDisplay(r.exitedLabel) : "";
-          const identifiedAtFormatted = info.identifiedAtLabel
-            ? normalizeTimestampDisplay(info.identifiedAtLabel)
-            : "";
-
-          const exitInfo = exitedFormatted
-            ? isAhmedCard
-              ? `خرج/قفل: ${exitedFormatted}`
-              : `خرجت/قفلت: ${exitedFormatted}`
-            : r.isOnlineNow
-            ? isAhmedCard
-              ? `متصل الآن (منذ ${onlineSinceStr})`
-              : `متصلة الآن (منذ ${onlineSinceStr})`
-            : `آخر ظهور: ${lastSeenFormatted}`;
-
-          const envDetails = `اللغة: ${meta.language || "-"} | المنطقة: ${meta.timezone || "-"} | لمس: ${
-            meta.touchCapable ? "نعم" : "لا"
-          } | الشبكة: ${meta.networkType || "-"} | ${frameTag}${orientTag}`;
-
-          const cardBg =
-            info.category === "nigar"
-              ? "#3d1222"
-              : isAhmedCard
-              ? "#210b13"
-              : "#2d0d18";
-          const cardBorder =
-            info.category === "nigar"
-              ? "#ffd166"
-              : isAhmedCard
-              ? "#96683e66"
-              : "#e8be7688";
-
-          const pinBtnHtml =
-            !isAhmedCard && info.fingerprintKey
-              ? `<button type="button" class="pin-nigar-device-btn" data-fp="${escapeHtml(
-                  info.fingerprintKey
-                )}" data-sum="${escapeHtml(
-                  r.deviceInfo || ""
-                )}" style="margin-top:7px;padding:5px 10px;border-radius:10px;border:1px solid #ffd166;background:${
-                  info.category === "nigar" ? "#5c1a30" : "#3a1120"
-                };color:#ffe6a7;font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;">
-                  ${info.category === "nigar" ? "تليفون نوجا محفوظ تلقائيًا ✓" : "تثبيت هذا الجهاز كـ (نوجا)"}
-                </button>`
-              : "";
-
-          const identifiedBanner =
-            info.category === "nigar"
-              ? `<div style="margin-top:4px;padding:5px 8px;border-radius:8px;background:rgba(255,209,102,0.14);color:#ffe6a7;font-size:11px;">
-                  <strong>تمييز نوجا:</strong> جهاز معروف تلقائيًا (دخول رقم ${entrySerial} من ${nigarCount} في الفترة الحالية)${
-                    identifiedAtFormatted
-                      ? ` • أول تعرف: <span dir="ltr">${escapeHtml(identifiedAtFormatted)}</span>`
-                      : ""
-                  }${
-                    info.firstMessagePreview
-                      ? ` • رسالة التعرف: «${escapeHtml(info.firstMessagePreview)}»`
-                      : ""
-                  }
-                </div>`
-              : "";
-
-          const comparisonHtml =
-            info.category === "nigar"
-              ? buildSessionComparisonHtml(r, prevNigarRow, entrySerial, prevNigarSerial)
-              : "";
-
-          const nigarDeepStats =
-            info.category === "nigar"
-              ? `
-                <div style="margin-top:6px;padding:7px 9px;border-radius:9px;background:rgba(255,209,102,0.09);border:1px solid rgba(255,209,102,0.28);font-size:11.5px;line-height:1.75;">
-                  <div><strong>فتحت الجلسة:</strong> <span dir="ltr">${escapeHtml(openedAtStr)}</span> | <strong>آخر مرة فتحت قبلها:</strong> <span dir="ltr">${escapeHtml(prevVisitStr)}</span></div>
-                  <div><strong>متصلة من إمتى:</strong> <span dir="ltr">${escapeHtml(onlineSinceStr)}</span> | <strong>آخر ظهور:</strong> <span dir="ltr">${escapeHtml(lastSeenFormatted)}</span></div>
-                  <div><strong>القراءة:</strong> ${escapeHtml(readingStatus)} | <strong>تخطت:</strong> ${skipCount} مرة | <strong>أقصى تمرير:</strong> ${scrollPct}%</div>
-                  <div><strong>قعدت في الموقع:</strong> ${escapeHtml(stayText)} (ترحيب: ${escapeHtml(
-                    welcomeSecText
-                  )} • حكاية: ${escapeHtml(storySecText)})</div>
-                  <div><strong>دخول الحكاية:</strong> ${storyDone} | <strong>رجوع للتبويب:</strong> ${returnCount} | <strong>أخطاء القفل:</strong> ${wrongLockCount}</div>
-                  <div><strong>حالة الخروج:</strong> <span dir="ltr">${escapeHtml(exitInfo)}</span></div>
-                  <div><strong>مدة سماع الموسيقى:</strong> ${escapeHtml(musicDurationText)} (أغنية مكتملة: ${completedTracks} • تقديم/إرجاع: ${seekCount} • كتم: ${muteCount})</div>
-                  <div><strong>الأغنية الحالية:</strong> رقم <strong>#${curTrackNum}</strong> من ${totalTracksNum} — ${escapeHtml(lastTrack)}</div>
-                  <div><strong>الأكثر سماعًا:</strong> ${escapeHtml(topTrack)}</div>
-                  ${
-                    topTracksList
-                      ? `<div><strong>تفصيل الأغاني:</strong> ${escapeHtml(topTracksList)}</div>`
-                      : ""
-                  }
-                  <div><strong>الهدايا:</strong> ${giftCount} (${escapeHtml(
-                    giftsListStr
-                  )}) | <strong>الرسائل المرسلة:</strong> ${msgCount} (أقصى كتابة: ${draftChars} حرف)</div>
-                </div>
-              `
-              : `
-                <div>فتح الجلسة: <strong dir="ltr">${escapeHtml(openedAtStr)}</strong> | آخر زيارة سابقة: <strong dir="ltr">${escapeHtml(prevVisitStr)}</strong></div>
-                <div>حالة القراءة: <strong>${escapeHtml(readingStatus)}</strong> | تخطي: <strong>${skipCount}</strong> | دخول الحكاية: <strong>${storyDone}</strong> | تمرير: <strong>${scrollPct}%</strong></div>
-                <div>مدة القعدة: <strong>${escapeHtml(stayText)}</strong> | سماع الموسيقى: <strong>${escapeHtml(
-                  musicDurationText
-                )}</strong></div>
-                <div>الحالة: <strong dir="ltr">${escapeHtml(exitInfo)}</strong></div>
-              `;
-
-          const switchesHtml = info.category === "nigar" ? buildTrackSwitchesHtml(r) : "";
-          const timelineHtml = info.category === "nigar" ? buildTimelineHtml(r) : "";
-
-          return `
-            <div style="padding:10px 12px;margin-bottom:8px;border-radius:12px;background:${cardBg};border:1px solid ${cardBorder};font-size:12px;line-height:1.8;color:#fce8e8;">
-              <div style="display:flex;justify-content:space-between;gap:6px;font-weight:800;color:#f5d6b0;">
-                <span>${escapeHtml(info.title)}</span>
-                <span dir="ltr">${escapeHtml(lastSeenFormatted)}</span>
-              </div>
-              ${identifiedBanner}
-              <div style="color:#ffd6e0;">${escapeHtml(envDetails)}</div>
-              ${comparisonHtml}
-              ${nigarDeepStats}
-              <div>آخر خطوة: <strong>${escapeHtml(r.lastStepAr || r.lastStep || "-")}</strong></div>
-              ${switchesHtml}
-              ${timelineHtml}
-              ${pinBtnHtml}
-            </div>
-          `;
-        })
-        .join("")
-    : `<div style="padding:16px;text-align:center;color:#e7c9cb;">لا توجد جلسات لنوجا حاليًا (اضغط «إظهار الكل» لعرض باقي الجلسات).</div>`;
-
-  modal.innerHTML = `
-    <div style="width:100%;max-width:440px;max-height:82vh;overflow-y:auto;background:#1d0810;border:1.5px solid #e8be76;border-radius:20px;padding:16px;direction:rtl;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <strong style="color:#f9dfa8;font-size:15px;">لوحة المتابعة — تركيز كامل على نوجا</strong>
-        <button type="button" id="closeSecretVaultBtn" style="padding:4px 12px;border-radius:12px;border:1px solid #e8be76;background:#4a1726;color:#fff0df;cursor:pointer;">إغلاق</button>
-      </div>
-      <div style="font-size:11px;color:#e7c9cb;margin-bottom:8px;text-align:center;">
-        تصفير رسائل جلسات أحمد كل ساعة تلقائيًا لتجنب الزحمة • أسبوعي كل 7 أيام (<span dir="ltr">${escapeHtml(
-          lastWeeklyResetLabel
-        )}</span>)
-      </div>
-      ${nigarSummaryHtml}
-      <div style="display:flex;justify-content:space-around;gap:6px;padding:8px;margin-bottom:10px;border-radius:12px;background:#2b0c17;border:1px solid rgba(232,190,118,0.4);font-size:11.5px;color:#ffd6e0;">
-        <span>دخول نوجا: <strong style="color:#ffd166;">${nigarCount}</strong></span>
-        <span>جهاز أحمد: <strong style="color:#ff9ebb;">${ahmedCount}</strong></span>
-        <span>غير محدّد: <strong style="color:#e7c9cb;">${hiddenCount}</strong></span>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
-        <div dir="rtl" style="padding:8px 9px;border-radius:12px;background:#280b15;border:1px solid rgba(255,209,102,0.42);font-size:11.5px;color:#ffe6a7;">
-          <div style="margin-bottom:6px;font-weight:700;">ضبط الوقت (مثلاً 20 ← 8 = 0.4) وتهدئة الأرقام العالية (مثل 20 أو 23 ← 7/8/10):</div>
-          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-            <span>معامل:</span>
-            <input type="number" id="vaultTimeScaleInput" step="0.05" min="0.05" max="10" value="${vaultTimeScale}" style="width:62px;padding:4px 6px;border-radius:8px;border:1px solid #e8be76;background:#19060d;color:#fff3d6;font-family:inherit;font-size:12px;text-align:center;" />
-            <span>سقف (ث):</span>
-            <input type="number" id="vaultMaxCapInput" step="1" min="5" max="600" value="${vaultMaxSecCap}" style="width:58px;padding:4px 6px;border-radius:8px;border:1px solid #e8be76;background:#19060d;color:#fff3d6;font-family:inherit;font-size:12px;text-align:center;" />
-            <button type="button" id="applyVaultTimeScaleBtn" style="padding:5px 10px;border-radius:9px;border:1px solid #ffd166;background:#4a1726;color:#ffe6a7;font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;">تطبيق</button>
-            <button type="button" id="presetCalmTimeBtn" style="padding:5px 8px;border-radius:9px;border:1px solid rgba(158,240,200,0.55);background:#173228;color:#b8f7d8;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;">ضبط هادئ (0.4 / 8)</button>
-          </div>
-        </div>
-        <button type="button" id="toggleOnlyNigarBtn" style="width:100%;padding:8px;border-radius:12px;border:1px solid #ffd166;background:#451324;color:#ffe6a7;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">
-          ${onlyShowNigarInVault ? "الوضع الحالي: نوجا فقط (تركيز كامل) — إظهار الكل" : "الوضع الحالي: عرض الكل — تركيز على نوجا فقط"}
-        </button>
-        <button type="button" id="cleanOwnerHourlyNowBtn" style="width:100%;padding:7px;border-radius:12px;border:1px solid rgba(255,209,102,0.55);background:#2d0d18;color:#ffd166;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">
-          تصفير وإزالة جلسات أحمد الآن (تتم تلقائيًا كل ساعة)
-        </button>
-        <button type="button" id="toggleOwnerDeviceBtn" style="width:100%;padding:8px;border-radius:12px;border:1px solid #e8be76;background:#36101c;color:#f5d6b0;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;">
-          ${ownerMarked ? "هذا الجهاز متعلّم كـ (جهاز أحمد) — إلغاء التعلّم" : "علّم هذا الجهاز كـ (جهاز أحمد)"}
-        </button>
-        <button type="button" id="resetVaultNowBtn" style="width:100%;padding:7px;border-radius:12px;border:1px solid rgba(255,107,139,0.55);background:#3a0d19;color:#ffb3c1;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;">
-          تصفير السجل بالكامل الآن وبدء أسبوع جديد
-        </button>
-      </div>
-      <div>${rowsHtml}</div>
-    </div>
-  `;
-
-  const applyScaleBtn = document.getElementById("applyVaultTimeScaleBtn");
-  const scaleInput = document.getElementById("vaultTimeScaleInput");
-  const capInput = document.getElementById("vaultMaxCapInput");
-  if (applyScaleBtn && scaleInput) {
-    applyScaleBtn.onclick = () => {
-      saveVaultTimeScale(scaleInput.value);
-      if (capInput) saveVaultMaxSecCap(capInput.value);
-      openSecretVaultWithPin(true);
-    };
   }
-
-  const calmPresetBtn = document.getElementById("presetCalmTimeBtn");
-  if (calmPresetBtn) {
-    calmPresetBtn.onclick = () => {
-      saveVaultTimeScale(0.4);
-      saveVaultMaxSecCap(8);
-      openSecretVaultWithPin(true);
-    };
-  }
-
-  const onlyNigarBtn = document.getElementById("toggleOnlyNigarBtn");
-  if (onlyNigarBtn) {
-    onlyNigarBtn.onclick = () => {
-      onlyShowNigarInVault = !onlyShowNigarInVault;
-      hideUnassignedInVault = onlyShowNigarInVault;
-      openSecretVaultWithPin(true);
-    };
-  }
-
-  const cleanOwnerNowBtn = document.getElementById("cleanOwnerHourlyNowBtn");
-  if (cleanOwnerNowBtn) {
-    cleanOwnerNowBtn.onclick = () => {
-      checkAndRunHourlyOwnerCleanup(true);
-      setTimeout(() => openSecretVaultWithPin(true), 250);
-    };
-  }
-
-  const closeBtn = document.getElementById("closeSecretVaultBtn");
-  if (closeBtn) closeBtn.onclick = () => modal.remove();
-
-  const markBtn = document.getElementById("toggleOwnerDeviceBtn");
-  if (markBtn) {
-    markBtn.onclick = () => {
-      setOwnerDeviceSaved(!isOwnerDeviceSaved());
-      openSecretVaultWithPin(true);
-    };
-  }
-
-  const resetNowBtn = document.getElementById("resetVaultNowBtn");
-  if (resetNowBtn) {
-    resetNowBtn.onclick = () => {
-      if (window.confirm("هل تريد مسح سجل الجلسات الحالي وبدء أسبوع جديد على نظافة؟")) {
-        resetVaultNowManual();
-      }
-    };
-  }
-
-  modal.querySelectorAll(".pin-nigar-device-btn").forEach((btn) => {
-    btn.onclick = () => {
-      const fp = btn.getAttribute("data-fp") || "";
-      const sum = btn.getAttribute("data-sum") || "";
-      pinDeviceAsNigar(fp, sum, "manual");
-      openSecretVaultWithPin(true);
-    };
-  });
 }
 
-function openSecretVaultWithPin(skipPrompt = false) {
-  if (!skipPrompt) {
-    const pin = window.prompt("أدخل الرقم السري الخاص بك:");
-    if (pin !== SECRET_VAULT_PIN) return;
-  }
+function renderCelebrationFrame() {
+  if (!celebrationCtx || !celebrationCanvas) return;
+  celebrationCtx.clearRect(0, 0, celebrationCanvas.width, celebrationCanvas.height);
 
-  try {
-    if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) return;
-    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
-    const db = firebase.database();
+  confetti.forEach((p, i) => {
+    p.tiltAngle += p.tiltAngleIncrement;
+    p.y += (Math.cos(p.d) + 3) * 0.75;
+    p.x += Math.sin(p.tiltAngle) * 1.4;
+    p.tilt = Math.sin(p.tiltAngle) * 15;
 
-    Promise.all([
-      db.ref(VAULT_DB_PATH).once("value"),
-      db.ref(VAULT_NIGAR_DEVICES_PATH).once("value"),
-      db.ref(VAULT_OWNER_FINGERPRINTS_PATH).once("value"),
-      db.ref(VAULT_META_PATH).once("value")
-    ])
-      .then(([actSnap, nigarSnap, ownerSnap, metaSnap]) => {
-        const remoteNigar = nigarSnap.val() || {};
-        knownNigarFingerprintsMap = { ...knownNigarFingerprintsMap, ...remoteNigar };
-        saveLocalNigarFpCache(knownNigarFingerprintsMap);
-        knownOwnerFingerprintsMap = ownerSnap.val() || {};
-        const metaInfo = metaSnap.val() || {};
+    celebrationCtx.beginPath();
+    celebrationCtx.lineWidth = p.r;
+    celebrationCtx.strokeStyle = p.color;
+    celebrationCtx.moveTo(p.x + p.tilt + p.r / 4, p.y);
+    celebrationCtx.lineTo(p.x + p.tilt, p.y + p.tilt + p.r / 4);
+    celebrationCtx.stroke();
 
-        const val = actSnap.val();
-        const list = [];
-        if (val && typeof val === "object") {
-          Object.values(val).forEach((item) => {
-            if (item && typeof item === "object") list.push(item);
-          });
-        }
-        list.sort((a, b) => (b.lastSeenAt || 0) - (a.lastSeenAt || 0));
-        renderVaultModal(list, metaInfo);
-      })
-      .catch(() => {});
-  } catch (_) {}
+    if (p.y > celebrationCanvas.height) {
+      confetti[i] = {
+        x: Math.random() * celebrationCanvas.width,
+        y: -15,
+        r: p.r,
+        d: p.d,
+        color: p.color,
+        tilt: p.tilt,
+        tiltAngle: p.tiltAngle,
+        tiltAngleIncrement: p.tiltAngleIncrement
+      };
+    }
+  });
+
+  celebrationLoopId = requestAnimationFrame(renderCelebrationFrame);
 }
 
-function isFirstMeetingDaysTrigger(target) {
-  if (!target) return false;
-  if (target.id === "days") return true;
-  if (typeof target.closest === "function" && target.closest("#days")) return true;
+function startCelebration() {
+  if (!celebrationCtx || !celebrationCanvas || celebrationLoopId) return;
+  spawnConfettiBatch(90);
+  renderCelebrationFrame();
+}
 
+function createFloatingHeart() {
+  if (!storyUnlockedByReading) return;
+  const activeHearts = document.querySelectorAll(".floating-heart").length;
+  if (activeHearts >= 5) return;
+
+  const heart = document.createElement("div");
+  heart.className = "floating-heart";
+  const icons = ["❤️", "💕", "🌹", "✨", "💗"];
+  heart.innerText = icons[Math.floor(Math.random() * icons.length)];
+  heart.style.left = Math.random() * 92 + "vw";
+  heart.style.fontSize = Math.random() * 14 + 14 + "px";
+  heart.style.animationDuration = Math.random() * 3 + 4 + "s";
+  document.body.appendChild(heart);
+
+  setTimeout(() => heart.remove(), 7000);
+}
+
+setInterval(createFloatingHeart, 2600);
+
+function createFloatingName() {
+  if (!storyUnlockedByReading) return;
+  const activeNames = document.querySelectorAll(".floating-name").length;
+  if (activeNames >= 2) return;
+
+  const nameEl = document.createElement("div");
+  nameEl.className = "floating-name";
+  nameEl.innerText = "Nigar ❤️";
+  nameEl.style.position = "fixed";
+  nameEl.style.bottom = "-30px";
+  nameEl.style.left = Math.random() * 75 + 10 + "vw";
+  nameEl.style.fontSize = Math.random() * 7 + 16 + "px";
+  nameEl.style.fontWeight = "700";
+  nameEl.style.color = "#f5d6b0";
+  nameEl.style.textShadow = "0 0 12px rgba(232, 75, 103, 0.85)";
+  nameEl.style.pointerEvents = "none";
+  nameEl.style.zIndex = "9997";
+  nameEl.style.opacity = "0.95";
+  nameEl.style.transition = "transform 7s linear, opacity 7s linear";
+
+  document.body.appendChild(nameEl);
+
+  requestAnimationFrame(() => {
+    nameEl.style.transform = "translateY(-110vh)";
+    nameEl.style.opacity = "0";
+  });
+
+  setTimeout(() => nameEl.remove(), 7200);
+}
+
+setInterval(createFloatingName, 5200);
+
+function initDaysSecretVaultTrigger() {
   const daysEl = document.getElementById("days");
-  const daysCard = daysEl ? daysEl.closest(".time-box, .counter-box, .stat-card, div") : null;
-  if (daysCard && (target === daysCard || daysCard.contains(target))) {
-    const isInsideBirthday =
-      (typeof target.closest === "function" &&
-        (target.closest("#birthdaySection") || target.closest("#ahmedBirthdaySection"))) ||
-      false;
-    if (!isInsideBirthday) return true;
-  }
-  return false;
-}
+  if (!daysEl || daysEl.dataset.vaultTriggerBound === "1") return;
+  daysEl.dataset.vaultTriggerBound = "1";
 
-function installDaysCounterVaultTrigger() {
-  if (window.__ahmedDaysVaultTriggerInstalled) return;
-  window.__ahmedDaysVaultTriggerInstalled = true;
+  daysEl.style.cursor = "pointer";
+  daysEl.style.userSelect = "none";
+  daysEl.title = "";
 
-  document.addEventListener("click", (e) => {
-    if (!isFirstMeetingDaysTrigger(e.target)) return;
+  const handleDaysTap = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
 
     daysTapCount += 1;
     if (daysTapTimer) clearTimeout(daysTapTimer);
@@ -3822,185 +2990,565 @@ function installDaysCounterVaultTrigger() {
 
     if (daysTapCount >= DAYS_VAULT_REQUIRED_TAPS) {
       daysTapCount = 0;
-      openSecretVaultWithPin(false);
+      if (daysTapTimer) {
+        clearTimeout(daysTapTimer);
+        daysTapTimer = null;
+      }
+      openSecretVaultWithPin();
     }
-  });
+  };
+
+  daysEl.addEventListener("click", handleDaysTap);
 }
 
-function bootstrapApp() {
-  sessionStartedAtMs = Date.now();
-  sessionStartedLabelStr = formatCairoTimestamp(new Date(sessionStartedAtMs));
-  onlineSinceAtMs = sessionStartedAtMs;
-  onlineSinceLabelStr = sessionStartedLabelStr;
-  lastHeartbeatTickMs = sessionStartedAtMs;
-  exitLoggedForCurrentLeave = false;
-
-  syncStoryVisibilityBeforeEntry();
-  initRomanceCoverDesign();
-  updateLockScreenUI();
-  bindLockKeypadFallback();
-  initWelcomeNoteBackground();
-  initUltraCrispVisuals();
-  initSoftCounterColors();
-  initSideAccents();
-  initMusicPlayer();
-  initCelebrationCanvas();
-  initAhmedNigarLottie();
-  initSharedMessagesFirebase();
-  installDaysCounterVaultTrigger();
-  bindLiveBehaviorWatchers();
-  syncKnownDevicesOnce();
-  checkAndRunHourlyOwnerCleanup(false);
-  checkAndRunWeeklyVaultCleanup();
-  startSessionMonitorHeartbeat();
-  updateTimer();
-  updateBirthdayCountdown();
-  createFloatingName();
-
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      recordSessionLeaveOnce();
-    } else {
-      exitLoggedForCurrentLeave = false;
-      sessionReturnCount += 1;
-      const nowBack = Date.now();
-      onlineSinceAtMs = nowBack;
-      onlineSinceLabelStr = formatCairoTimestamp(new Date(nowBack));
-      lastHeartbeatTickMs = nowBack;
-      const audio = document.getElementById("storyAudio");
-      if (audio && !audio.paused && !audio.ended) {
-        lastMusicTickMs = nowBack;
-      }
-      logVaultStep("heartbeat_sync", `رجوع للموقع (رقم ${sessionReturnCount})`, false, false);
+function openSecretVaultWithPin(forceRefresh = false) {
+  if (!forceRefresh) {
+    const pin = window.prompt("أدخل الرقم السري الخاص بأحمد:");
+    if (pin === null) return;
+    if (String(pin).trim() !== SECRET_VAULT_PIN) {
+      window.alert("الرقم السري غير صحيح.");
+      return;
     }
-  });
+  }
+  renderSecretVaultModal();
+}
 
-  window.addEventListener("pagehide", recordSessionLeaveOnce);
-  window.addEventListener("beforeunload", recordSessionLeaveOnce);
+function classifyVaultRowActor(row) {
+  const fp = (row && row.fingerprintKey) || buildDeviceFingerprintKey((row && row.deviceMeta) || {});
+  const isOwnerByFlag = Boolean(row && row.isOwnerDevice);
+  const isOwnerByFp = Boolean(fp && knownOwnerFingerprintsMap && knownOwnerFingerprintsMap[fp]);
+  if (isOwnerByFlag || isOwnerByFp) return "owner";
 
-  const lockOverlay = document.getElementById("birthdayLockScreen");
-  const isLockVisible =
-    lockOverlay &&
-    window.getComputedStyle(lockOverlay).display !== "none" &&
-    window.getComputedStyle(lockOverlay).visibility !== "hidden";
+  const isNigarByFlag = Boolean(row && (row.isIdentifiedNigar || row.identifiedAsNigar));
+  const isNigarByFp = Boolean(fp && knownNigarFingerprintsMap && knownNigarFingerprintsMap[fp]);
+  if (isNigarByFlag || isNigarByFp) return "nigar";
 
-  if (!isLockVisible) {
-    startWelcomeWordByWordTyping(false);
+  return "unknown";
+}
+
+function buildVaultActorBadge(row) {
+  const actor = classifyVaultRowActor(row);
+  if (actor === "owner") {
+    return `<span style="background:#5c4318;color:#ffe6a3;border:1px solid #d4a04a;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;">أحمد (جهازك)</span>`;
+  }
+  if (actor === "nigar") {
+    return `<span style="background:#6d1834;color:#ffd6e2;border:1px solid #ff85a1;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;">نوجا (مؤكد)</span>`;
+  }
+  return `<span style="background:#3a2730;color:#e6cfd6;border:1px solid #8c6d78;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;">غير محدد</span>`;
+}
+
+function renderSecretVaultModal() {
+  let modal = document.getElementById("ahmedSecretVaultModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "ahmedSecretVaultModal";
+    modal.style.position = "fixed";
+    modal.style.inset = "0";
+    modal.style.zIndex = "20000";
+    modal.style.background = "rgba(10, 2, 6, 0.9)";
+    modal.style.display = "flex";
+    modal.style.alignItems = "center";
+    modal.style.justifyContent = "center";
+    modal.style.padding = "14px";
+    modal.style.direction = "rtl";
+    document.body.appendChild(modal);
   }
 
-  setInterval(updateTimer, 1000);
-  setInterval(updateBirthdayCountdown, 1000);
-  setInterval(createHeart, 950);
-  setInterval(createFloatingName, 1650);
+  modal.style.display = "flex";
+  modal.innerHTML = `
+    <div style="width:100%;max-width:560px;max-height:88vh;overflow-y:auto;background:#240a14;border:1.5px solid #e5bb78;border-radius:20px;padding:18px;color:#fce8e8;font-family:'Cairo',sans-serif;box-shadow:0 20px 50px rgba(0,0,0,0.75);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
+        <h3 style="margin:0;color:#f5d6b0;font-size:17px;">لوحة متابعة أحمد الخاصة</h3>
+        <button type="button" id="closeSecretVaultBtn" style="background:#641329;color:#fff0df;border:1px solid #e5bb78;border-radius:12px;padding:5px 12px;cursor:pointer;font-family:inherit;font-weight:700;">إغلاق</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;font-size:12px;">
+        <button type="button" id="toggleOwnerDeviceBtn" style="background:#3a1220;color:#f5d6b0;border:1px solid #c49a62;border-radius:10px;padding:6px 10px;cursor:pointer;font-family:inherit;font-weight:700;"></button>
+        <button type="button" id="toggleOnlyNigarVaultBtn" style="background:#3a1220;color:#ffd6e2;border:1px solid #ff85a1;border-radius:10px;padding:6px 10px;cursor:pointer;font-family:inherit;font-weight:700;"></button>
+        <button type="button" id="toggleHideUnassignedVaultBtn" style="background:#3a1220;color:#fce8e8;border:1px solid #96683e;border-radius:10px;padding:6px 10px;cursor:pointer;font-family:inherit;font-weight:700;"></button>
+        <button type="button" id="cleanOwnerNowBtn" style="background:#4a2f10;color:#ffe6a3;border:1px solid #e5bb78;border-radius:10px;padding:6px 10px;cursor:pointer;font-family:inherit;font-weight:700;">تنظيف جلساتي الآن</button>
+        <button type="button" id="resetVaultNowBtn" style="background:#5c1124;color:#ffd6e2;border:1px solid #ff6b8b;border-radius:10px;padding:6px 10px;cursor:pointer;font-family:inherit;font-weight:700;">تصفير السجل الآن</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;padding:8px 10px;background:#1a060e;border:1px solid #6e4628;border-radius:12px;font-size:12px;">
+        <label style="color:#f5d6b0;font-weight:700;">معامل ضبط الوقت:</label>
+        <input id="vaultTimeScaleInput" type="number" step="0.05" min="0.05" max="5" value="${vaultTimeScale}" style="width:74px;background:#2b0c16;color:#fff;border:1px solid #c49a62;border-radius:8px;padding:4px 6px;font-family:inherit;" />
+        <label style="color:#f5d6b0;font-weight:700;">سقف الثواني:</label>
+        <input id="vaultMaxCapInput" type="number" step="1" min="3" max="3600" value="${vaultMaxSecCap}" style="width:74px;background:#2b0c16;color:#fff;border:1px solid #c49a62;border-radius:8px;padding:4px 6px;font-family:inherit;" />
+        <button type="button" id="saveVaultScaleBtn" style="background:#7a1c34;color:#fff0df;border:1px solid #e5bb78;border-radius:8px;padding:4px 10px;cursor:pointer;font-family:inherit;font-weight:700;">تطبيق</button>
+      </div>
+      <div id="secretVaultBody" style="font-size:13px;line-height:1.8;">جاري تحميل السجل...</div>
+    </div>
+  `;
+
+  document.getElementById("closeSecretVaultBtn").onclick = () => {
+    modal.style.display = "none";
+  };
+
+  const syncToggleLabels = () => {
+    const ownerBtn = document.getElementById("toggleOwnerDeviceBtn");
+    if (ownerBtn) {
+      ownerBtn.innerText = isOwnerDeviceSaved()
+        ? "جهازي محفوظ كـ (أحمد) — إلغاء"
+        : "اعتبر هذا الجهاز (أحمد)";
+    }
+    const onlyNigarBtn = document.getElementById("toggleOnlyNigarVaultBtn");
+    if (onlyNigarBtn) {
+      onlyNigarBtn.innerText = onlyShowNigarInVault
+        ? "الوضع: نوجا فقط (إظهار الكل)"
+        : "عرض نوجا فقط";
+    }
+    const hideBtn = document.getElementById("toggleHideUnassignedVaultBtn");
+    if (hideBtn) {
+      hideBtn.innerText = hideUnassignedInVault
+        ? "إخفاء غير المحددين: مفعل"
+        : "إخفاء غير المحددين: معطل";
+    }
+  };
+  syncToggleLabels();
+
+  document.getElementById("toggleOwnerDeviceBtn").onclick = () => {
+    setOwnerDeviceSaved(!isOwnerDeviceSaved());
+    syncToggleLabels();
+    renderSecretVaultModal();
+  };
+
+  document.getElementById("toggleOnlyNigarVaultBtn").onclick = () => {
+    onlyShowNigarInVault = !onlyShowNigarInVault;
+    syncToggleLabels();
+    renderSecretVaultModal();
+  };
+
+  document.getElementById("toggleHideUnassignedVaultBtn").onclick = () => {
+    hideUnassignedInVault = !hideUnassignedInVault;
+    syncToggleLabels();
+    renderSecretVaultModal();
+  };
+
+  document.getElementById("cleanOwnerNowBtn").onclick = () => {
+    checkAndRunHourlyOwnerCleanup(true);
+    setTimeout(() => renderSecretVaultModal(), 500);
+  };
+
+  document.getElementById("resetVaultNowBtn").onclick = () => {
+    if (window.confirm("تأكيد تصفير سجل المتابعة بالكامل الآن؟")) {
+      resetVaultNowManual();
+    }
+  };
+
+  document.getElementById("saveVaultScaleBtn").onclick = () => {
+    const scaleInput = document.getElementById("vaultTimeScaleInput");
+    const capInput = document.getElementById("vaultMaxCapInput");
+    saveVaultTimeScale(scaleInput ? scaleInput.value : DEFAULT_VAULT_TIME_SCALE);
+    saveVaultMaxSecCap(capInput ? capInput.value : DEFAULT_VAULT_MAX_SEC_CAP);
+    renderSecretVaultModal();
+  };
+
+  const bodyEl = document.getElementById("secretVaultBody");
+  if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) {
+    bodyEl.innerText = "قاعدة البيانات غير متاحة حالياً.";
+    return;
+  }
+
+  if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+  const db = firebase.database();
+
+  Promise.all([
+    db.ref(VAULT_DB_PATH).once("value"),
+    db.ref(VAULT_NIGAR_DEVICES_PATH).once("value"),
+    db.ref(VAULT_OWNER_FINGERPRINTS_PATH).once("value")
+  ])
+    .then(([snap, nigarSnap, ownerSnap]) => {
+      knownNigarFingerprintsMap = { ...knownNigarFingerprintsMap, ...(nigarSnap.val() || {}) };
+      saveLocalNigarFpCache(knownNigarFingerprintsMap);
+      knownOwnerFingerprintsMap = ownerSnap.val() || {};
+
+      const raw = snap.val() || {};
+      const allRows = Object.entries(raw).map(([id, v]) => ({ id, ...(v || {}) }));
+      allRows.sort((a, b) => (b.lastSeenAt || 0) - (a.lastSeenAt || 0));
+
+      const rows = allRows.filter((row) => {
+        const actor = classifyVaultRowActor(row);
+        if (actor === "owner") return false;
+        if (onlyShowNigarInVault) return actor === "nigar";
+        if (hideUnassignedInVault && actor === "unknown") return false;
+        return true;
+      });
+
+      if (!rows.length) {
+        bodyEl.innerHTML = `<div style="padding:14px;background:#1a060e;border-radius:12px;color:#e7c9cb;">لا توجد جلسات مطابقة للفلتر الحالي (الإجمالي المسجل: ${allRows.length}).</div>`;
+        return;
+      }
+
+      bodyEl.innerHTML = rows
+        .map((row, idx) => {
+          const prevRow = rows[idx + 1] || null;
+          const actor = classifyVaultRowActor(row);
+          const fp = row.fingerprintKey || buildDeviceFingerprintKey(row.deviceMeta || {});
+          const dm = row.deviceMeta || {};
+
+          const rawStaySec = Number(row.stayDurationSec) || 0;
+          const rawWelcomeSec = Number(row.welcomeReadSec) || 0;
+          const rawStorySec = Number(row.storyStaySec) || 0;
+          const rawMusicSec = Number(row.musicListenedSec) || 0;
+
+          const stayText = `${formatAdjustedDuration(rawStaySec)} (فعلي: ${formatDurationHumanArabic(rawStaySec)})`;
+          const welcomeText = `${formatAdjustedDuration(rawWelcomeSec)} (فعلي: ${formatDurationHumanArabic(rawWelcomeSec)})`;
+          const storyText = `${formatAdjustedDuration(rawStorySec)} (فعلي: ${formatDurationHumanArabic(rawStorySec)})`;
+          const musicText = `${formatAdjustedDuration(rawMusicSec)} (فعلي: ${formatDurationHumanArabic(rawMusicSec)})`;
+
+          const startLabel = normalizeTimestampDisplay(row.sessionStartedLabel || "-");
+          const prevVisitLabel = normalizeTimestampDisplay(row.previousVisitLabel || "");
+          const lastSeenLabel = normalizeTimestampDisplay(row.lastSeenLabel || "-");
+          const exitLabel = normalizeTimestampDisplay(row.exitedLabel || "");
+          const isOnline = Boolean(row.isOnlineNow);
+
+          const statusBadge = isOnline
+            ? `<span style="background:#165b33;color:#c9ffd9;border:1px solid #4ade80;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;">متصل الآن</span>`
+            : `<span style="background:#4a1926;color:#f5c2cf;border:1px solid #b84a66;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;">مغادر</span>`;
+
+          const topTracksStr = buildTopTracksSummaryText(row);
+          const switchesArr = Array.isArray(row.trackSwitches) ? row.trackSwitches : [];
+          const lastSwitch = switchesArr.length ? switchesArr[switchesArr.length - 1] : null;
+
+          const deltaLines = [];
+          if (prevRow) {
+            const dStay = normalizeVaultDurationSec(rawStaySec) - normalizeVaultDurationSec(prevRow.stayDurationSec || 0);
+            const dMusic = normalizeVaultDurationSec(rawMusicSec) - normalizeVaultDurationSec(prevRow.musicListenedSec || 0);
+            const dScroll = (Number(row.maxScrollPercent) || 0) - (Number(prevRow.maxScrollPercent) || 0);
+            const dMsgs = (Number(row.messagesSentCount) || 0) - (Number(prevRow.messagesSentCount) || 0);
+            const dGifts = (Number(row.giftsOpenedCount) || 0) - (Number(prevRow.giftsOpenedCount) || 0);
+            deltaLines.push(
+              `مقارنة بالسابقة: البقاء ${formatSignedDeltaDurationArabic(dStay)} • الاستماع ${formatSignedDeltaDurationArabic(dMusic)} • التمرير ${formatSignedDeltaNumber(dScroll, "%")} • الهدايا ${formatSignedDeltaNumber(dGifts)} • الرسائل ${formatSignedDeltaNumber(dMsgs)}`
+            );
+          }
+
+          const tl = row.timeline && typeof row.timeline === "object"
+            ? Object.values(row.timeline).sort((a, b) => (a.at || 0) - (b.at || 0))
+            : [];
+          const tlHtml = tl.length
+            ? `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #6e4628;font-size:12px;color:#f5d6b0;">${tl
+                .slice(-8)
+                .map(
+                  (ev) =>
+                    `<div>• ${escapeHtml(ev.label || ev.step || "")}${
+                      ev.detail ? ` — ${escapeHtml(ev.detail)}` : ""
+                    } <span style="color:#cfa9ac;">(${escapeHtml(normalizeTimestampDisplay(ev.timeLabel || ""))})</span></div>`
+                )
+                .join("")}</div>`
+            : "";
+
+          const pinBtnHtml =
+            actor !== "nigar" && fp
+              ? `<button type="button" class="pin-nigar-btn" data-fp="${escapeHtml(fp)}" data-summary="${escapeHtml(row.deviceInfo || "")}" style="background:#6d1834;color:#ffd6e2;border:1px solid #ff85a1;border-radius:8px;padding:3px 8px;cursor:pointer;font-family:inherit;font-size:11px;font-weight:700;">تثبيت كـ نوجا</button>`
+              : "";
+
+          return `
+            <div style="background:#19060d;border:1px solid #7a4c2d;border-radius:14px;padding:12px;margin-bottom:10px;">
+              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+                <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                  ${buildVaultActorBadge(row)}
+                  ${statusBadge}
+                  <strong style="color:#f5d6b0;font-size:13px;">${escapeHtml(row.lastStepAr || row.lastStep || "-")}</strong>
+                </div>
+                ${pinBtnHtml}
+              </div>
+              <div style="font-size:12px;color:#e7c9cb;">
+                <div>الجهاز: ${escapeHtml(row.deviceInfo || "-")}</div>
+                <div>الشبكة: ${escapeHtml(dm.networkType || "-")} • الاتجاه: ${escapeHtml(dm.orientation || "-")} • اللغة: ${escapeHtml(dm.language || "-")}</div>
+                <div>بداية الجلسة: ${escapeHtml(startLabel)} ${prevVisitLabel ? `• زيارة سابقة: ${escapeHtml(prevVisitLabel)}` : ""}</div>
+                <div>آخر تواجد: ${escapeHtml(lastSeenLabel)} ${exitLabel && !isOnline ? `• خروج: ${escapeHtml(exitLabel)}` : ""}</div>
+                <div>المدة الإجمالية: ${escapeHtml(stayText)} • قراءة الترحيب: ${escapeHtml(welcomeText)} • الحكاية: ${escapeHtml(storyText)}</div>
+                <div>الاستماع للموسيقى: ${escapeHtml(musicText)} • الأغاني المكتملة: ${Number(row.completedTracksCount) || 0} • التنقل: ${Number(row.seekCount) || 0} • كتم: ${Number(row.muteToggleCount) || 0}</div>
+                <div>آخر أغنية: ${escapeHtml(row.lastMusicTrackTitle || "-")} • الأكثر استماعاً: ${escapeHtml(row.topTrackTitle || "-")}</div>
+                ${topTracksStr ? `<div>تفصيل الأغاني: ${escapeHtml(topTracksStr)}</div>` : ""}
+                ${lastSwitch ? `<div>آخر تبديل: من #${lastSwitch.fromIndex} (${escapeHtml(lastSwitch.fromTitle)}) بعد ${lastSwitch.listenedSec}ث -> #${lastSwitch.toIndex} (${escapeHtml(lastSwitch.toTitle)}) [${escapeHtml(lastSwitch.reason)}]</div>` : ""}
+                <div>أقصى تمرير: ${Number(row.maxScrollPercent) || 0}% • تخطي: ${Number(row.skipCount) || 0} • تفاعل موسيقى: ${Number(row.musicInteractionsCount) || 0} • هدايا: ${Number(row.giftsOpenedCount) || 0}${row.giftsOpenedList ? ` (${escapeHtml(row.giftsOpenedList)})` : ""} • رسائل: ${Number(row.messagesSentCount) || 0} • مسودة نوجا: ${Number(row.nigarDraftMaxChars) || 0} حرف</div>
+                <div>محاولات القفل الخاطئة: ${Number(row.wrongLockAttempts) || 0} • فتح القفل: ${Number(row.unlockCount) || 0} • فتح الحكاية: ${Number(row.storyOpenCount) || 0}</div>
+                ${row.lastNigarMessagePreview ? `<div>آخر رسالة نوجا: ${escapeHtml(row.lastNigarMessagePreview)}</div>` : ""}
+                ${deltaLines.length ? `<div style="color:#ffd166;margin-top:4px;">${escapeHtml(deltaLines.join(" | "))}</div>` : ""}
+              </div>
+              ${tlHtml}
+            </div>
+          `;
+        })
+        .join("");
+
+      bodyEl.querySelectorAll(".pin-nigar-btn").forEach((btn) => {
+        btn.onclick = () => {
+          const fpVal = btn.getAttribute("data-fp") || "";
+          const sumVal = btn.getAttribute("data-summary") || "";
+          pinDeviceAsNigar(fpVal, sumVal, "vault_manual");
+          renderSecretVaultModal();
+        };
+      });
+    })
+    .catch(() => {
+      bodyEl.innerText = "تعذر تحميل سجل المتابعة حالياً.";
+    });
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", bootstrapApp, { once: true });
-} else {
-  bootstrapApp();
+function initLottieAnimations() {
+  if (typeof lottie === "undefined") return;
+
+  const heartEl = document.getElementById("heartLottie");
+  if (heartEl && !heartEl.dataset.lottieLoaded) {
+    heartEl.dataset.lottieLoaded = "1";
+    try {
+      lottie.loadAnimation({
+        container: heartEl,
+        renderer: "svg",
+        loop: true,
+        autoplay: true,
+        path: "ahmed-nigar-heart.json"
+      });
+    } catch (_) {}
+  }
+
+  const roseEl = document.getElementById("roseLottie");
+  if (roseEl && !roseEl.dataset.lottieLoaded) {
+    roseEl.dataset.lottieLoaded = "1";
+    try {
+      lottie.loadAnimation({
+        container: roseEl,
+        renderer: "svg",
+        loop: true,
+        autoplay: true,
+        path: "ahmed-nigar-rose.json"
+      });
+    } catch (_) {}
+  }
 }
 
-function initNigarGsapMotion() {
+function initGsapStoryMotion() {
   if (typeof gsap === "undefined") return;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
   if (typeof ScrollTrigger !== "undefined") {
     gsap.registerPlugin(ScrollTrigger);
   }
 
-  gsap.from(".photo-frame", {
-    opacity: 0,
-    y: 24,
-    duration: 0.75,
-    stagger: 0.14,
-    ease: "power3.out",
-    clearProps: "transform"
+  gsap.to(".rose, .birthday-rose", {
+    y: -6,
+    duration: 2.4,
+    repeat: -1,
+    yoyo: true,
+    ease: "sine.inOut"
   });
 
   if (typeof ScrollTrigger !== "undefined") {
-    gsap.utils.toArray(".gallery-section, .promise-section, .final-section").forEach((sectionEl) => {
-      gsap.from(sectionEl, {
-        opacity: 0,
-        y: 26,
-        duration: 0.8,
-        ease: "power2.out",
-        clearProps: "transform",
-        scrollTrigger: {
-          trigger: sectionEl,
-          start: "top 88%",
-          once: true
-        }
+    gsap.utils
+      .toArray(
+        ".timer-section, .birthday-section, .shared-messages-section, .letter-section, .gallery-section, .promise-section, .final-section"
+      )
+      .forEach((sec) => {
+        gsap.from(sec, {
+          opacity: 0,
+          y: 26,
+          duration: 0.75,
+          ease: "power2.out",
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: sec,
+            start: "top 88%",
+            once: true
+          }
+        });
       });
-    });
   }
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initNigarGsapMotion, { once: true });
-} else {
-  initNigarGsapMotion();
-}
+function playRoseBloomIntro(onComplete) {
+  const overlay = document.getElementById("roseBloomOverlay");
+  const canvas = document.getElementById("roseBloomCanvas");
+  const nameAhmed = document.getElementById("bloomNameAhmed");
+  const nameAmp = document.getElementById("bloomNameAmp");
+  const nameNigar = document.getElementById("bloomNameNigar");
+  const enterBtn = document.getElementById("roseBloomEnterBtn");
 
-function initAhmedNigarLottie() {
-  if (typeof lottie === "undefined") return;
+  const finish = () => {
+    if (overlay) {
+      overlay.classList.add("is-closing");
+      setTimeout(() => {
+        overlay.classList.remove("is-open", "is-closing");
+        if (typeof onComplete === "function") onComplete();
+      }, 450);
+    } else if (typeof onComplete === "function") {
+      onComplete();
+    }
+  };
 
-  const heartContainer = document.getElementById("heartLottie");
-  if (heartContainer && !heartContainer.dataset.lottieLoaded) {
-    heartContainer.dataset.lottieLoaded = "1";
-    const heartAnim = lottie.loadAnimation({
-      container: heartContainer,
-      renderer: "svg",
-      loop: true,
-      autoplay: true,
-      path: "ahmed-nigar-heart.json"
-    });
-    heartAnim.addEventListener("data_failed", () => {
-      heartContainer.style.display = "none";
+  if (!overlay || !canvas || typeof THREE === "undefined") {
+    if (typeof onComplete === "function") onComplete();
+    return;
+  }
+
+  overlay.classList.remove("is-closing");
+  overlay.classList.add("is-open");
+
+  if (typeof gsap !== "undefined") {
+    gsap.set([nameAhmed, nameAmp, nameNigar, enterBtn], { opacity: 0, y: 20, scale: 0.94 });
+    gsap.to(nameAhmed, { opacity: 1, y: 0, scale: 1, duration: 0.75, delay: 0.45, ease: "power3.out" });
+    gsap.to(nameAmp, { opacity: 1, y: 0, scale: 1, duration: 0.55, delay: 0.85, ease: "back.out(1.7)" });
+    gsap.to(nameNigar, { opacity: 1, y: 0, scale: 1, duration: 0.75, delay: 1.15, ease: "power3.out" });
+    gsap.to(enterBtn, { opacity: 1, y: 0, scale: 1, duration: 0.65, delay: 1.65, ease: "power2.out" });
+  } else {
+    [nameAhmed, nameAmp, nameNigar, enterBtn].forEach((el) => {
+      if (el) {
+        el.style.opacity = "1";
+        el.style.transform = "none";
+      }
     });
   }
 
-  const roseContainer = document.getElementById("roseLottie");
-  if (roseContainer && !roseContainer.dataset.lottieLoaded) {
-    roseContainer.dataset.lottieLoaded = "1";
-    const roseAnim = lottie.loadAnimation({
-      container: roseContainer,
-      renderer: "svg",
-      loop: false,
-      autoplay: false,
-      path: "ahmed-nigar-rose.json"
-    });
-    roseAnim.addEventListener("data_failed", () => {
-      roseContainer.style.display = "none";
-    });
+  let rafId = 0;
+  let renderer = null;
+  try {
+    const width = canvas.clientWidth || 320;
+    const height = canvas.clientHeight || 320;
+    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height, false);
 
-    const surpriseSection = document.getElementById("birthdaySurprise");
-    let rosePlayed = false;
-    const playRoseOnce = () => {
-      if (rosePlayed) return;
-      rosePlayed = true;
-      roseAnim.goToAndPlay(0, true);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+    camera.position.set(0, 0.4, 5.2);
+
+    const ambient = new THREE.AmbientLight(0xffd6e0, 1.1);
+    scene.add(ambient);
+    const keyLight = new THREE.PointLight(0xffb703, 2.4, 18);
+    keyLight.position.set(2.5, 3.5, 4);
+    scene.add(keyLight);
+    const rimLight = new THREE.PointLight(0xff2a55, 2.2, 16);
+    rimLight.position.set(-3, -1.5, 3);
+    scene.add(rimLight);
+
+    const roseGroup = new THREE.Group();
+    scene.add(roseGroup);
+
+    const petals = [];
+    const petalCount = 18;
+    for (let i = 0; i < petalCount; i++) {
+      const t = i / petalCount;
+      const geo = new THREE.SphereGeometry(0.42 + t * 0.55, 18, 14, 0, Math.PI * 1.15, 0, Math.PI * 0.65);
+      const mat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color().setHSL(0.96 - t * 0.03, 0.86, 0.34 + t * 0.16),
+        roughness: 0.35,
+        metalness: 0.12,
+        side: THREE.DoubleSide
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      const angle = i * 2.39996;
+      const radius = 0.12 + t * 0.85;
+      mesh.position.set(Math.cos(angle) * radius, (t - 0.5) * 0.45, Math.sin(angle) * radius);
+      mesh.rotation.set(0.55 + t * 0.65, angle, 0.25);
+      mesh.scale.setScalar(0.05);
+      roseGroup.add(mesh);
+      petals.push({ mesh, delay: t * 0.9, targetScale: 0.65 + t * 0.55 });
+    }
+
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0x2d6a4f, roughness: 0.6 });
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.2, 10), stemMat);
+    stem.position.y = -1.45;
+    roseGroup.add(stem);
+
+    const startTime = performance.now();
+    const animate = (now) => {
+      const elapsed = (now - startTime) / 1000;
+      roseGroup.rotation.y = elapsed * 0.65;
+      roseGroup.position.y = Math.sin(elapsed * 1.8) * 0.08;
+
+      petals.forEach((p) => {
+        const localT = Math.max(0, Math.min(1, (elapsed - p.delay) / 0.9));
+        const eased = 1 - Math.pow(1 - localT, 3);
+        p.mesh.scale.setScalar(Math.max(0.04, eased * p.targetScale));
+      });
+
+      renderer.render(scene, camera);
+      if (elapsed < 4.4) {
+        rafId = requestAnimationFrame(animate);
+      }
     };
+    rafId = requestAnimationFrame(animate);
+  } catch (_) {}
 
-    if ("IntersectionObserver" in window && surpriseSection) {
-      const observer = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              playRoseOnce();
-              observer.disconnect();
-            }
-          });
-        },
-        { threshold: 0.25 }
-      );
-      observer.observe(surpriseSection);
-    }
-
-    if (typeof window.openBirthdayGift === "function") {
-      const originalGiftFn = window.openBirthdayGift;
-      window.openBirthdayGift = function (...args) {
-        playRoseOnce();
-        return originalGiftFn.apply(this, args);
-      };
-    }
+  const autoTimer = setTimeout(finish, 4200);
+  if (enterBtn) {
+    enterBtn.onclick = () => {
+      clearTimeout(autoTimer);
+      cancelAnimationFrame(rafId);
+      if (renderer) renderer.dispose();
+      finish();
+    };
   }
 }
+
+window.addEventListener("DOMContentLoaded", () => {
+  setStoryUnlockedState(false);
+  getVaultSessionId();
+  syncKnownDevicesOnce();
+  checkAndRunWeeklyVaultCleanup();
+  checkAndRunHourlyOwnerCleanup(false);
+  initUltraCrispVisuals();
+  initSoftCounterColors();
+  initRomanticSideRails();
+  initRomanceCoverDesign();
+  updateLockScreenUI();
+  bindLockKeypadFallback();
+  syncStoryVisibilityBeforeEntry();
+  initWelcomeNoteBackground();
+  initSharedMessagesFirebase();
+  initMusicPlayer();
+  initDaysSecretVaultTrigger();
+  bindLiveBehaviorWatchers();
+  startSessionMonitorHeartbeat();
+  updateTimer();
+  updateBirthdayCountdown();
+  updateAhmedBirthdayCountdown();
+  initLottieAnimations();
+  initGsapStoryMotion();
+
+  setInterval(() => {
+    updateTimer();
+    updateBirthdayCountdown();
+    updateAhmedBirthdayCountdown();
+    syncMusicPlaylistForDay(false, false);
+  }, 1000);
+
+  logVaultStep("heartbeat_sync", "بداية الجلسة", false, false);
+});
+
+window.addEventListener("pageshow", (e) => {
+  if (e && e.persisted) {
+    sessionReturnCount += 1;
+    exitLoggedForCurrentLeave = false;
+    onlineSinceAtMs = Date.now();
+    onlineSinceLabelStr = formatCairoTimestamp(new Date(onlineSinceAtMs));
+    lastHeartbeatTickMs = onlineSinceAtMs;
+    logVaultStep("heartbeat_sync", "عودة للصفحة من الكاش", true, false);
+  }
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    recordSessionLeaveOnce();
+  } else {
+    sessionReturnCount += 1;
+    exitLoggedForCurrentLeave = false;
+    onlineSinceAtMs = Date.now();
+    onlineSinceLabelStr = formatCairoTimestamp(new Date(onlineSinceAtMs));
+    lastHeartbeatTickMs = onlineSinceAtMs;
+    syncKnownDevicesOnce();
+    const audio = document.getElementById("storyAudio");
+    if (audio && !audio.paused) {
+      lastMusicTickMs = Date.now();
+    }
+    logVaultStep("heartbeat_sync", "عودة للتبويب", true, false);
+  }
+});
+
+window.addEventListener("pagehide", () => {
+  recordSessionLeaveOnce();
+});
+
+window.addEventListener("beforeunload", () => {
+  recordSessionLeaveOnce();
+});
