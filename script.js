@@ -167,7 +167,6 @@ function saveVaultMaxSecCap(capVal) {
   return clean;
 }
 
-// يضبط أي مدة زمنية: يطبق المعامل (مثل 0.4 لتحويل 20 إلى 8) ثم يهدّي الأرقام العالية (مثل 20 أو 23) تحت السقف (مثل 10 أو 8 أو 7)
 function normalizeVaultDurationSec(secVal) {
   const baseSec = Math.max(0, Math.round(Number(secVal) || 0));
   if (baseSec === 0) return 0;
@@ -718,7 +717,6 @@ function flushActiveDurations(nowMs = Date.now()) {
   }
 }
 
-// تصفير وإزالة جلسات/رسائل متابعة أحمد كل ساعة لتجنب الزحمة (بدون مسح الرسائل الدائمة)
 function checkAndRunHourlyOwnerCleanup(forceNow = false) {
   try {
     if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) return;
@@ -1103,6 +1101,14 @@ function syncStoryVisibilityBeforeEntry() {
   const website = document.querySelector(".website");
   const cover = document.getElementById("romanceCoverScreen");
 
+  if (cover) {
+    cover.classList.remove("is-open", "is-leaving");
+    cover.style.display = "none";
+    cover.style.visibility = "hidden";
+    cover.style.opacity = "0";
+    cover.style.pointerEvents = "none";
+  }
+
   if (!storyUnlockedByReading) {
     setStoryUnlockedState(false);
     if (website) {
@@ -1115,12 +1121,6 @@ function syncStoryVisibilityBeforeEntry() {
       story.style.display = "none";
       story.style.visibility = "hidden";
       story.style.opacity = "0";
-    }
-    if (cover && !romanceCoverShownForSession) {
-      cover.classList.remove("is-open", "is-leaving");
-      cover.style.display = "none";
-      cover.style.opacity = "0";
-      cover.style.pointerEvents = "none";
     }
   }
 }
@@ -1170,44 +1170,38 @@ function ensureSkipWelcomeButton() {
   skipBtn.style.opacity = "0.94";
 }
 
-// يبني الغلاف النبيتي الجديد مكان القديم (إطار ذهبي، قلوب، وردة حمراء، ومن غير أسماء عايمة فوق الكلام)
+// يبني البطاقة النبيتي مدمجة في أول الحكاية (بدون شاشة fixed تغطي الشاشة وتمنع الفتح)
 function initRomanceCoverDesign() {
   const cover = document.getElementById("romanceCoverScreen");
-  if (!cover) return;
+  if (cover) {
+    cover.classList.remove("is-open", "is-leaving");
+    cover.style.display = "none";
+    cover.style.visibility = "hidden";
+    cover.style.opacity = "0";
+    cover.style.pointerEvents = "none";
+  }
 
   if (document.head && !document.getElementById("ahmedNigarNewCoverStyle")) {
     const styleEl = document.createElement("style");
     styleEl.id = "ahmedNigarNewCoverStyle";
     styleEl.textContent = `
       #romanceCoverScreen {
-        position: fixed;
-        inset: 0;
-        z-index: 9500;
-        display: none;
-        align-items: center;
-        justify-content: center;
-        padding: 18px 14px;
-        background: radial-gradient(circle at 50% 22%, #5e1123 0%, #2c0712 58%, #160309 100%);
-        overflow-y: auto;
-        direction: rtl;
-        opacity: 0;
-        transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+        display: none !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
       }
-      #romanceCoverScreen.is-open {
-        opacity: 1;
-      }
-      .nigar-new-cover-frame {
-        position: relative;
+      #storyInlineCoverCard {
         width: 100%;
-        max-width: 410px;
-        margin: auto;
-        padding: 28px 22px 24px;
+        max-width: 420px;
+        margin: 14px auto 22px;
+        padding: 26px 20px 22px;
         border-radius: 26px;
         border: 1.5px solid rgba(232, 190, 118, 0.78);
         background: linear-gradient(170deg, rgba(72, 12, 27, 0.96), rgba(36, 6, 16, 0.98));
-        box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 209, 102, 0.25);
+        box-shadow: 0 18px 45px rgba(0, 0, 0, 0.52), inset 0 0 0 1px rgba(255, 209, 102, 0.25);
         text-align: center;
         color: #fff3e0;
+        direction: rtl;
       }
       .nigar-cover-divider {
         height: 1px;
@@ -1255,34 +1249,34 @@ function initRomanceCoverDesign() {
       }
       .nigar-cover-rose-wrap {
         position: relative;
-        width: 148px;
-        height: 158px;
-        margin: 10px auto 14px;
+        width: 140px;
+        height: 148px;
+        margin: 10px auto 12px;
         display: flex;
         align-items: center;
         justify-content: center;
       }
       .nigar-cover-rose-emoji {
-        font-size: 98px;
+        font-size: 92px;
         line-height: 1;
         filter: drop-shadow(0 10px 24px rgba(255, 42, 85, 0.35));
       }
       .nigar-cover-mini-heart-1 {
         position: absolute;
-        top: 26px;
+        top: 22px;
         right: 6px;
         color: #f5d69b;
         font-size: 15px;
       }
       .nigar-cover-mini-heart-2 {
         position: absolute;
-        top: 56px;
+        top: 52px;
         right: 14px;
         color: #f5d69b;
         font-size: 12px;
       }
       .nigar-cover-dedication {
-        font-size: 24px;
+        font-size: 23px;
         font-weight: 800;
         line-height: 1.45;
         color: #fff6ea;
@@ -1297,27 +1291,17 @@ function initRomanceCoverDesign() {
         font-size: 14px;
         line-height: 1.8;
         color: #f2dcd4;
-        margin: 6px 0 14px;
-      }
-      .nigar-cover-enter-btn {
-        width: 100%;
-        padding: 13px 16px;
-        border-radius: 16px;
-        border: 1.5px solid #e8be76;
-        background: linear-gradient(135deg, #7c1830, #460b1b);
-        color: #fff2dc;
-        font-family: inherit;
-        font-size: 15px;
-        font-weight: 700;
-        cursor: pointer;
-        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
+        margin: 6px 0 10px;
       }
     `;
     document.head.appendChild(styleEl);
   }
 
-  cover.innerHTML = `
-    <div class="nigar-new-cover-frame">
+  const storyEl = document.getElementById("story");
+  if (storyEl && !document.getElementById("storyInlineCoverCard")) {
+    const inlineCard = document.createElement("div");
+    inlineCard.id = "storyInlineCoverCard";
+    inlineCard.innerHTML = `
       <div class="nigar-cover-twin-hearts">♡ ♡</div>
       <div class="nigar-cover-divider"></div>
       <div class="nigar-cover-en-title">A LOVE STORY MADE WITH HEART</div>
@@ -1339,78 +1323,16 @@ function initRomanceCoverDesign() {
       <div class="nigar-cover-outline-heart">♡</div>
       <div class="nigar-cover-caption">في حكايات تبدأ بكلمة .. وحكايتنا بدأت بيوم<br>مش هنساها. ✦</div>
       <div class="nigar-cover-divider"></div>
-      <div class="nigar-cover-outline-heart">♡</div>
-      <button type="button" id="openStoryFromCoverBtn" class="nigar-cover-enter-btn" data-open-story="1">
-        افتحي الحكاية يا نوجا ❤️
-      </button>
-    </div>
-  `;
+    `;
+    storyEl.insertBefore(inlineCard, storyEl.firstChild);
+  }
 }
 
 function showRomanceCoverThenStory(fromSkip = false) {
-  initRomanceCoverDesign();
-  const cover = document.getElementById("romanceCoverScreen");
-  if (!cover) {
-    if (fromSkip) logVaultStep("entered_story");
-    openStory();
-    return;
-  }
-
   romanceCoverShownForSession = true;
-  setStoryUnlockedState(true);
-
-  const welcome = document.getElementById("welcomeNoteScreen");
-  if (welcome) {
-    welcome.style.display = "none";
-    welcome.style.pointerEvents = "none";
-  }
-
-  cover.style.display = "flex";
-  cover.style.visibility = "visible";
-  cover.style.pointerEvents = "auto";
-  cover.classList.remove("is-leaving");
-
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      cover.classList.add("is-open");
-      cover.style.opacity = "1";
-    });
-  });
-
-  logVaultStep("romance_cover_shown", fromSkip ? "بعد التخطي" : "بعد رسالة الترحيب");
-
-  const ctaBtn = cover.querySelector(".card-cta, #openStoryFromCoverBtn, [data-open-story]");
-  const proceedToStory = (e) => {
-    if (e) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-    if (cover.dataset.transitioning === "1") return;
-    cover.dataset.transitioning = "1";
-
-    cover.classList.remove("is-open");
-    cover.classList.add("is-leaving");
-    cover.style.opacity = "0";
-    cover.style.pointerEvents = "none";
-
-    logVaultStep("entered_story", "من بطاقة الغلاف النبيتي");
-
-    setTimeout(() => {
-      cover.style.display = "none";
-      cover.dataset.transitioning = "0";
-      openStory();
-    }, 520);
-  };
-
-  if (ctaBtn && ctaBtn.dataset.coverBound !== "1") {
-    ctaBtn.dataset.coverBound = "1";
-    ctaBtn.addEventListener("click", proceedToStory);
-  } else if (!ctaBtn && cover.dataset.coverFallbackBound !== "1") {
-    cover.dataset.coverFallbackBound = "1";
-    cover.addEventListener("click", proceedToStory);
-  }
-
-  window.openStoryFromRomanceCover = proceedToStory;
+  logVaultStep("romance_cover_shown", fromSkip ? "بعد التخطي (مدمجة)" : "بعد الترحيب (مدمجة)");
+  logVaultStep("entered_story", fromSkip ? "تخطي مباشر" : "دخول مباشر");
+  openStory();
 }
 
 function skipWelcomeAndEnterStory() {
@@ -1433,12 +1355,12 @@ function skipWelcomeAndEnterStory() {
 
   welcome.style.opacity = "0";
   welcome.style.pointerEvents = "none";
-  welcome.style.transition = "opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1)";
+  welcome.style.transition = "opacity 0.35s ease";
 
   setTimeout(() => {
     welcome.style.display = "none";
     showRomanceCoverThenStory(true);
-  }, 550);
+  }, 350);
 }
 
 function updateEnterButtonLabel() {
@@ -2676,12 +2598,8 @@ function initMusicPlayer() {
 }
 
 function openStory() {
-  if (!storyUnlockedByReading) {
-    syncStoryVisibilityBeforeEntry();
-    return;
-  }
-
   setStoryUnlockedState(true);
+  initRomanceCoverDesign();
 
   const welcome = document.getElementById("welcomeNoteScreen");
   if (welcome) {
@@ -2693,6 +2611,7 @@ function openStory() {
   if (cover) {
     cover.classList.remove("is-open", "is-leaving");
     cover.style.display = "none";
+    cover.style.visibility = "hidden";
     cover.style.pointerEvents = "none";
   }
 
@@ -2766,12 +2685,12 @@ function enterOurStory() {
 
   welcome.style.opacity = "0";
   welcome.style.pointerEvents = "none";
-  welcome.style.transition = "opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1)";
+  welcome.style.transition = "opacity 0.45s ease";
 
   setTimeout(() => {
     welcome.style.display = "none";
     showRomanceCoverThenStory(false);
-  }, 750);
+  }, 450);
 }
 
 const FIRST_MEETING_UTC_MS = cairoDateTimeToUtcMs(2026, 8, 11, 0, 0, 0);
