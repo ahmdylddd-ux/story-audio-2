@@ -1927,268 +1927,12 @@ body.story-unlocked::after {
     letter-spacing: 3px;
   }
 }
-/* =========================================================
-   ستايل فخم ورومانسي لقسم "محطات حكايتنا" (نيون + زجاج + ورود)
-   ========================================================= */
-
-.memories-timeline {
-  position: relative;
-  width: 100%;
-  margin: 14px 0 24px;
-  padding: 28px 14px 30px;
-  border-radius: 22px;
-  border: 1.5px solid rgba(255, 77, 109, 0.55);
-  background:
-    radial-gradient(circle at 50% 0%, rgba(255, 42, 85, 0.22), transparent 60%),
-    radial-gradient(circle at 50% 100%, rgba(255, 42, 85, 0.18), transparent 60%),
-    linear-gradient(180deg, #12040a 0%, #0a0206 60%, #060103 100%);
-  box-shadow:
-    0 0 32px rgba(255, 42, 85, 0.22),
-    inset 0 0 40px rgba(255, 42, 85, 0.08);
-  overflow: hidden;
-  isolation: isolate;
-}
-
-/* خطوط النيون الجانبية داخل القسم */
-.memories-timeline::before,
-.memories-timeline::after {
-  content: "";
-  position: absolute;
-  top: 24px;
-  bottom: 24px;
-  width: 2px;
-  border-radius: 999px;
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    #ff4d6d 12%,
-    #ffd1dc 50%,
-    #ff4d6d 88%,
-    transparent
-  );
-  box-shadow: 0 0 10px #ff4d6d, 0 0 22px rgba(255, 77, 109, 0.7);
-  opacity: 0.85;
-  pointer-events: none;
-  z-index: 1;
-}
-.memories-timeline::before { left: 6px; }
-.memories-timeline::after { right: 6px; }
-
-/* زخرفة علوية وسفلية (قلوب نيون + خط منحني) */
-.memories-timeline .gold-label {
-  position: relative;
-  display: inline-block;
-  padding: 0 14px;
-  color: #ffd1dc;
-  font-size: 11.5px;
-  letter-spacing: 2.6px;
-  text-shadow: 0 0 10px rgba(255, 77, 109, 0.65);
-}
-.memories-timeline .gold-label::before,
-.memories-timeline .gold-label::after {
-  content: "♥";
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #ff4d6d;
-  font-size: 12px;
-  text-shadow: 0 0 10px #ff4d6d, 0 0 18px rgba(255, 77, 109, 0.8);
-}
-.memories-timeline .gold-label::before { right: 100%; }
-.memories-timeline .gold-label::after { left: 100%; }
-
-.memories-timeline .ar-trans {
-  color: #ffb8c6 !important;
-  font-size: 12px !important;
-  text-shadow: 0 0 8px rgba(255, 77, 109, 0.4);
-}
-
-.memories-timeline h2 {
-  position: relative;
-  margin: 6px 0 6px;
-  font-size: clamp(26px, 7.2vw, 34px);
-  font-weight: 800;
-  background: linear-gradient(180deg, #fff0f4 0%, #ff6b8b 55%, #b0123a 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 14px rgba(255, 77, 109, 0.55));
-}
-.memories-timeline h2::before {
-  content: "❤";
-  display: inline-block;
-  margin-inline-end: 8px;
-  font-size: 0.9em;
-  color: #ff2a55;
-  -webkit-text-fill-color: #ff2a55;
-  filter: drop-shadow(0 0 12px rgba(255, 42, 85, 0.85));
-}
-.memories-timeline h2::after {
-  content: "";
-  display: block;
-  width: 70%;
-  height: 2px;
-  margin: 10px auto 0;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent, #ff4d6d, #ffd1dc, #ff4d6d, transparent);
-  box-shadow: 0 0 12px rgba(255, 77, 109, 0.75);
-}
-
-.memories-timeline > p:not(.gold-label):not(.ar-trans) {
-  color: #ffe3ea;
-  font-size: 14.5px;
-  line-height: 1.9;
-  margin: 6px auto 18px;
-  max-width: 92%;
-  text-shadow: 0 0 8px rgba(255, 77, 109, 0.25);
-}
-
-/* الكروت الزجاجية (Glassmorphism) */
-.memory-item {
-  position: relative;
-  margin: 16px 6px;
-  padding: 16px 18px 16px 56px;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 77, 109, 0.45);
-  background:
-    linear-gradient(135deg, rgba(80, 10, 26, 0.55), rgba(20, 4, 10, 0.75));
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow:
-    0 10px 26px rgba(0, 0, 0, 0.55),
-    0 0 18px rgba(255, 77, 109, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  text-align: right;
-  overflow: visible;
-}
-
-/* شريط التاريخ (كبسولة) */
-.memory-item strong {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 14px 5px 12px;
-  margin-bottom: 8px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #c8103a, #7a0a24);
-  border: 1px solid rgba(255, 180, 200, 0.55);
-  color: #fff3f6;
-  font-family: 'Playfair Display', 'Cairo', serif;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  box-shadow:
-    0 0 14px rgba(255, 42, 85, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.25);
-}
-.memory-item strong::before {
-  content: "📅";
-  font-size: 13px;
-  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.5));
-}
-
-.memory-item p {
-  margin: 0;
-  color: #fff0f4;
-  font-size: 15.5px;
-  font-weight: 700;
-  line-height: 1.7;
-  text-shadow: 0 0 8px rgba(255, 77, 109, 0.35);
-}
-
-/* وردة على يمين كل كارت (تتضاف من JS) */
-.memory-item .memory-rose {
-  position: absolute;
-  top: 50%;
-  right: -10px;
-  transform: translateY(-50%) rotate(8deg);
-  width: 52px;
-  height: 52px;
-  object-fit: contain;
-  pointer-events: none;
-  filter: drop-shadow(0 0 12px rgba(255, 42, 85, 0.7));
-  z-index: 3;
-}
-
-/* وردتان كبيرتان فوق وتحت القسم (تتضاف من JS) */
-.memories-timeline .memory-big-rose-top,
-.memories-timeline .memory-big-rose-bottom {
-  position: absolute;
-  width: 92px;
-  height: 92px;
-  object-fit: contain;
-  pointer-events: none;
-  filter: drop-shadow(0 0 16px rgba(255, 42, 85, 0.65));
-  z-index: 0;
-  opacity: 0.95;
-}
-.memories-timeline .memory-big-rose-top {
-  top: -18px;
-  left: -14px;
-  transform: rotate(-22deg);
-}
-.memories-timeline .memory-big-rose-bottom {
-  bottom: -18px;
-  right: -14px;
-  transform: rotate(158deg);
-}
-
-/* على الموبايل الصغير */
-@media (max-width: 380px) {
-  .memory-item {
-    padding: 14px 14px 14px 46px;
-    margin: 14px 2px;
-  }
-  .memory-item .memory-rose {
-    width: 42px;
-    height: 42px;
-    right: -6px;
-  }
-  .memories-timeline .memory-big-rose-top,
-  .memories-timeline .memory-big-rose-bottom {
-    width: 70px;
-    height: 70px;
-  }
-}
-
-  font-family: 'Cairo', sans-serif;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.memory-item strong::before {
-  content: "📅 ";
-}
-
-.memory-item p {
-  margin: 0;
-  color: #fff0f4;
+كارff0f4;
   font-size: 15px;
   font-weight: 700;
   line-height: 1.7;
 }
 
-.memory-item .memory-rose {
-  position: absolute;
-  top: 50%;
-  right: 8px;
-  transform: translateY(-50%);
-  width: 42px;
-  height: 42px;
-  object-fit: contain;
-  pointer-events: none;
-}
-
-@media (max-width: 380px) {
-  .memory-item {
-    padding: 12px 48px 12px 12px;
-  }
-  .memory-item .memory-rose {
-    width: 34px;
-    height: 34px;
-  }
-}
-/* وردة SVG خفيفة جداً على يمين كل كارت */
 .memory-item::after {
   content: "";
   position: absolute;
@@ -2205,6 +1949,9 @@ body.story-unlocked::after {
 }
 
 @media (max-width: 380px) {
+  .memory-item {
+    padding: 12px 48px 12px 12px;
+  }
   .memory-item::after {
     width: 34px;
     height: 34px;
@@ -2212,7 +1959,7 @@ body.story-unlocked::after {
   }
 }
 /* =========================================================
-   ستايل محطات حكايتنا - خفيف وسلس جداً
+   ستايل محطات حكايتنا - نسخة واحدة خفيفة وسلسة
    ========================================================= */
 
 .memories-timeline {
@@ -2267,10 +2014,6 @@ body.story-unlocked::after {
   border: 1px solid #8a2440;
   background: #2a0812;
   text-align: right;
-  contain: layout paint;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  transform: translateZ(0);
 }
 
 .memory-item strong {
@@ -2283,6 +2026,10 @@ body.story-unlocked::after {
   font-family: 'Cairo', sans-serif;
   font-size: 14px;
   font-weight: 700;
+}
+
+.memory-item strong::before {
+  content: "📅 ";
 }
 
 .memory-item p {
