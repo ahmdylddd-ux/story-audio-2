@@ -2211,21 +2211,110 @@ body.story-unlocked::after {
     right: 8px;
   }
 }
-/* تحسين نعومة السكرول وتقليل إعادة الرسم */
-html, body {
-  scroll-behavior: smooth;
-  -webkit-overflow-scrolling: touch;
-}
+/* =========================================================
+   ستايل محطات حكايتنا - خفيف وسلس جداً
+   ========================================================= */
 
 .memories-timeline {
-  contain: layout paint;
-  will-change: auto;
+  position: relative;
+  width: 100%;
+  margin: 14px 0 24px;
+  padding: 22px 12px 24px;
+  border-radius: 18px;
+  border: 1px solid #7a1c36;
+  background: #16050b;
+}
+
+.memories-timeline .gold-label {
+  color: #ffd1dc;
+  font-size: 11.5px;
+  letter-spacing: 2px;
+}
+
+.memories-timeline .ar-trans {
+  color: #ffb8c6 !important;
+  font-size: 12px !important;
+}
+
+.memories-timeline h2 {
+  margin: 6px 0;
+  font-size: clamp(24px, 6.8vw, 30px);
+  font-weight: 800;
+  color: #ff6b8b;
+}
+
+.memories-timeline h2::after {
+  content: "";
+  display: block;
+  width: 70%;
+  height: 2px;
+  margin: 8px auto 0;
+  background: #ff4d6d;
+}
+
+.memories-timeline > p:not(.gold-label):not(.ar-trans) {
+  color: #ffe3ea;
+  font-size: 14px;
+  line-height: 1.8;
+  margin: 6px auto 16px;
 }
 
 .memory-item {
+  position: relative;
+  margin: 12px 2px;
+  padding: 14px 56px 14px 16px;
+  border-radius: 14px;
+  border: 1px solid #8a2440;
+  background: #2a0812;
+  text-align: right;
   contain: layout paint;
-  transform: translateZ(0);
-  -webkit-transform: translateZ(0);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  transform: translateZ(0);
+}
+
+.memory-item strong {
+  display: inline-block;
+  padding: 4px 14px;
+  margin-bottom: 8px;
+  border-radius: 999px;
+  background: #b0123a;
+  color: #fff;
+  font-family: 'Cairo', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.memory-item p {
+  margin: 0;
+  color: #fff0f4;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.7;
+}
+
+.memory-item::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  width: 42px;
+  height: 42px;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 6c-8 6-12 14-12 22 0 10 6 18 12 22 6-4 12-12 12-22 0-8-4-16-12-22z' fill='%23b0123a'/%3E%3Cpath d='M32 10c-6 6-9 12-9 18 0 8 5 14 9 17 4-3 9-9 9-17 0-6-3-12-9-18z' fill='%23e11d48'/%3E%3Cpath d='M32 14c-4 5-6 10-6 15 0 6 3 11 6 13 3-2 6-7 6-13 0-5-2-10-6-15z' fill='%23ff4d6d'/%3E%3Cpath d='M32 42v16' stroke='%2314532d' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+@media (max-width: 380px) {
+  .memory-item {
+    padding: 12px 48px 12px 12px;
+  }
+  .memory-item::after {
+    width: 34px;
+    height: 34px;
+    right: 8px;
+  }
 }
