@@ -346,7 +346,7 @@ body.story-unlocked .website {
   filter: none;
 }
 
-/* الغلاف الرئيسي الجديد (بديل الغلاف القديم بالكامل) */
+/* الغلاف الرئيسي الجديد */
 .cover {
   position: relative;
   z-index: 2;
@@ -811,6 +811,57 @@ body.birthday-confetti-active #celebrationCanvas {
   opacity: 1 !important;
 }
 
+/* الجناب المزدوجة المترصصة بالقلوب والنجوم والدواير (موبايل + كمبيوتر) */
+.ahmed-nigar-side-rail-left,
+.ahmed-nigar-side-rail-right {
+  position: fixed;
+  top: 2.5%;
+  bottom: 2.5%;
+  width: 24px;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  z-index: 2;
+  pointer-events: none !important;
+}
+
+.ahmed-nigar-side-rail-left {
+  left: 3px;
+}
+
+.ahmed-nigar-side-rail-right {
+  right: 3px;
+}
+
+.ahmed-nigar-side-rail-left::before,
+.ahmed-nigar-side-rail-right::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  width: 1.5px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to bottom,
+    rgba(229, 187, 120, 0.16),
+    rgba(255, 143, 171, 0.8),
+    rgba(245, 214, 176, 0.95),
+    rgba(255, 143, 171, 0.8),
+    rgba(229, 187, 120, 0.16)
+  );
+  opacity: 0.9;
+}
+
+.ahmed-nigar-side-rail-left::before {
+  left: 5px;
+}
+
+.ahmed-nigar-side-rail-right::before {
+  right: 5px;
+}
+
 @keyframes reveal {
   from {
     opacity: 0;
@@ -831,7 +882,17 @@ body.birthday-confetti-active #celebrationCanvas {
 @media (max-width: 540px) {
   .ahmed-nigar-side-rail-left,
   .ahmed-nigar-side-rail-right {
-    display: none !important;
+    width: 18px;
+    top: 2%;
+    bottom: 2%;
+  }
+
+  .ahmed-nigar-side-rail-left {
+    left: 2px;
+  }
+
+  .ahmed-nigar-side-rail-right {
+    right: 2px;
   }
 }
 
@@ -1119,7 +1180,6 @@ body.birthday-confetti-active #celebrationCanvas {
 .ahmed-birthday-section {
   border-color: #d9b578;
 }
-
 /* شاشة الترحيب الهادئة */
 #welcomeNoteScreen {
   position: fixed;
@@ -1696,4 +1756,3 @@ body.birthday-confetti-active #celebrationCanvas {
     transition-duration: 0.01ms !important;
   }
 }
- 
