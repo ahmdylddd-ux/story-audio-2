@@ -1905,16 +1905,28 @@ function initMusicPlayer() {
   if (section && section.dataset.newPlayerBuilt !== "1") {
     section.dataset.newPlayerBuilt = "1";
 
-    // صورة الألبوم المربعة
+    // 1) إخفاء العناصر القديمة أولاً (قبل أي إضافة)
+    const oldInfo = section.querySelector(".player-track-info");
+    if (oldInfo) oldInfo.style.display = "none";
+    const oldControls = section.querySelector(".player-controls");
+    if (oldControls) oldControls.style.display = "none";
+    const oldVolume = section.querySelector(".player-volume-row");
+    if (oldVolume) oldVolume.style.display = "none";
+    const oldSeek = section.querySelector(".player-seek");
+    const oldTimeRow = section.querySelector(".player-time-row");
+    if (oldSeek) oldSeek.style.display = "none";
+    if (oldTimeRow) oldTimeRow.style.display = "none";
+
+    // 2) صورة الألبوم المربعة
     const album = document.createElement("div");
     album.className = "new-player-album";
     album.style.cssText =
-      "width:min(220px,68vw);height:min(220px,68vw);margin:8px auto 14px;" +
+      "width:min(220px,68vw);height:min(220px,68vw);margin:12px auto 14px;" +
       "border-radius:14px;background:url('https://i.postimg.cc/nLNHthtR/file-0000000018e8821093b2c46a1296c854.png') center/cover no-repeat;" +
       "box-shadow:0 10px 24px rgba(0,0,0,0.55);";
     section.appendChild(album);
 
-    // اسم الأغنية
+    // 3) اسم الأغنية
     const title = document.getElementById("currentTrackTitle");
     if (title) {
       title.className = "new-player-title";
@@ -1924,12 +1936,24 @@ function initMusicPlayer() {
       section.appendChild(title);
     }
 
-    // شريط التقدم + صف الوقت
+    // 4) عدّاد الأغاني (أغنية X من Y)
+    const counter = document.getElementById("trackCounter");
+    if (counter) {
+      counter.className = "new-player-counter";
+      counter.style.cssText =
+        "display:block;margin:4px auto 10px;color:#ffd1dc;font-size:12px;" +
+        "font-weight:700;text-align:center;letter-spacing:0.5px;";
+      section.appendChild(counter);
+    }
+
+    // 5) شريط التقدم + صف الوقت
     const seekBar = document.getElementById("playerSeekBar");
     const timeRow = document.querySelector(".player-time-row");
     if (seekBar && timeRow) {
+      seekBar.style.display = "block";
       seekBar.style.cssText =
-        "height:3px;margin:10px 0 4px;accent-color:#ffffff;width:100%;";
+        "display:block;height:3px;margin:6px 0 4px;accent-color:#ffffff;width:100%;";
+      timeRow.style.display = "flex";
       timeRow.style.cssText =
         "display:flex;justify-content:space-between;color:#d8c4a8;" +
         "font-size:11.5px;margin-bottom:16px;";
@@ -1937,7 +1961,7 @@ function initMusicPlayer() {
       section.appendChild(timeRow);
     }
 
-    // الأزرار الجديدة (⏮ ▶/⏸ ⏭)
+    // 6) الأزرار الجديدة (⏮ ▶/⏸ ⏭)
     const controls = document.createElement("div");
     controls.className = "new-player-controls";
     controls.style.cssText =
@@ -1951,15 +1975,7 @@ function initMusicPlayer() {
       'style="width:40px;height:40px;border:none;background:transparent;color:#fff8f0;font-size:20px;cursor:pointer;">⏭</button>';
     section.appendChild(controls);
 
-    // إخفاء العناصر القديمة للحفاظ على السلاسة
-    const oldInfo = section.querySelector(".player-track-info");
-    if (oldInfo) oldInfo.style.display = "none";
-    const oldControls = section.querySelector(".player-controls");
-    if (oldControls) oldControls.style.display = "none";
-    const oldVolume = section.querySelector(".player-volume-row");
-    if (oldVolume) oldVolume.style.display = "none";
-
-    // ربط الأزرار الجديدة بنفس الدوال
+    // 7) ربط الأزرار الجديدة بنفس الدوال
     const newPrev = controls.querySelector("#newPrevBtn");
     const newPlay = controls.querySelector("#newPlayBtn");
     const newNext = controls.querySelector("#newNextBtn");
