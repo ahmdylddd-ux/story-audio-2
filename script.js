@@ -1608,12 +1608,6 @@ function verifyLockPassword() {
     }
     if (document.body) document.body.classList.remove("locked-mode");
     startWelcomeWordByWordTyping(false);
-    if (typeof spawnConfettiBatch === "function") {
-      spawnConfettiBatch(20);
-      if (!celebrationLoopId && celebrationCanvas && celebrationCtx) {
-        celebrationLoopId = requestAnimationFrame(renderCelebrationFrame);
-      }
-    }
     return;
   }
 
@@ -2635,6 +2629,11 @@ function getNextBirthdayTargetMs(month, day, nowMs = Date.now()) {
   return targetMs;
 }
 
+function setBirthdayConfettiActive(active) {
+  if (!document.body) return;
+  document.body.classList.toggle("birthday-confetti-active", Boolean(active));
+}
+
 function updateBirthdayCountdown() {
   const nowMs = Date.now();
   const cairo = getCairoParts(new Date(nowMs));
@@ -2657,6 +2656,7 @@ function updateBirthdayCountdown() {
   } else {
     if (labelEl) labelEl.innerText = "فاضل على يوم ميلادك";
     if (surpriseEl) surpriseEl.style.display = "none";
+    setBirthdayConfettiActive(false);
 
     const targetMs = getNextBirthdayTargetMs(NIGAR_BDAY.month, NIGAR_BDAY.day, nowMs);
     const t = splitDuration(targetMs - nowMs);
@@ -2684,6 +2684,7 @@ function updateAhmedBirthdayCountdown() {
 
     if (surpriseEl && surpriseEl.style.display !== "block") {
       surpriseEl.style.display = "block";
+      startCelebration();
     }
   } else {
     if (labelEl) labelEl.innerText = "فاضل على عيد ميلادي";
@@ -2749,6 +2750,12 @@ function spawnConfettiBatch(count) {
 
 function renderCelebrationFrame() {
   if (!celebrationCtx || !celebrationCanvas) return;
+  if (!document.body || !document.body.classList.contains("birthday-confetti-active")) {
+    celebrationCtx.clearRect(0, 0, celebrationCanvas.width, celebrationCanvas.height);
+    celebrationLoopId = null;
+    return;
+  }
+
   celebrationCtx.clearRect(0, 0, celebrationCanvas.width, celebrationCanvas.height);
 
   confetti.forEach((p, i) => {
@@ -2782,8 +2789,9 @@ function renderCelebrationFrame() {
 }
 
 function startCelebration() {
+  setBirthdayConfettiActive(true);
   if (!celebrationCtx || !celebrationCanvas || celebrationLoopId) return;
-  spawnConfettiBatch(90);
+  if (!confetti.length) spawnConfettiBatch(90);
   renderCelebrationFrame();
 }
 
@@ -2794,49 +2802,43 @@ function createFloatingHeart() {
 
   const heart = document.createElement("div");
   heart.className = "floating-heart";
-  const icons = ["❤️", "💕", "🌹", "✨", "💗"];
+  const icons = ["❤️", "💕", "🌹", "🌸", "✨", "⭐"];
   heart.innerText = icons[Math.floor(Math.random() * icons.length)];
   heart.style.left = Math.random() * 92 + "vw";
   heart.style.fontSize = Math.random() * 14 + 14 + "px";
-  heart.style.animationDuration = Math.random() * 3 + 4 + "s";
+  heart.style.animationDuration = Math.random() * 3 + 4.8 + "s";
   document.body.appendChild(heart);
 
-  setTimeout(() => heart.remove(), 7000);
+  setTimeout(() => heart.remove(), 8000);
 }
 
 setInterval(createFloatingHeart, 2600);
 
+const FLOATING_NAME_VARIANTS = [
+  { text: "Ahmed 💕 Nigar", className: "name-couple" },
+  { text: "Nigar", className: "name-nigar" },
+  { text: "Ahmed", className: "name-ahmed" },
+  { text: "Noga", className: "name-noga" }
+];
+
 function createFloatingName() {
   if (!storyUnlockedByReading) return;
   const activeNames = document.querySelectorAll(".floating-name").length;
-  if (activeNames >= 2) return;
+  if (activeNames >= 3) return;
 
+  const variant = FLOATING_NAME_VARIANTS[Math.floor(Math.random() * FLOATING_NAME_VARIANTS.length)];
   const nameEl = document.createElement("div");
-  nameEl.className = "floating-name";
-  nameEl.innerText = "Nigar ❤️";
-  nameEl.style.position = "fixed";
-  nameEl.style.bottom = "-30px";
-  nameEl.style.left = Math.random() * 75 + 10 + "vw";
-  nameEl.style.fontSize = Math.random() * 7 + 16 + "px";
-  nameEl.style.fontWeight = "700";
-  nameEl.style.color = "#f5d6b0";
-  nameEl.style.textShadow = "0 0 12px rgba(232, 75, 103, 0.85)";
-  nameEl.style.pointerEvents = "none";
-  nameEl.style.zIndex = "9997";
-  nameEl.style.opacity = "0.95";
-  nameEl.style.transition = "transform 7s linear, opacity 7s linear";
+  nameEl.className = `floating-name ${variant.className}`;
+  nameEl.innerText = variant.text;
+  nameEl.style.left = Math.random() * 72 + 10 + "vw";
+  nameEl.style.animationDuration = Math.random() * 2.2 + 6.2 + "s";
 
   document.body.appendChild(nameEl);
 
-  requestAnimationFrame(() => {
-    nameEl.style.transform = "translateY(-110vh)";
-    nameEl.style.opacity = "0";
-  });
-
-  setTimeout(() => nameEl.remove(), 7200);
+  setTimeout(() => nameEl.remove(), 9000);
 }
 
-setInterval(createFloatingName, 5200);
+setInterval(createFloatingName, 4600);
 
 function initDaysSecretVaultTrigger() {
   const daysEl = document.getElementById("days");
