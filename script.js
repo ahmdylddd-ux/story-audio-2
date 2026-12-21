@@ -3520,3 +3520,67 @@ setInterval(() => {
   updateAhmedBirthdayCountdown();
   syncMusicPlaylistForDay(false, false);
 }, 1000);
+/* =========================================================
+   إضافة زخارف الورود لقسم "محطات حكايتنا" تلقائياً
+   (بدون تعديل index.html)
+   ========================================================= */
+(function decorateMemoriesTimeline() {
+  const SECTION_SEL = ".memories-timeline";
+  const ROSE_URL =
+    "https://i.postimg.cc/2S2t3vtW/file-0000000056fc820aa8aa130b337ea99b.png";
+
+  function applyDecorations() {
+    const section = document.querySelector(SECTION_SEL);
+    if (!section || section.dataset.decorated === "1") return;
+    section.dataset.decorated = "1";
+
+    // وردة كبيرة فوق
+    if (!section.querySelector(".memory-big-rose-top")) {
+      const topRose = document.createElement("img");
+      topRose.src = ROSE_URL;
+      topRose.alt = "";
+      topRose.className = "memory-big-rose-top";
+      topRose.loading = "lazy";
+      topRose.decoding = "async";
+      topRose.setAttribute("aria-hidden", "true");
+      section.prepend(topRose);
+    }
+
+    // وردة كبيرة تحت
+    if (!section.querySelector(".memory-big-rose-bottom")) {
+      const botRose = document.createElement("img");
+      botRose.src = ROSE_URL;
+      botRose.alt = "";
+      botRose.className = "memory-big-rose-bottom";
+      botRose.loading = "lazy";
+      botRose.decoding = "async";
+      botRose.setAttribute("aria-hidden", "true");
+      section.appendChild(botRose);
+    }
+
+    // وردة صغيرة على يمين كل كارت
+    section.querySelectorAll(".memory-item").forEach((card) => {
+      if (!card.querySelector(".memory-rose")) {
+        const rose = document.createElement("img");
+        rose.src = ROSE_URL;
+        rose.alt = "";
+        rose.className = "memory-rose";
+        rose.loading = "lazy";
+        rose.decoding = "async";
+        rose.setAttribute("aria-hidden", "true");
+        card.appendChild(rose);
+      }
+    });
+  }
+
+  // يشتغل أول ما الصفحة تحمل
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", applyDecorations);
+  } else {
+    applyDecorations();
+  }
+
+  // إعادة المحاولة بعد فتح القفل/دخول الحكاية
+  setTimeout(applyDecorations, 1200);
+  setTimeout(applyDecorations, 3000);
+})();
