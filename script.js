@@ -11,16 +11,13 @@ const FIREBASE_CONFIG = {
   measurementId: "G-SG3X2QFQ7K"
 };
 
-// خامات التصميم الجديد المعتمدة
 const NEW_COVER_ROSE_URL = "https://i.postimg.cc/2S2t3vtW/file-0000000056fc820aa8aa130b337ea99b.png";
 const NEW_COVER_PETAL_URL = "https://i.postimg.cc/YC7QmsFh/file-000000008ba08210baef43b146b9c563.png";
 
-// مقفول دائماً في الوضع الطبيعي: يعتمد فقط على التاريخ الفعلي بتوقيت القاهرة
 const TEST_TODAY_MODE = false;
 const NIGAR_BDAY = { month: 12, day: 14 };
 const AHMED_BDAY = { month: 1, day: 10 };
 
-// إعدادات التتبع واللوحة السرية الخاصة بأحمد فقط (الضغط 4 مرات على أيام عداد 11/8 + رقم سري 5000)
 const SECRET_VAULT_PIN = "5000";
 const DAYS_VAULT_REQUIRED_TAPS = 4;
 const VAULT_DB_PATH = "ahmed_nigar_activity";
@@ -35,7 +32,6 @@ const LOCAL_LAST_VISIT_CACHE_KEY = "ahmed_nigar_last_visit_cache_v1";
 const LOCAL_TIME_SCALE_KEY = "ahmed_nigar_vault_time_scale_v1";
 const LOCAL_MAX_CAP_KEY = "ahmed_nigar_vault_max_cap_v1";
 
-// ضبط الوقت: 0.4 يحوّل مثلاً 20 إلى 8، وسقف 10 يهدّي الأرقام العالية (مثل 20 أو 23) إلى نطاق هادئ (حتى 10)
 const DEFAULT_VAULT_TIME_SCALE = 0.4;
 const DEFAULT_VAULT_MAX_SEC_CAP = 10;
 
@@ -49,6 +45,7 @@ const ENTER_BUTTON_LABEL_HTML =
 const SKIP_BUTTON_LABEL_TEXT =
   "تخطي لو مش عايزة تكميلي قراءة الرسالة في 4 رسايل بتغير يانوجا كل متدخلي تلقائي انا كتبهم خت وقت عشلن اقول ولو جزء صغير جوايا ليكي ياروحي تخطي";
 
+let lockScreenUnlocked = false;
 let storyUnlockedByReading = false;
 let romanceCoverShownForSession = false;
 let daysTapCount = 0;
@@ -97,11 +94,20 @@ let exitLoggedForCurrentLeave = false;
 let disconnectHookedSessionId = "";
 let previousVisitCapturedForSession = false;
 
+function hardStopAudioBeforeUnlock() {
+  const audio = document.getElementById("storyAudio");
+  if (!audio) return;
+  try {
+    audio.pause();
+    audio.currentTime = 0;
+  } catch (_) {}
+}
+
 function setStoryUnlockedState(unlocked) {
   storyUnlockedByReading = Boolean(unlocked);
   if (document.documentElement) {
     document.documentElement.classList.toggle("story-unlocked", storyUnlockedByReading);
-    document.documentElement.classList.toggle("locked-mode", !storyUnlockedByReading);
+    document.documentElement.classList.toggle("locked-mode", !lockScreenUnlocked);
     document.documentElement.style.overflow = storyUnlockedByReading ? "" : "hidden";
     document.documentElement.style.overflowX = "hidden";
     document.documentElement.style.overflowY = storyUnlockedByReading ? "auto" : "hidden";
@@ -109,7 +115,7 @@ function setStoryUnlockedState(unlocked) {
   }
   if (document.body) {
     document.body.classList.toggle("story-unlocked", storyUnlockedByReading);
-    document.body.classList.toggle("locked-mode", !storyUnlockedByReading);
+    document.body.classList.toggle("locked-mode", !lockScreenUnlocked);
     document.body.style.overflow = storyUnlockedByReading ? "" : "hidden";
     document.body.style.overflowX = "hidden";
     document.body.style.overflowY = storyUnlockedByReading ? "auto" : "hidden";
@@ -429,9 +435,7 @@ function pinDeviceAsNigar(fingerprintKey, summaryText, sourceLabel = "manual", e
     if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) return;
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
     const db = firebase.database();
-    db.ref(`${VAULT_NIGAR_DEVICES_PATH}/${fingerprintKey}`)
-      .update(record)
-      .catch(() => {});
+    db.ref(`${VAULT_NIGAR_DEVICES_PATH}/${fingerprintKey}`).update(record).catch(() => {});
     db.ref(`${VAULT_OWNER_FINGERPRINTS_PATH}/${fingerprintKey}`).remove().catch(() => {});
   } catch (_) {}
 }
@@ -476,22 +480,11 @@ function registerVisitAndGetPrevious(meta, nowMs, sid) {
               lastVisitByFpMap[fp] = remoteVal;
               saveLocalLastVisitCache(lastVisitByFpMap);
             }
-            visitRef
-              .set({
-                sessionId: sid,
-                at: nowMs,
-                label: nowLabel
-              })
-              .catch(() => {});
+            visitRef.set({ sessionId: sid, at: nowMs, label: nowLabel }).catch(() => {});
           })
           .catch(() => {});
       } else {
-        visitRef
-          .update({
-            lastActiveAt: nowMs,
-            lastActiveLabel: nowLabel
-          })
-          .catch(() => {});
+        visitRef.update({ lastActiveAt: nowMs, lastActiveLabel: nowLabel }).catch(() => {});
       }
     }
   } catch (_) {}
@@ -697,7 +690,9 @@ function flushActiveDurations(nowMs = Date.now()) {
   lastHeartbeatTickMs = nowMs;
 
   const audio = typeof document !== "undefined" ? document.getElementById("storyAudio") : null;
-  const isAudioPlayingNow = Boolean(audio && !audio.paused && !audio.ended && !docHidden);
+  const isAudioPlayingNow = Boolean(
+    lockScreenUnlocked && audio && !audio.paused && !audio.ended && !docHidden
+  );
 
   if (isAudioPlayingNow) {
     if (lastMusicTickMs !== null) {
@@ -860,7 +855,7 @@ function getArabicStepLabel(stepName) {
     reading_started: "بدء قراءة رسالة الترحيب",
     reading_finished: "إنهاء قراءة رسالة الترحيب",
     skipped_welcome: "تخطي رسالة الترحيب",
-    romance_cover_shown: "عرض بطاقة الغلاف النبيتي",
+    romance_cover_shown: "عرض بطاقة الغلاف",
     entered_story: "دخول الحكاية",
     music_interacted: "التفاعل مع الموسيقى",
     gift_opened: "فتح هدية عيد الميلاد",
@@ -886,9 +881,7 @@ function ensureFirebaseDisconnectHook(sessionRef, sid) {
 function logVaultStep(stepName, extraDetail = "", recordTimeline = true, isExitingNow = false) {
   try {
     if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) return;
-    if (!firebase.apps.length) {
-      firebase.initializeApp(FIREBASE_CONFIG);
-    }
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
     const db = firebase.database();
     const sid = getVaultSessionId();
     const nowMs = Date.now();
@@ -993,9 +986,8 @@ function logVaultStep(stepName, extraDetail = "", recordTimeline = true, isExiti
       }
     }
 
-    if (stepName === "unlocked_lock") {
-      payload.unlockedLabel = timeLabel;
-    } else if (stepName === "reading_started") {
+    if (stepName === "unlocked_lock") payload.unlockedLabel = timeLabel;
+    else if (stepName === "reading_started") {
       payload.readingStarted = true;
       payload.readingStartedLabel = timeLabel;
     } else if (stepName === "reading_finished") {
@@ -1069,24 +1061,18 @@ function startSessionMonitorHeartbeat() {
 }
 
 function bindLiveBehaviorWatchers() {
-  const trackScroll = () => {
-    updateCurrentScrollMetrics();
-  };
+  const trackScroll = () => updateCurrentScrollMetrics();
   window.addEventListener("scroll", trackScroll, { passive: true });
   window.addEventListener("resize", trackScroll, { passive: true });
 
   const welcomeEl = document.getElementById("welcomeNoteScreen");
-  if (welcomeEl) {
-    welcomeEl.addEventListener("scroll", trackScroll, { passive: true });
-  }
+  if (welcomeEl) welcomeEl.addEventListener("scroll", trackScroll, { passive: true });
 
   const nigarInput = document.getElementById("nigarMessageInput");
   if (nigarInput) {
     nigarInput.addEventListener("input", () => {
       const len = (nigarInput.value || "").trim().length;
-      if (len > sessionNigarDraftMaxChars) {
-        sessionNigarDraftMaxChars = len;
-      }
+      if (len > sessionNigarDraftMaxChars) sessionNigarDraftMaxChars = len;
     });
   }
 
@@ -1095,23 +1081,12 @@ function bindLiveBehaviorWatchers() {
     onlineSinceLabelStr = formatCairoTimestamp(new Date(onlineSinceAtMs));
     logVaultStep("heartbeat_sync", "رجوع الشبكة", false, false);
   });
-  window.addEventListener("offline", () => {
-    flushActiveDurations(Date.now());
-  });
+  window.addEventListener("offline", () => flushActiveDurations(Date.now()));
 }
 
 function syncStoryVisibilityBeforeEntry() {
   const story = document.getElementById("story");
   const website = document.querySelector(".website");
-  const cover = document.getElementById("romanceCoverScreen");
-
-  if (cover) {
-    cover.classList.remove("is-open", "is-leaving");
-    cover.style.display = "none";
-    cover.style.visibility = "hidden";
-    cover.style.opacity = "0";
-    cover.style.pointerEvents = "none";
-  }
 
   if (!storyUnlockedByReading) {
     setStoryUnlockedState(false);
@@ -1174,102 +1149,15 @@ function ensureSkipWelcomeButton() {
   skipBtn.style.opacity = "0.94";
 }
 
-function buildInlineCoverRailHtml() {
-  return Array.from({ length: 5 }, () => `<span class="nigar-cover-rail-gem">♥</span>`).join("");
-}
-
-// يبني البطاقة النبيتي مدمجة في أول الحكاية بالتصميم الجديد (107196) والصور الجديدة
-function initRomanceCoverDesign() {
-  const cover = document.getElementById("romanceCoverScreen");
-  if (cover) {
-    cover.classList.remove("is-open", "is-leaving");
-    cover.style.display = "none";
-    cover.style.visibility = "hidden";
-    cover.style.opacity = "0";
-    cover.style.pointerEvents = "none";
-  }
-
-  const storyEl = document.getElementById("story");
-  if (storyEl && !document.getElementById("storyInlineCoverCard")) {
-    const inlineCard = document.createElement("div");
-    inlineCard.id = "storyInlineCoverCard";
-    inlineCard.innerHTML = `
-      <aside class="nigar-cover-rail-left" aria-hidden="true">${buildInlineCoverRailHtml()}</aside>
-      <aside class="nigar-cover-rail-right" aria-hidden="true">${buildInlineCoverRailHtml()}</aside>
-      <div class="nigar-cover-top-bar" aria-hidden="true">
-        <span class="nigar-cover-twin-hearts">♡♡</span>
-      </div>
-      <div class="nigar-cover-en-title" dir="ltr">A LOVE STORY MADE WITH HEART</div>
-      <div class="nigar-cover-gold-dot" aria-hidden="true">♥</div>
-      <div class="nigar-cover-sub-ar">تربجها .. حكاية طالعة من قلبي ليكي</div>
-      <div class="nigar-cover-couple" dir="ltr">
-        <span>AHMED</span>
-        <span class="heart-red">♥</span>
-        <span>NIGAR</span>
-      </div>
-      <div class="nigar-cover-divider"></div>
-      <div class="nigar-cover-gold-dot" aria-hidden="true">♥</div>
-      <div class="nigar-cover-rose-wrap">
-        <span class="nigar-cover-rose-glow" aria-hidden="true"></span>
-        <img
-          src="${NEW_COVER_PETAL_URL}"
-          alt=""
-          aria-hidden="true"
-          class="nigar-cover-petal-img nigar-cover-petal-tl"
-          loading="eager"
-          decoding="async"
-        />
-        <img
-          src="${NEW_COVER_PETAL_URL}"
-          alt=""
-          aria-hidden="true"
-          class="nigar-cover-petal-img nigar-cover-petal-br"
-          loading="eager"
-          decoding="async"
-        />
-        <img
-          src="${NEW_COVER_PETAL_URL}"
-          alt=""
-          aria-hidden="true"
-          class="nigar-cover-petal-img nigar-cover-petal-edge-l"
-          loading="eager"
-          decoding="async"
-        />
-        <img
-          src="${NEW_COVER_PETAL_URL}"
-          alt=""
-          aria-hidden="true"
-          class="nigar-cover-petal-img nigar-cover-petal-edge-r"
-          loading="eager"
-          decoding="async"
-        />
-        <img
-          src="${NEW_COVER_ROSE_URL}"
-          alt="وردة حمراء"
-          class="nigar-cover-rose-img"
-          loading="eager"
-          decoding="async"
-        />
-        <span class="nigar-cover-mini-heart-1" aria-hidden="true">♡</span>
-        <span class="nigar-cover-mini-heart-2" aria-hidden="true">♡</span>
-      </div>
-      <div class="nigar-cover-dedication">إلى نوجا.. أجمل صديقة<br>في حياتي</div>
-      <div class="nigar-cover-outline-heart" aria-hidden="true">♡</div>
-      <div class="nigar-cover-caption">في حكايات تبدأ بكلمة .. وحكايتنا بدأت بيوم<br>مش هنساها. ✦</div>
-      <div class="nigar-cover-divider"></div>
-    `;
-    storyEl.insertBefore(inlineCard, storyEl.firstChild);
-  }
-}
-
 function showRomanceCoverThenStory(fromSkip = false) {
   romanceCoverShownForSession = true;
-  logVaultStep("romance_cover_shown", fromSkip ? "بعد التخطي (مدمجة)" : "بعد الترحيب (مدمجة)");
+  logVaultStep("romance_cover_shown", fromSkip ? "بعد التخطي" : "بعد الترحيب");
   logVaultStep("entered_story", fromSkip ? "تخطي مباشر" : "دخول مباشر");
   openStory();
 }
 
 function skipWelcomeAndEnterStory() {
+  if (!lockScreenUnlocked) return;
   if (welcomeTypingTimer) {
     clearTimeout(welcomeTypingTimer);
     welcomeTypingTimer = null;
@@ -1308,21 +1196,7 @@ function updateEnterButtonLabel() {
       if (btn.id === "skipWelcomeNoteBtn") return;
       btn.innerHTML = ENTER_BUTTON_LABEL_HTML;
     });
-  } else {
-    const textWalker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
-    let node;
-    while ((node = textWalker.nextNode())) {
-      if (node.nodeValue && node.nodeValue.includes("دخول")) {
-        const span = document.createElement("span");
-        span.innerHTML = ENTER_BUTTON_LABEL_HTML;
-        if (node.parentNode) {
-          node.parentNode.replaceChild(span, node);
-        }
-        break;
-      }
-    }
   }
-
   ensureSkipWelcomeButton();
 }
 
@@ -1564,6 +1438,7 @@ function getRandomTopThreeTrackIndex() {
 }
 
 function startFirstWelcomeMusic() {
+  if (!lockScreenUnlocked) return;
   syncMusicPlaylistForDay(false, false);
   const randomTopIndex = getRandomTopThreeTrackIndex();
   userPausedManually = false;
@@ -1571,6 +1446,11 @@ function startFirstWelcomeMusic() {
 }
 
 function startWelcomeWordByWordTyping(forceRestart = false) {
+  if (!lockScreenUnlocked) {
+    hardStopAudioBeforeUnlock();
+    return;
+  }
+
   const container = document.getElementById("welcomeTypedText");
   const actionsEl = document.getElementById("welcomeNoteActions");
 
@@ -1674,9 +1554,7 @@ let enteredLockDigits = "";
 
 function formatLockDigitsDisplay(digits) {
   const slots = ["-", "-", "-", "-", "-", "-", "-", "-"];
-  for (let i = 0; i < digits.length && i < 8; i++) {
-    slots[i] = digits[i];
-  }
+  for (let i = 0; i < digits.length && i < 8; i++) slots[i] = digits[i];
   const yyyy = slots.slice(0, 4).join("");
   const mm = slots.slice(4, 6).join("");
   const dd = slots.slice(6, 8).join("");
@@ -1718,6 +1596,7 @@ function verifyLockPassword() {
   const lockWin = document.getElementById("lockWindow");
 
   if (enteredLockDigits === SECRET_BIRTHDAY_DIGITS) {
+    lockScreenUnlocked = true;
     setLockError("");
     logVaultStep("unlocked_lock");
 
@@ -1766,15 +1645,10 @@ function bindLockKeypadFallback() {
     if (btn.hasAttribute("onclick")) return;
 
     const txt = (btn.innerText || btn.textContent || "").trim();
-    if (/^[0-9]$/.test(txt)) {
-      pressLockDigit(txt);
-    } else if (/^c$/i.test(txt)) {
-      clearLockDigits();
-    } else if (txt.includes("⌫") || txt.includes("✖") || btn.classList.contains("backspace")) {
-      backspaceLockDigit();
-    } else if (txt.includes("مفاجأتك") || txt.includes("افتح") || btn.classList.contains("unlock-btn")) {
-      verifyLockPassword();
-    }
+    if (/^[0-9]$/.test(txt)) pressLockDigit(txt);
+    else if (/^c$/i.test(txt)) clearLockDigits();
+    else if (txt.includes("⌫") || txt.includes("✖") || btn.classList.contains("backspace")) backspaceLockDigit();
+    else if (txt.includes("مفاجأتك") || txt.includes("افتح") || btn.classList.contains("unlock-btn")) verifyLockPassword();
   });
 }
 
@@ -2070,7 +1944,7 @@ function clearAutoAdvanceTimers() {
 
 function preloadNextTrack(fromIndex) {
   try {
-    if (isNigarDayTrackActive || !STORY_PLAYLIST.length) return;
+    if (!lockScreenUnlocked || isNigarDayTrackActive || !STORY_PLAYLIST.length) return;
     const total = STORY_PLAYLIST.length;
     const nextIdx = (fromIndex + 1) % total;
     const nextTrack = STORY_PLAYLIST[nextIdx];
@@ -2141,8 +2015,8 @@ function syncMusicPlaylistForDay(shouldAutoPlay = false, resetToFirst = false) {
   const startIndex = getFirstTrackIndex();
   if (modeChanged || resetToFirst) {
     const audio = document.getElementById("storyAudio");
-    const wasPlaying = audio ? !audio.paused : false;
-    loadTrack(startIndex, Boolean(shouldAutoPlay || wasPlaying), "تحديث القائمة");
+    const wasPlaying = lockScreenUnlocked && audio ? !audio.paused : false;
+    loadTrack(startIndex, Boolean(lockScreenUnlocked && (shouldAutoPlay || wasPlaying)), "تحديث القائمة");
   } else {
     if (currentTrackIndex < 0 || currentTrackIndex >= STORY_PLAYLIST.length) currentTrackIndex = 0;
     setText("trackCounter", `أغنية ${currentTrackIndex + 1} من ${STORY_PLAYLIST.length}`);
@@ -2166,7 +2040,7 @@ function updatePlayPauseButton() {
   const audio = document.getElementById("storyAudio");
   const btn = document.getElementById("playPauseBtn");
   if (!audio || !btn) return;
-  btn.innerText = !audio.paused ? "⏸ إيقاف" : "▶ تشغيل";
+  btn.innerText = lockScreenUnlocked && !audio.paused ? "⏸ إيقاف" : "▶ تشغيل";
 }
 
 function updateVolumeUI() {
@@ -2194,6 +2068,7 @@ function loadTrack(index, shouldAutoPlay = false, switchReason = "اختيار")
   const audio = document.getElementById("storyAudio");
   if (!audio || !STORY_PLAYLIST.length) return;
 
+  const allowAutoPlay = Boolean(lockScreenUnlocked && shouldAutoPlay);
   const myToken = ++trackLoadToken;
   const total = STORY_PLAYLIST.length;
   const prevIdx = currentTrackIndex;
@@ -2211,7 +2086,7 @@ function loadTrack(index, shouldAutoPlay = false, switchReason = "اختيار")
     currentTrackListenedSec = 0;
   }
 
-  if (shouldAutoPlay && track.title) {
+  if (allowAutoPlay && track.title) {
     lastListenedTrackTitle = track.title;
   }
 
@@ -2219,16 +2094,24 @@ function loadTrack(index, shouldAutoPlay = false, switchReason = "اختيار")
   setText("currentTrackTitle", track.title || "");
   setText("playerCurrentTime", "00:00");
   setText("playerDuration", "00:00");
-  setPlayerStatus(shouldAutoPlay ? "جاري تجهيز الأغنية..." : "");
+  setPlayerStatus(allowAutoPlay ? "جاري تجهيز الأغنية..." : "");
 
   const seekBar = document.getElementById("playerSeekBar");
   if (seekBar) seekBar.value = "0";
 
-  if (shouldAutoPlay) userPausedManually = false;
+  if (allowAutoPlay) userPausedManually = false;
 
-  audio.preload = "auto";
   const sameSrc = audio.src === track.src;
 
+  if (!allowAutoPlay) {
+    try {
+      audio.pause();
+    } catch (_) {}
+    updatePlayPauseButton();
+    return;
+  }
+
+  audio.preload = "auto";
   if (!sameSrc) {
     try {
       audio.pause();
@@ -2243,44 +2126,46 @@ function loadTrack(index, shouldAutoPlay = false, switchReason = "اختيار")
 
   preloadNextTrack(currentTrackIndex);
 
-  if (shouldAutoPlay) {
-    const attemptPlay = () => {
-      if (myToken !== trackLoadToken) return;
-      playCurrentTrack(true);
-    };
+  const attemptPlay = () => {
+    if (!lockScreenUnlocked || myToken !== trackLoadToken) return;
+    playCurrentTrack(true);
+  };
 
-    if (audio.readyState >= 2 && sameSrc) {
-      attemptPlay();
-    } else {
-      const onReady = () => {
-        audio.removeEventListener("canplay", onReady);
-        audio.removeEventListener("loadeddata", onReady);
-        attemptPlay();
-      };
-      audio.addEventListener("canplay", onReady, { once: true });
-      audio.addEventListener("loadeddata", onReady, { once: true });
-
-      autoAdvanceWatchdogId = setTimeout(() => {
-        audio.removeEventListener("canplay", onReady);
-        audio.removeEventListener("loadeddata", onReady);
-        if (myToken !== trackLoadToken) return;
-        if (audio.paused && !userPausedManually) {
-          attemptPlay();
-        }
-      }, 1800);
-    }
+  if (audio.readyState >= 2 && sameSrc) {
+    attemptPlay();
   } else {
-    updatePlayPauseButton();
+    const onReady = () => {
+      audio.removeEventListener("canplay", onReady);
+      audio.removeEventListener("loadeddata", onReady);
+      attemptPlay();
+    };
+    audio.addEventListener("canplay", onReady, { once: true });
+    audio.addEventListener("loadeddata", onReady, { once: true });
+
+    autoAdvanceWatchdogId = setTimeout(() => {
+      audio.removeEventListener("canplay", onReady);
+      audio.removeEventListener("loadeddata", onReady);
+      if (!lockScreenUnlocked || myToken !== trackLoadToken) return;
+      if (audio.paused && !userPausedManually) attemptPlay();
+    }, 1800);
   }
 }
 
 function playCurrentTrack(isAutoTrigger = false) {
+  if (!lockScreenUnlocked) {
+    hardStopAudioBeforeUnlock();
+    return;
+  }
+
   const audio = document.getElementById("storyAudio");
   if (!audio) return;
 
   if (!audio.src) {
-    loadTrack(currentTrackIndex, false, "تهيئة");
-    if (!audio.src) return;
+    const track = STORY_PLAYLIST[currentTrackIndex];
+    if (!track || !track.src) return;
+    audio.preload = "auto";
+    audio.src = track.src;
+    audio.load();
   }
 
   userPausedManually = false;
@@ -2311,6 +2196,11 @@ function playCurrentTrack(isAutoTrigger = false) {
 }
 
 function togglePlayPause() {
+  if (!lockScreenUnlocked) {
+    hardStopAudioBeforeUnlock();
+    return;
+  }
+
   const audio = document.getElementById("storyAudio");
   if (!audio) return;
 
@@ -2333,6 +2223,7 @@ function togglePlayPause() {
 }
 
 function nextTrack() {
+  if (!lockScreenUnlocked) return;
   clearAutoAdvanceTimers();
   flushActiveDurations(Date.now());
   const audio = document.getElementById("storyAudio");
@@ -2341,6 +2232,7 @@ function nextTrack() {
 }
 
 function prevTrack() {
+  if (!lockScreenUnlocked) return;
   clearAutoAdvanceTimers();
   flushActiveDurations(Date.now());
   const audio = document.getElementById("storyAudio");
@@ -2372,9 +2264,12 @@ function initMusicPlayer() {
   if (!audio) return;
 
   lastSavedVolume = loadSavedVolumePreference();
-  audio.preload = "auto";
+  audio.preload = "none";
   audio.volume = lastSavedVolume;
   audio.muted = lastSavedVolume === 0;
+  try {
+    audio.pause();
+  } catch (_) {}
   updateVolumeUI();
 
   const cairo = getCairoParts(new Date());
@@ -2382,13 +2277,20 @@ function initMusicPlayer() {
   isNigarDayTrackActive = specialDay;
   STORY_PLAYLIST = specialDay ? [NIGAR_DAY_TRACK] : [...REGULAR_STORY_PLAYLIST];
   const initialIndex = getFirstTrackIndex();
-  loadTrack(initialIndex, false, "تحميل أولي");
+  currentTrackIndex = initialIndex;
+  setText("trackCounter", `أغنية ${initialIndex + 1} من ${STORY_PLAYLIST.length}`);
+  setText("currentTrackTitle", STORY_PLAYLIST[initialIndex]?.title || "");
+  updatePlayPauseButton();
 
   audio.addEventListener("loadedmetadata", () => {
     setText("playerDuration", formatAudioTime(audio.duration));
   });
 
   audio.addEventListener("playing", () => {
+    if (!lockScreenUnlocked) {
+      hardStopAudioBeforeUnlock();
+      return;
+    }
     clearAutoAdvanceTimers();
     setPlayerStatus("");
     updatePlayPauseButton();
@@ -2409,6 +2311,10 @@ function initMusicPlayer() {
   });
 
   audio.addEventListener("play", () => {
+    if (!lockScreenUnlocked) {
+      hardStopAudioBeforeUnlock();
+      return;
+    }
     lastMusicTickMs = Date.now();
     updatePlayPauseButton();
   });
@@ -2422,28 +2328,23 @@ function initMusicPlayer() {
     clearAutoAdvanceTimers();
     flushActiveDurations(Date.now());
     sessionCompletedTracksCount += 1;
+    if (!lockScreenUnlocked) return;
     if (isNigarDayTrackActive) {
-      autoAdvanceTimerId = setTimeout(() => {
-        loadTrack(0, true, "انتهت وأُعيدت");
-      }, 180);
+      autoAdvanceTimerId = setTimeout(() => loadTrack(0, true, "انتهت وأُعيدت"), 180);
       return;
     }
     const targetNext = currentTrackIndex + 1;
     setPlayerStatus("جاري الانتقال للأغنية التالية...");
-    autoAdvanceTimerId = setTimeout(() => {
-      loadTrack(targetNext, true, "انتهت وانتقل تلقائيًا");
-    }, 180);
+    autoAdvanceTimerId = setTimeout(() => loadTrack(targetNext, true, "انتهت وانتقل تلقائيًا"), 180);
   });
 
   audio.addEventListener("error", () => {
     clearAutoAdvanceTimers();
     flushActiveDurations(Date.now());
     updatePlayPauseButton();
-    if (!userPausedManually && !isNigarDayTrackActive && STORY_PLAYLIST.length > 1) {
+    if (lockScreenUnlocked && !userPausedManually && !isNigarDayTrackActive && STORY_PLAYLIST.length > 1) {
       setPlayerStatus("تعذر تحميل الأغنية، جاري الانتقال للتالية...");
-      autoAdvanceTimerId = setTimeout(() => {
-        loadTrack(currentTrackIndex + 1, true, "تخطي خطأ تحميل");
-      }, 900);
+      autoAdvanceTimerId = setTimeout(() => loadTrack(currentTrackIndex + 1, true, "تخطي خطأ تحميل"), 900);
     }
   });
 
@@ -2511,7 +2412,7 @@ function initMusicPlayer() {
         } catch (_) {}
         sessionSeekCount += 1;
         logVaultStep("music_interacted", `تقديم/إرجاع لـ ${Math.round(pctVal)}%`);
-        if (!userPausedManually && audio.paused) audio.play().catch(() => {});
+        if (lockScreenUnlocked && !userPausedManually && audio.paused) audio.play().catch(() => {});
       }
       isSeekingTrack = false;
     });
@@ -2532,21 +2433,17 @@ function initMusicPlayer() {
 }
 
 function openStory() {
+  if (!lockScreenUnlocked) {
+    hardStopAudioBeforeUnlock();
+    return;
+  }
+
   setStoryUnlockedState(true);
-  initRomanceCoverDesign();
 
   const welcome = document.getElementById("welcomeNoteScreen");
   if (welcome) {
     welcome.style.display = "none";
     welcome.style.pointerEvents = "none";
-  }
-
-  const cover = document.getElementById("romanceCoverScreen");
-  if (cover) {
-    cover.classList.remove("is-open", "is-leaving");
-    cover.style.display = "none";
-    cover.style.visibility = "hidden";
-    cover.style.pointerEvents = "none";
   }
 
   const website = document.querySelector(".website");
@@ -2598,6 +2495,7 @@ function openStory() {
 }
 
 function enterOurStory() {
+  if (!lockScreenUnlocked) return;
   if (welcomeTypingStarted && !welcomeTypingCompleted) {
     showWelcomeWaitNotice("استني يا روحي لما الكلام يخلص وتقريه كله الأول ❤️");
     return;
@@ -2652,33 +2550,10 @@ function initSoftCounterColors() {
   const styleEl = document.createElement("style");
   styleEl.id = "ahmedNigarSoftCounterColors";
   styleEl.textContent = `
-    #days,
-    #birthdayDays,
-    #ahmedBirthdayDays {
-      color: #ffd166 !important;
-      text-shadow: 0 2px 10px rgba(255, 209, 102, 0.34);
-    }
-
-    #hours,
-    #birthdayHours,
-    #ahmedBirthdayHours {
-      color: #ff8fab !important;
-      text-shadow: 0 2px 10px rgba(255, 143, 171, 0.32);
-    }
-
-    #minutes,
-    #birthdayMinutes,
-    #ahmedBirthdayMinutes {
-      color: #ffc6a8 !important;
-      text-shadow: 0 2px 10px rgba(255, 198, 168, 0.28);
-    }
-
-    #seconds,
-    #birthdaySeconds,
-    #ahmedBirthdaySeconds {
-      color: #ff6b8b !important;
-      text-shadow: 0 2px 10px rgba(255, 107, 139, 0.34);
-    }
+    #days, #birthdayDays, #ahmedBirthdayDays { color: #ffd166 !important; text-shadow: 0 2px 10px rgba(255, 209, 102, 0.34); }
+    #hours, #birthdayHours, #ahmedBirthdayHours { color: #ff8fab !important; text-shadow: 0 2px 10px rgba(255, 143, 171, 0.32); }
+    #minutes, #birthdayMinutes, #ahmedBirthdayMinutes { color: #ffc6a8 !important; text-shadow: 0 2px 10px rgba(255, 198, 168, 0.28); }
+    #seconds, #birthdaySeconds, #ahmedBirthdaySeconds { color: #ff6b8b !important; text-shadow: 0 2px 10px rgba(255, 107, 139, 0.34); }
   `;
   document.head.appendChild(styleEl);
 }
@@ -2710,9 +2585,7 @@ function buildSideRail(sideClass, isLeft) {
     : "linear-gradient(to bottom, rgba(255, 77, 109, 0.25), rgba(255, 209, 102, 0.9), rgba(255, 117, 159, 0.95), rgba(255, 77, 109, 0.25))";
   rail.appendChild(spine);
 
-  const sideBadges = isLeft
-    ? ["💗", "✦", "🌹", "✦", "💕"]
-    : ["🌹", "✦", "💗", "✦", "❤️"];
+  const sideBadges = isLeft ? ["💗", "✦", "🌹", "✦", "💕"] : ["🌹", "✦", "💗", "✦", "❤️"];
 
   sideBadges.forEach((glyph, idx) => {
     const badge = document.createElement("div");
@@ -2742,7 +2615,6 @@ function buildSideRail(sideClass, isLeft) {
 function initRomanticSideRails() {
   if (!document.body) return;
   if (document.querySelector(".ahmed-nigar-side-rail-left")) return;
-
   document.body.appendChild(buildSideRail("ahmed-nigar-side-rail-left", true));
   document.body.appendChild(buildSideRail("ahmed-nigar-side-rail-right", false));
 }
@@ -2836,11 +2708,8 @@ function openBirthdayGift(num) {
     3: "💝 الهدية الثالثة: دعوة من القلب إن ربنا يجمعنا على خير ويكتبلي أفرح بيكي العمر كله يا نوجا. ♾️❤️"
   };
 
-  const giftLabel =
-    num === 1 ? "الهدية الأولى" : num === 2 ? "الهدية الثانية" : "الهدية الثالثة";
-  if (!sessionGiftsOpenedLabels.includes(giftLabel)) {
-    sessionGiftsOpenedLabels.push(giftLabel);
-  }
+  const giftLabel = num === 1 ? "الهدية الأولى" : num === 2 ? "الهدية الثانية" : "الهدية الثالثة";
+  if (!sessionGiftsOpenedLabels.includes(giftLabel)) sessionGiftsOpenedLabels.push(giftLabel);
   logVaultStep("gift_opened", giftLabel);
 
   box.style.display = "block";
@@ -3129,9 +2998,7 @@ function renderSecretVaultModal() {
   };
 
   document.getElementById("resetVaultNowBtn").onclick = () => {
-    if (window.confirm("تأكيد تصفير سجل المتابعة بالكامل الآن؟")) {
-      resetVaultNowManual();
-    }
+    if (window.confirm("تأكيد تصفير سجل المتابعة بالكامل الآن؟")) resetVaultNowManual();
   };
 
   document.getElementById("saveVaultScaleBtn").onclick = () => {
@@ -3247,25 +3114,23 @@ function renderSecretVaultModal() {
                 <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
                   ${buildVaultActorBadge(row)}
                   ${statusBadge}
-                  <strong style="color:#f5d6b0;font-size:13px;">${escapeHtml(row.lastStepAr || row.lastStep || "-")}</strong>
+                  <span style="color:#f5d6b0;font-weight:700;">${escapeHtml(row.lastStepAr || row.lastStep || "-")}</span>
                 </div>
                 ${pinBtnHtml}
               </div>
-              <div style="font-size:12px;color:#e7c9cb;">
-                <div>الجهاز: ${escapeHtml(row.deviceInfo || "-")}</div>
-                <div>الشبكة: ${escapeHtml(dm.networkType || "-")} • الاتجاه: ${escapeHtml(dm.orientation || "-")} • اللغة: ${escapeHtml(dm.language || "-")}</div>
-                <div>بداية الجلسة: ${escapeHtml(startLabel)} ${prevVisitLabel ? `• زيارة سابقة: ${escapeHtml(prevVisitLabel)}` : ""}</div>
-                <div>آخر تواجد: ${escapeHtml(lastSeenLabel)} ${exitLabel && !isOnline ? `• خروج: ${escapeHtml(exitLabel)}` : ""}</div>
-                <div>المدة الإجمالية: ${escapeHtml(stayText)} • قراءة الترحيب: ${escapeHtml(welcomeText)} • الحكاية: ${escapeHtml(storyText)}</div>
-                <div>الاستماع للموسيقى: ${escapeHtml(musicText)} • الأغاني المكتملة: ${Number(row.completedTracksCount) || 0} • التنقل: ${Number(row.seekCount) || 0} • كتم: ${Number(row.muteToggleCount) || 0}</div>
-                <div>آخر أغنية: ${escapeHtml(row.lastMusicTrackTitle || "-")} • الأكثر استماعاً: ${escapeHtml(row.topTrackTitle || "-")}</div>
-                ${topTracksStr ? `<div>تفصيل الأغاني: ${escapeHtml(topTracksStr)}</div>` : ""}
-                ${lastSwitch ? `<div>آخر تبديل: من #${lastSwitch.fromIndex} (${escapeHtml(lastSwitch.fromTitle)}) بعد ${lastSwitch.listenedSec}ث -> #${lastSwitch.toIndex} (${escapeHtml(lastSwitch.toTitle)}) [${escapeHtml(lastSwitch.reason)}]</div>` : ""}
-                <div>أقصى تمرير: ${Number(row.maxScrollPercent) || 0}% • تخطي: ${Number(row.skipCount) || 0} • تفاعل موسيقى: ${Number(row.musicInteractionsCount) || 0} • هدايا: ${Number(row.giftsOpenedCount) || 0}${row.giftsOpenedList ? ` (${escapeHtml(row.giftsOpenedList)})` : ""} • رسائل: ${Number(row.messagesSentCount) || 0} • مسودة نوجا: ${Number(row.nigarDraftMaxChars) || 0} حرف</div>
-                <div>محاولات القفل الخاطئة: ${Number(row.wrongLockAttempts) || 0} • فتح القفل: ${Number(row.unlockCount) || 0} • فتح الحكاية: ${Number(row.storyOpenCount) || 0}</div>
-                ${row.lastNigarMessagePreview ? `<div>آخر رسالة نوجا: ${escapeHtml(row.lastNigarMessagePreview)}</div>` : ""}
-                ${deltaLines.length ? `<div style="color:#ffd166;margin-top:4px;">${escapeHtml(deltaLines.join(" | "))}</div>` : ""}
-              </div>
+              <div style="font-size:12px;color:#e7c9cb;">الجهاز: ${escapeHtml(row.deviceInfo || "-")}</div>
+              <div style="font-size:12px;color:#cfa9ac;">النظام/المتصفح: ${escapeHtml(dm.os || "-")} • ${escapeHtml(dm.browser || "-")} • الشبكة: ${escapeHtml(dm.networkType || "-")} • الاتجاه: ${escapeHtml(dm.orientation || "-")}</div>
+              <div style="font-size:12px;color:#f5d6b0;margin-top:4px;">الدخول: ${escapeHtml(startLabel)} ${prevVisitLabel ? `• زيارة سابقة: ${escapeHtml(prevVisitLabel)}` : ""}</div>
+              <div style="font-size:12px;color:#cfa9ac;">آخر نشاط: ${escapeHtml(lastSeenLabel)} ${exitLabel ? `• الخروج: ${escapeHtml(exitLabel)}` : ""}</div>
+              <div style="font-size:12px;color:#ffe6a3;margin-top:4px;">البقاء: ${escapeHtml(stayText)} • الترحيب: ${escapeHtml(welcomeText)} • الحكاية: ${escapeHtml(storyText)}</div>
+              <div style="font-size:12px;color:#ffd6e2;">الاستماع: ${escapeHtml(musicText)} • أقصى تمرير: ${Number(row.maxScrollPercent) || 0}% • أغاني مكتملة: ${Number(row.completedTracksCount) || 0}</div>
+              <div style="font-size:12px;color:#e7c9cb;">أغنية حالية/أخيرة: ${escapeHtml(row.lastMusicTrackTitle || "-")} • الأكثر استماعاً: ${escapeHtml(row.topTrackTitle || "-")}</div>
+              ${topTracksStr ? `<div style="font-size:11.5px;color:#f5d6b0;">تفصيل الأغاني: ${escapeHtml(topTracksStr)}</div>` : ""}
+              ${lastSwitch ? `<div style="font-size:11.5px;color:#cfa9ac;">آخر تبديل: من #${lastSwitch.fromIndex} (${lastSwitch.listenedSec}ث) -> #${lastSwitch.toIndex} [${escapeHtml(lastSwitch.reason || "")}]</div>` : ""}
+              <div style="font-size:12px;color:#e7c9cb;">التخطي: ${Number(row.skipCount) || 0} • تفاعل موسيقى: ${Number(row.musicInteractionsCount) || 0} • تقديم/إرجاع: ${Number(row.seekCount) || 0} • كتم: ${Number(row.muteToggleCount) || 0}</div>
+              <div style="font-size:12px;color:#e7c9cb;">هدايا: ${Number(row.giftsOpenedCount) || 0} (${escapeHtml(row.giftsOpenedList || "-")}) • رسائل: ${Number(row.messagesSentCount) || 0} • أقصى مسودة: ${Number(row.nigarDraftMaxChars) || 0} حرف • أخطاء قفل: ${Number(row.wrongLockAttempts) || 0}</div>
+              ${row.lastNigarMessagePreview ? `<div style="font-size:12px;color:#ffd6e2;">آخر رسالة نوجا: "${escapeHtml(row.lastNigarMessagePreview)}"</div>` : ""}
+              ${deltaLines.length ? `<div style="font-size:11.5px;color:#93e5b6;margin-top:4px;">${escapeHtml(deltaLines.join(" | "))}</div>` : ""}
               ${tlHtml}
             </div>
           `;
@@ -3276,122 +3141,234 @@ function renderSecretVaultModal() {
         btn.onclick = () => {
           const fpVal = btn.getAttribute("data-fp") || "";
           const sumVal = btn.getAttribute("data-summary") || "";
-          pinDeviceAsNigar(fpVal, sumVal, "vault_manual");
+          pinDeviceAsNigar(fpVal, sumVal, "vault_manual_pin");
           renderSecretVaultModal();
         };
       });
     })
     .catch(() => {
-      bodyEl.innerText = "تعذر تحميل سجل المتابعة حالياً.";
+      bodyEl.innerText = "تعذر تحميل السجل الآن.";
     });
 }
 
 function initLottieAnimations() {
   if (typeof lottie === "undefined") return;
 
-  const heartEl = document.getElementById("heartLottie");
-  if (heartEl && !heartEl.dataset.lottieLoaded) {
-    heartEl.dataset.lottieLoaded = "1";
-    try {
-      lottie.loadAnimation({
-        container: heartEl,
-        renderer: "svg",
-        loop: true,
-        autoplay: true,
-        path: "ahmed-nigar-heart.json"
-      });
-    } catch (_) {}
-  }
-
   const roseEl = document.getElementById("roseLottie");
   if (roseEl && !roseEl.dataset.lottieLoaded) {
     roseEl.dataset.lottieLoaded = "1";
-    try {
-      lottie.loadAnimation({
-        container: roseEl,
-        renderer: "svg",
-        loop: true,
-        autoplay: true,
-        path: "ahmed-nigar-rose.json"
-      });
-    } catch (_) {}
+    lottie.loadAnimation({
+      container: roseEl,
+      renderer: "svg",
+      loop: true,
+      autoplay: true,
+      path: "https://assets2.lottiefiles.com/packages/lf20_touohzu0.json"
+    });
+  }
+
+  const heartEl = document.getElementById("heartLottie");
+  if (heartEl && !heartEl.dataset.lottieLoaded) {
+    heartEl.dataset.lottieLoaded = "1";
+    lottie.loadAnimation({
+      container: heartEl,
+      renderer: "svg",
+      loop: true,
+      autoplay: true,
+      path: "https://assets10.lottiefiles.com/packages/lf20_jbrw3hcz.json"
+    });
   }
 }
 
-function initGsapStoryMotion() {
-  if (typeof gsap === "undefined") return;
-  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+let roseBloomScene = null;
+let roseBloomCamera = null;
+let roseBloomRenderer = null;
+let roseBloomGroup = null;
+let roseBloomRafId = null;
+let roseBloomPetals = [];
+let roseBloomAutoCloseTimer = null;
 
-  if (typeof ScrollTrigger !== "undefined") {
-    gsap.registerPlugin(ScrollTrigger);
-  }
+function createHeartShape(scale = 1) {
+  const shape = new THREE.Shape();
+  const x = 0, y = 0;
+  shape.moveTo(x, y + 0.35 * scale);
+  shape.bezierCurveTo(x, y + 0.65 * scale, x - 0.55 * scale, y + 0.65 * scale, x - 0.55 * scale, y + 0.25 * scale);
+  shape.bezierCurveTo(x - 0.55 * scale, y - 0.15 * scale, x, y - 0.45 * scale, x, y - 0.8 * scale);
+  shape.bezierCurveTo(x, y - 0.45 * scale, x + 0.55 * scale, y - 0.15 * scale, x + 0.55 * scale, y + 0.25 * scale);
+  shape.bezierCurveTo(x + 0.55 * scale, y + 0.65 * scale, x, y + 0.65 * scale, x, y + 0.35 * scale);
+  return shape;
+}
 
-  gsap.to(".rose, .birthday-rose", {
-    y: -6,
-    duration: 2.4,
-    repeat: -1,
-    yoyo: true,
-    ease: "sine.inOut"
+function build3DRoseMesh() {
+  const group = new THREE.Group();
+  const petalLayers = [
+    { count: 5, radius: 0.28, y: 0.05, scale: 0.62, tilt: 0.25, color: 0x9f1239 },
+    { count: 6, radius: 0.52, y: -0.04, scale: 0.88, tilt: 0.52, color: 0xbe123c },
+    { count: 7, radius: 0.78, y: -0.16, scale: 1.12, tilt: 0.82, color: 0xe11d48 },
+    { count: 8, radius: 1.02, y: -0.3, scale: 1.32, tilt: 1.12, color: 0xf43f5e }
+  ];
+
+  roseBloomPetals = [];
+
+  petalLayers.forEach((layer, layerIdx) => {
+    const shape = createHeartShape(0.68 * layer.scale);
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.06,
+      bevelEnabled: true,
+      bevelThickness: 0.04,
+      bevelSize: 0.03,
+      bevelSegments: 2
+    });
+    const mat = new THREE.MeshStandardMaterial({
+      color: layer.color,
+      emissive: 0x4c0519,
+      emissiveIntensity: 0.45,
+      roughness: 0.32,
+      metalness: 0.15,
+      side: THREE.DoubleSide
+    });
+
+    for (let i = 0; i < layer.count; i++) {
+      const angle = (i / layer.count) * Math.PI * 2 + layerIdx * 0.4;
+      const pivot = new THREE.Group();
+      pivot.rotation.y = angle;
+
+      const petal = new THREE.Mesh(geo, mat);
+      petal.position.set(0, layer.y, layer.radius * 0.35);
+      petal.rotation.x = layer.tilt;
+      petal.scale.set(0.01, 0.01, 0.01);
+
+      pivot.add(petal);
+      group.add(pivot);
+
+      roseBloomPetals.push({
+        mesh: petal,
+        targetScale: 1,
+        delay: layerIdx * 0.14 + i * 0.035
+      });
+    }
   });
 
-  if (typeof ScrollTrigger !== "undefined") {
-    gsap.utils
-      .toArray(
-        ".timer-section, .birthday-section, .shared-messages-section, .letter-section, .gallery-section, .promise-section, .final-section"
-      )
-      .forEach((sec) => {
-        gsap.from(sec, {
-          opacity: 0,
-          y: 26,
-          duration: 0.75,
-          ease: "power2.out",
-          clearProps: "transform",
-          scrollTrigger: {
-            trigger: sec,
-            start: "top 88%",
-            once: true
-          }
-        });
-      });
-  }
+  const stemGeo = new THREE.CylinderGeometry(0.06, 0.08, 2.2, 12);
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.6 });
+  const stem = new THREE.Mesh(stemGeo, stemMat);
+  stem.position.y = -1.35;
+  group.add(stem);
+
+  return group;
 }
 
-function playRoseBloomIntro(onComplete) {
-  const overlay = document.getElementById("roseBloomOverlay");
+function initRoseBloom3DScene() {
   const canvas = document.getElementById("roseBloomCanvas");
-  const nameAhmed = document.getElementById("bloomNameAhmed");
-  const nameAmp = document.getElementById("bloomNameAmp");
-  const nameNigar = document.getElementById("bloomNameNigar");
-  const enterBtn = document.getElementById("roseBloomEnterBtn");
+  if (!canvas || typeof THREE === "undefined" || roseBloomRenderer) return;
 
-  const finish = () => {
-    if (overlay) {
-      overlay.classList.add("is-closing");
-      setTimeout(() => {
-        overlay.classList.remove("is-open", "is-closing");
-        if (typeof onComplete === "function") onComplete();
-      }, 450);
-    } else if (typeof onComplete === "function") {
-      onComplete();
-    }
-  };
+  const width = canvas.clientWidth || 340;
+  const height = canvas.clientHeight || 340;
 
-  if (!overlay || !canvas || typeof THREE === "undefined") {
-    if (typeof onComplete === "function") onComplete();
+  roseBloomScene = new THREE.Scene();
+  roseBloomCamera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+  roseBloomCamera.position.set(0, 0.45, 4.4);
+
+  roseBloomRenderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  roseBloomRenderer.setSize(width, height, false);
+  roseBloomRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+  const ambient = new THREE.AmbientLight(0xffe4e6, 1.15);
+  roseBloomScene.add(ambient);
+
+  const keyLight = new THREE.PointLight(0xffb703, 2.4, 14);
+  keyLight.position.set(2.5, 3, 3.5);
+  roseBloomScene.add(keyLight);
+
+  const rimLight = new THREE.PointLight(0xf43f5e, 2.2, 14);
+  rimLight.position.set(-2.5, -1, 2.5);
+  roseBloomScene.add(rimLight);
+
+  roseBloomGroup = build3DRoseMesh();
+  roseBloomScene.add(roseBloomGroup);
+}
+
+function animateRoseBloomFrame(startTime) {
+  if (!roseBloomRenderer || !roseBloomScene || !roseBloomCamera) return;
+  const elapsed = (performance.now() - startTime) / 1000;
+
+  roseBloomPetals.forEach((p) => {
+    const t = Math.max(0, Math.min(1, (elapsed - p.delay) / 0.65));
+    const eased = 1 - Math.pow(1 - t, 3);
+    const s = Math.max(0.001, eased * p.targetScale);
+    p.mesh.scale.set(s, s, s);
+  });
+
+  if (roseBloomGroup) {
+    roseBloomGroup.rotation.y = elapsed * 0.55;
+    roseBloomGroup.position.y = Math.sin(elapsed * 1.6) * 0.08;
+  }
+
+  roseBloomRenderer.render(roseBloomScene, roseBloomCamera);
+  roseBloomRafId = requestAnimationFrame(() => animateRoseBloomFrame(startTime));
+}
+
+function closeRoseBloomAndOpenStory() {
+  const overlay = document.getElementById("roseBloomOverlay");
+  if (roseBloomAutoCloseTimer) {
+    clearTimeout(roseBloomAutoCloseTimer);
+    roseBloomAutoCloseTimer = null;
+  }
+  if (roseBloomRafId) {
+    cancelAnimationFrame(roseBloomRafId);
+    roseBloomRafId = null;
+  }
+
+  if (overlay) {
+    overlay.classList.add("is-closing");
+    setTimeout(() => {
+      overlay.classList.remove("is-open", "is-closing");
+      overlay.style.display = "none";
+    }, 550);
+  }
+  openStory();
+}
+
+function playRoseBloomIntro() {
+  if (!lockScreenUnlocked) return;
+  const overlay = document.getElementById("roseBloomOverlay");
+  if (!overlay || typeof THREE === "undefined") {
+    openStory();
     return;
   }
 
+  overlay.style.display = "flex";
   overlay.classList.remove("is-closing");
-  overlay.classList.add("is-open");
+  requestAnimationFrame(() => overlay.classList.add("is-open"));
+
+  initRoseBloom3DScene();
+  const startTime = performance.now();
+  if (roseBloomRafId) cancelAnimationFrame(roseBloomRafId);
+  animateRoseBloomFrame(startTime);
 
   if (typeof gsap !== "undefined") {
-    gsap.set([nameAhmed, nameAmp, nameNigar, enterBtn], { opacity: 0, y: 20, scale: 0.94 });
-    gsap.to(nameAhmed, { opacity: 1, y: 0, scale: 1, duration: 0.75, delay: 0.45, ease: "power3.out" });
-    gsap.to(nameAmp, { opacity: 1, y: 0, scale: 1, duration: 0.55, delay: 0.85, ease: "back.out(1.7)" });
-    gsap.to(nameNigar, { opacity: 1, y: 0, scale: 1, duration: 0.75, delay: 1.15, ease: "power3.out" });
-    gsap.to(enterBtn, { opacity: 1, y: 0, scale: 1, duration: 0.65, delay: 1.65, ease: "power2.out" });
+    gsap.fromTo(
+      "#bloomNameAhmed",
+      { opacity: 0, y: 26, scale: 0.92 },
+      { opacity: 1, y: 0, scale: 1, duration: 0.85, delay: 0.65, ease: "power3.out" }
+    );
+    gsap.fromTo(
+      "#bloomNameAmp",
+      { opacity: 0, scale: 0.5 },
+      { opacity: 1, scale: 1.15, duration: 0.6, delay: 1.05, ease: "back.out(1.7)" }
+    );
+    gsap.fromTo(
+      "#bloomNameNigar",
+      { opacity: 0, y: 26, scale: 0.92 },
+      { opacity: 1, y: 0, scale: 1, duration: 0.85, delay: 1.25, ease: "power3.out" }
+    );
+    gsap.fromTo(
+      "#roseBloomEnterBtn",
+      { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: 0.7, delay: 1.85, ease: "power2.out" }
+    );
   } else {
-    [nameAhmed, nameAmp, nameNigar, enterBtn].forEach((el) => {
+    ["bloomNameAhmed", "bloomNameAmp", "bloomNameNigar", "roseBloomEnterBtn"].forEach((id) => {
+      const el = document.getElementById(id);
       if (el) {
         el.style.opacity = "1";
         el.style.transform = "none";
@@ -3399,156 +3376,84 @@ function playRoseBloomIntro(onComplete) {
     });
   }
 
-  let rafId = 0;
-  let renderer = null;
-  try {
-    const width = canvas.clientWidth || 320;
-    const height = canvas.clientHeight || 320;
-    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height, false);
+  const enterBtn = document.getElementById("roseBloomEnterBtn");
+  if (enterBtn) enterBtn.onclick = closeRoseBloomAndOpenStory;
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-    camera.position.set(0, 0.4, 5.2);
+  if (roseBloomAutoCloseTimer) clearTimeout(roseBloomAutoCloseTimer);
+  roseBloomAutoCloseTimer = setTimeout(closeRoseBloomAndOpenStory, 5200);
+}
 
-    const ambient = new THREE.AmbientLight(0xffd6e0, 1.1);
-    scene.add(ambient);
-    const keyLight = new THREE.PointLight(0xffb703, 2.4, 18);
-    keyLight.position.set(2.5, 3.5, 4);
-    scene.add(keyLight);
-    const rimLight = new THREE.PointLight(0xff2a55, 2.2, 16);
-    rimLight.position.set(-3, -1.5, 3);
-    scene.add(rimLight);
+function initGsapScrollAnimations() {
+  if (typeof gsap === "undefined" || typeof ScrollTrigger === "undefined") return;
+  gsap.registerPlugin(ScrollTrigger);
 
-    const roseGroup = new THREE.Group();
-    scene.add(roseGroup);
-
-    const petals = [];
-    const petalCount = 18;
-    for (let i = 0; i < petalCount; i++) {
-      const t = i / petalCount;
-      const geo = new THREE.SphereGeometry(0.42 + t * 0.55, 18, 14, 0, Math.PI * 1.15, 0, Math.PI * 0.65);
-      const mat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color().setHSL(0.96 - t * 0.03, 0.86, 0.34 + t * 0.16),
-        roughness: 0.35,
-        metalness: 0.12,
-        side: THREE.DoubleSide
-      });
-      const mesh = new THREE.Mesh(geo, mat);
-      const angle = i * 2.39996;
-      const radius = 0.12 + t * 0.85;
-      mesh.position.set(Math.cos(angle) * radius, (t - 0.5) * 0.45, Math.sin(angle) * radius);
-      mesh.rotation.set(0.55 + t * 0.65, angle, 0.25);
-      mesh.scale.setScalar(0.05);
-      roseGroup.add(mesh);
-      petals.push({ mesh, delay: t * 0.9, targetScale: 0.65 + t * 0.55 });
-    }
-
-    const stemMat = new THREE.MeshStandardMaterial({ color: 0x2d6a4f, roughness: 0.6 });
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.2, 10), stemMat);
-    stem.position.y = -1.45;
-    roseGroup.add(stem);
-
-    const startTime = performance.now();
-    const animate = (now) => {
-      const elapsed = (now - startTime) / 1000;
-      roseGroup.rotation.y = elapsed * 0.65;
-      roseGroup.position.y = Math.sin(elapsed * 1.8) * 0.08;
-
-      petals.forEach((p) => {
-        const localT = Math.max(0, Math.min(1, (elapsed - p.delay) / 0.9));
-        const eased = 1 - Math.pow(1 - localT, 3);
-        p.mesh.scale.setScalar(Math.max(0.04, eased * p.targetScale));
-      });
-
-      renderer.render(scene, camera);
-      if (elapsed < 4.4) {
-        rafId = requestAnimationFrame(animate);
+  gsap.utils.toArray("main section").forEach((sec) => {
+    gsap.from(sec, {
+      opacity: 0,
+      y: 28,
+      duration: 0.75,
+      ease: "power2.out",
+      clearProps: "transform",
+      scrollTrigger: {
+        trigger: sec,
+        start: "top 88%",
+        once: true
       }
-    };
-    rafId = requestAnimationFrame(animate);
-  } catch (_) {}
-
-  const autoTimer = setTimeout(finish, 4200);
-  if (enterBtn) {
-    enterBtn.onclick = () => {
-      clearTimeout(autoTimer);
-      cancelAnimationFrame(rafId);
-      if (renderer) renderer.dispose();
-      finish();
-    };
-  }
+    });
+  });
 }
 
 window.addEventListener("DOMContentLoaded", () => {
+  hardStopAudioBeforeUnlock();
   setStoryUnlockedState(false);
-  getVaultSessionId();
-  syncKnownDevicesOnce();
-  checkAndRunWeeklyVaultCleanup();
-  checkAndRunHourlyOwnerCleanup(false);
   initUltraCrispVisuals();
   initSoftCounterColors();
   initRomanticSideRails();
-  initRomanceCoverDesign();
-  updateLockScreenUI();
-  bindLockKeypadFallback();
-  syncStoryVisibilityBeforeEntry();
   initWelcomeNoteBackground();
-  initSharedMessagesFirebase();
+  bindLockKeypadFallback();
+  updateLockScreenUI();
   initMusicPlayer();
+  hardStopAudioBeforeUnlock();
+  initSharedMessagesFirebase();
+  syncKnownDevicesOnce();
+  checkAndRunWeeklyVaultCleanup();
+  checkAndRunHourlyOwnerCleanup(false);
   initDaysSecretVaultTrigger();
   bindLiveBehaviorWatchers();
   startSessionMonitorHeartbeat();
+  initLottieAnimations();
+  initGsapScrollAnimations();
   updateTimer();
   updateBirthdayCountdown();
   updateAhmedBirthdayCountdown();
-  initLottieAnimations();
-  initGsapStoryMotion();
-
-  setInterval(() => {
-    updateTimer();
-    updateBirthdayCountdown();
-    updateAhmedBirthdayCountdown();
-    syncMusicPlaylistForDay(false, false);
-  }, 1000);
-
-  logVaultStep("heartbeat_sync", "بداية الجلسة", false, false);
 });
 
-window.addEventListener("pageshow", (e) => {
-  if (e && e.persisted) {
-    sessionReturnCount += 1;
-    exitLoggedForCurrentLeave = false;
-    onlineSinceAtMs = Date.now();
-    onlineSinceLabelStr = formatCairoTimestamp(new Date(onlineSinceAtMs));
-    lastHeartbeatTickMs = onlineSinceAtMs;
-    logVaultStep("heartbeat_sync", "عودة للصفحة من الكاش", true, false);
-  }
+window.addEventListener("pageshow", () => {
+  if (!lockScreenUnlocked) hardStopAudioBeforeUnlock();
+  syncStoryVisibilityBeforeEntry();
 });
 
+window.addEventListener("pagehide", recordSessionLeaveOnce);
+window.addEventListener("beforeunload", recordSessionLeaveOnce);
 document.addEventListener("visibilitychange", () => {
+  if (!lockScreenUnlocked) hardStopAudioBeforeUnlock();
+  flushActiveDurations(Date.now());
   if (document.hidden) {
     recordSessionLeaveOnce();
   } else {
-    sessionReturnCount += 1;
     exitLoggedForCurrentLeave = false;
+    sessionReturnCount += 1;
     onlineSinceAtMs = Date.now();
     onlineSinceLabelStr = formatCairoTimestamp(new Date(onlineSinceAtMs));
-    lastHeartbeatTickMs = onlineSinceAtMs;
-    syncKnownDevicesOnce();
-    const audio = document.getElementById("storyAudio");
-    if (audio && !audio.paused) {
-      lastMusicTickMs = Date.now();
-    }
-    logVaultStep("heartbeat_sync", "عودة للتبويب", true, false);
+    checkAndRunHourlyOwnerCleanup(false);
+    logVaultStep("heartbeat_sync", "رجوع للصفحة", false, false);
   }
 });
 
-window.addEventListener("pagehide", () => {
-  recordSessionLeaveOnce();
-});
-
-window.addEventListener("beforeunload", () => {
-  recordSessionLeaveOnce();
-});
+setInterval(() => {
+  if (!lockScreenUnlocked) hardStopAudioBeforeUnlock();
+  updateTimer();
+  updateBirthdayCountdown();
+  updateAhmedBirthdayCountdown();
+  syncMusicPlaylistForDay(false, false);
+}, 1000);
