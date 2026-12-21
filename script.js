@@ -3497,3 +3497,69 @@ setInterval(() => {
   updateAhmedBirthdayCountdown();
   syncMusicPlaylistForDay(false, false);
 }, 1000);
+(function fixDuplicateKeypadOnce() {
+  function run() {
+    const keypad = document.querySelector('.lock-keypad');
+    if (!keypad || keypad.dataset.nogaFixed === '1') return;
+    keypad.dataset.nogaFixed = '1';
+
+    const display =
+      document.getElementById('lockDisplay') ||
+      document.querySelector('.lock-display');
+    const errorEl =
+      document.getElementById('lockError') ||
+      document.querySelector('.lock-error');
+
+    // إزالة أي listeners قديمة مكررة على أزرار الكيباد
+    keypad.querySelectorAll('.pad-btn').forEach((btn) => {
+      btn.removeAttribute('onclick');
+      const fresh = btn.cloneNode(true);
+      btn.replaceWith(fresh);
+    });
+
+    let lastFire = 0;
+
+    keypad.addEventListener('click', (e) => {
+      const btn = e.target.closest('.pad-btn');
+      if (!btn || !keypad.contains(btn)) return;
+
+      const now = Date.now();
+      if (now - lastFire < 180) return;
+      lastFire = now;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (errorEl) errorEl.textContent = '';
+
+      if (!display) return;
+      const raw = (display.dataset.value || display.textContent || '').replace(/\D/g, '');
+
+      if (btn.classList.contains('pad-clear')) {
+        display.dataset.value = '';
+        display.textContent = '-- / -- / --';
+        return;
+      }
+
+      if (btn.classList.contains('pad-back')) {
+        const next = raw.slice(0, -1);
+        display.dataset.value = next;
+        display.textContent = next || '-- / -- / --';
+        return;
+      }
+
+      const digit = (btn.dataset.digit || btn.textContent || '').trim();
+      if (/^\d$/.test(digit) && raw.length < 8) {
+        const next = raw + digit;
+        display.dataset.value = next;
+        display.textContent = next;
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', run, { once: true });
+  } else {
+    run();
+  }
+})();
