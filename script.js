@@ -3520,36 +3520,3 @@ setInterval(() => {
   updateAhmedBirthdayCountdown();
   syncMusicPlaylistForDay(false, false);
 }, 1000);
-/* =========================================================
-   إضافة الورود لقسم "محطات حكايتنا" (خفيف وسريع)
-   ========================================================= */
-(function decorateMemoriesTimeline() {
-  const ROSE_URL =
-    "https://i.postimg.cc/2S2t3vtW/file-0000000056fc820aa8aa130b337ea99b.png";
-
-  function applyDecorations() {
-    const section = document.querySelector(".memories-timeline");
-    if (!section || section.dataset.decorated === "1") return;
-    section.dataset.decorated = "1";
-
-    section.querySelectorAll(".memory-item").forEach((card) => {
-      if (!card.querySelector(".memory-rose")) {
-        const rose = document.createElement("img");
-        rose.src = ROSE_URL;
-        rose.alt = "";
-        rose.className = "memory-rose";
-        rose.loading = "lazy";
-        rose.decoding = "async";
-        rose.setAttribute("aria-hidden", "true");
-        card.appendChild(rose);
-      }
-    });
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", applyDecorations);
-  } else {
-    applyDecorations();
-  }
-  setTimeout(applyDecorations, 800);
-})();
