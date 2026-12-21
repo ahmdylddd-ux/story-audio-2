@@ -118,6 +118,7 @@ const WELCOME_NOTE_VARIANTS = [
 ];
 
 let lockScreenUnlocked = false;
+window.lockScreenUnlocked = false;
 let storyUnlockedByReading = false;
 let romanceCoverShownForSession = false;
 let daysTapCount = 0;
@@ -913,7 +914,7 @@ function flushActiveDurations(nowMs = Date.now()) {
           STORY_PLAYLIST[currentTrackIndex] &&
           STORY_PLAYLIST[currentTrackIndex].title) ||
         lastListenedTrackTitle ||
-        "أغنية غير مسماة";
+        "أغنية غير ممسماة";
       lastListenedTrackTitle = activeTitle;
       const safeKey = activeTitle.replace(/[.#$/[\]]/g, "_");
       trackOriginalTitleMap[safeKey] = activeTitle;
@@ -2676,6 +2677,7 @@ function verifyLockPassword() {
 
   if (enteredLockDigits === SECRET_BIRTHDAY_DIGITS) {
     lockScreenUnlocked = true;
+    window.lockScreenUnlocked = true;
     enteredLockDigits = "";
     updateLockScreenUI();
     setLockError("");
@@ -2766,6 +2768,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "Escape") clearLockDigits();
   else if (e.key === "Enter") verifyLockPassword();
 });
+
 function clearFloatingOverlays() {
   document.querySelectorAll(".couple-rain-pair, .floating-name").forEach((el) => el.remove());
 }
@@ -2913,7 +2916,6 @@ function buildSideRail(sideClass, isLeft) {
   rail.style.zIndex = "2";
   rail.style.pointerEvents = "none";
 
-  // الخط الخارجي الذهبي/العنابي المزدوج
   const outerLine = document.createElement("div");
   outerLine.style.position = "absolute";
   outerLine.style.top = "8px";
@@ -2925,7 +2927,6 @@ function buildSideRail(sideClass, isLeft) {
     "linear-gradient(to bottom, rgba(229,187,120,0.18), rgba(255,143,171,0.78), rgba(245,214,176,0.95), rgba(255,143,171,0.78), rgba(229,187,120,0.18))";
   rail.appendChild(outerLine);
 
-  // الخط الداخلي الرفيع الموازي للإطار
   const innerLine = document.createElement("div");
   innerLine.style.position = "absolute";
   innerLine.style.top = "20px";
