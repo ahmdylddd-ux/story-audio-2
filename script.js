@@ -178,6 +178,7 @@ let smoothScrollRafId = null;
 
 let enteredLockDigits = "";
 let lastLockKeypadActionAt = 0;
+let lastLockKeypadSource = "";
 let messagesDbRef = null;
 
 let STORY_PLAYLIST = [...REGULAR_STORY_PLAYLIST];
@@ -2674,6 +2675,8 @@ function verifyLockPassword() {
 
   if (enteredLockDigits === SECRET_BIRTHDAY_DIGITS) {
     lockScreenUnlocked = true;
+    enteredLockDigits = "";
+    updateLockScreenUI();
     setLockError("");
     logVaultStep("unlocked_lock");
 
@@ -2712,36 +2715,45 @@ function bindLockKeypadFallback() {
     btn.removeAttribute("onclick");
   });
 
-  lockOverlay.addEventListener("click", (e) => {
+  const handleLockButton = (e, sourceTag) => {
     const btn = e.target && typeof e.target.closest === "function"
       ? e.target.closest("button")
       : null;
     if (!btn || !lockOverlay.contains(btn)) return;
 
+    const digitAttr = btn.getAttribute("data-digit");
+    const txt = (btn.innerText || btn.textContent || "").trim();
+    const actionKey = digitAttr || txt || btn.className;
+
     const now = Date.now();
-    if (now - lastLockKeypadActionAt < 220) {
+    if (now - lastLockKeypadActionAt < 240 && lastLockKeypadSource === actionKey) {
       e.preventDefault();
       e.stopImmediatePropagation();
       return;
     }
     lastLockKeypadActionAt = now;
+    lastLockKeypadSource = actionKey;
 
     e.preventDefault();
     e.stopImmediatePropagation();
 
-    const digitAttr = btn.getAttribute("data-digit");
     if (digitAttr && /^[0-9]$/.test(digitAttr)) {
       pressLockDigit(digitAttr);
       return;
     }
 
-    const txt = (btn.innerText || btn.textContent || "").trim();
     if (/^[0-9]$/.test(txt)) pressLockDigit(txt);
     else if (/^c$/i.test(txt)) clearLockDigits();
     else if (txt.includes("⌫") || txt.includes("✖") || btn.classList.contains("backspace") || btn.classList.contains("pad-back")) backspaceLockDigit();
     else if (btn.classList.contains("pad-clear")) clearLockDigits();
     else if (txt.includes("مفاجأتك") || txt.includes("افتح") || btn.classList.contains("unlock-btn") || btn.classList.contains("lock-unlock-btn")) verifyLockPassword();
-  });
+  };
+
+  lockOverlay.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch") handleLockButton(e, "touch");
+  }, true);
+
+  lockOverlay.addEventListener("click", (e) => handleLockButton(e, "click"), true);
 }
 
 document.addEventListener("keydown", (e) => {
