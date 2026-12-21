@@ -205,6 +205,7 @@ let roseBloomGroup = null;
 let roseBloomRafId = null;
 let roseBloomPetals = [];
 let roseBloomAutoCloseTimer = null;
+
 function getVaultDb() {
   try {
     if (typeof firebase === "undefined" || !FIREBASE_CONFIG.databaseURL) return null;
@@ -1575,7 +1576,6 @@ function renderSecretVaultModal() {
       bodyEl.innerText = "تعذر تحميل السجل الآن.";
     });
 }
-
 function clearAutoAdvanceTimers() {
   if (autoAdvanceTimerId) {
     clearTimeout(autoAdvanceTimerId);
@@ -2206,6 +2206,7 @@ function renderPermanentMessages(messages) {
     })
     .join("");
 }
+
 function syncStoryVisibilityBeforeEntry() {
   const story = document.getElementById("story");
   const website = document.querySelector(".website");
@@ -2765,7 +2766,6 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "Escape") clearLockDigits();
   else if (e.key === "Enter") verifyLockPassword();
 });
-
 function clearFloatingOverlays() {
   document.querySelectorAll(".couple-rain-pair, .floating-name").forEach((el) => el.remove());
 }
@@ -2901,59 +2901,109 @@ function buildSideRail(sideClass, isLeft) {
   const rail = document.createElement("div");
   rail.className = sideClass;
   rail.style.position = "fixed";
-  rail.style.top = "10%";
-  rail.style.bottom = "10%";
+  rail.style.top = "2.5%";
+  rail.style.bottom = "2.5%";
   rail.style[isLeft ? "left" : "right"] = "3px";
-  rail.style.width = "18px";
+  rail.style.width = "24px";
   rail.style.display = "flex";
   rail.style.flexDirection = "column";
   rail.style.alignItems = "center";
   rail.style.justifyContent = "space-between";
-  rail.style.padding = "6px 0";
+  rail.style.padding = "10px 0";
   rail.style.zIndex = "2";
   rail.style.pointerEvents = "none";
 
-  const spine = document.createElement("div");
-  spine.style.position = "absolute";
-  spine.style.top = "4px";
-  spine.style.bottom = "4px";
-  spine.style.width = "2px";
-  spine.style.borderRadius = "999px";
-  spine.style.background = isLeft
-    ? "linear-gradient(to bottom, rgba(255, 143, 171, 0.25), rgba(255, 117, 159, 0.95), rgba(255, 209, 102, 0.9), rgba(255, 77, 109, 0.25))"
-    : "linear-gradient(to bottom, rgba(255, 77, 109, 0.25), rgba(255, 209, 102, 0.9), rgba(255, 117, 159, 0.95), rgba(255, 77, 109, 0.25))";
-  rail.appendChild(spine);
+  // الخط الخارجي الذهبي/العنابي المزدوج
+  const outerLine = document.createElement("div");
+  outerLine.style.position = "absolute";
+  outerLine.style.top = "8px";
+  outerLine.style.bottom = "8px";
+  outerLine.style[isLeft ? "left" : "right"] = "5px";
+  outerLine.style.width = "1.5px";
+  outerLine.style.borderRadius = "999px";
+  outerLine.style.background =
+    "linear-gradient(to bottom, rgba(229,187,120,0.18), rgba(255,143,171,0.78), rgba(245,214,176,0.95), rgba(255,143,171,0.78), rgba(229,187,120,0.18))";
+  rail.appendChild(outerLine);
 
-  const sideBadges = isLeft ? ["💗", "✦", "🌹", "✦", "💕"] : ["🌹", "✦", "💗", "✦", "❤️"];
+  // الخط الداخلي الرفيع الموازي للإطار
+  const innerLine = document.createElement("div");
+  innerLine.style.position = "absolute";
+  innerLine.style.top = "20px";
+  innerLine.style.bottom = "20px";
+  innerLine.style[isLeft ? "left" : "right"] = "15px";
+  innerLine.style.width = "1px";
+  innerLine.style.opacity = "0.55";
+  innerLine.style.background =
+    "linear-gradient(to bottom, transparent, rgba(255,209,102,0.75), rgba(255,117,159,0.65), transparent)";
+  rail.appendChild(innerLine);
 
-  sideBadges.forEach((glyph, idx) => {
-    const badge = document.createElement("div");
-    const isCenter = idx === 2;
-    badge.innerText = glyph;
-    badge.style.position = "relative";
-    badge.style.width = isCenter ? "16px" : "13px";
-    badge.style.height = isCenter ? "16px" : "13px";
-    badge.style.borderRadius = "50%";
-    badge.style.display = "flex";
-    badge.style.alignItems = "center";
-    badge.style.justifyContent = "center";
-    badge.style.fontSize = isCenter ? "10px" : "8px";
-    badge.style.lineHeight = "1";
-    badge.style.color = idx % 2 === 1 ? "#ffd166" : "#ff85a1";
-    badge.style.background = "rgba(42, 8, 20, 0.92)";
-    badge.style.border = isCenter
-      ? "1px solid rgba(255, 143, 171, 0.85)"
-      : "1px solid rgba(255, 209, 102, 0.65)";
-    badge.style.boxShadow = "0 0 8px rgba(255, 117, 159, 0.35)";
-    rail.appendChild(badge);
+  const items = isLeft
+    ? [
+        { type: "medallion", glyph: "♥", glow: "rgba(255,77,109,0.55)" },
+        { type: "star", glyph: "✦" },
+        { type: "heart", glyph: "💗" },
+        { type: "star", glyph: "✦" },
+        { type: "medallion", glyph: "♥", glow: "rgba(255,143,171,0.55)" },
+        { type: "star", glyph: "✦" },
+        { type: "heart", glyph: "💕" },
+        { type: "star", glyph: "✦" },
+        { type: "medallion", glyph: "♥", glow: "rgba(255,77,109,0.55)" }
+      ]
+    : [
+        { type: "medallion", glyph: "♥", glow: "rgba(255,77,109,0.55)" },
+        { type: "rose", glyph: "🌹" },
+        { type: "star", glyph: "✦" },
+        { type: "heart", glyph: "💖" },
+        { type: "medallion", glyph: "♥", glow: "rgba(255,143,171,0.55)" },
+        { type: "star", glyph: "✦" },
+        { type: "heart", glyph: "💗" },
+        { type: "star", glyph: "✦" },
+        { type: "medallion", glyph: "♥", glow: "rgba(255,77,109,0.55)" }
+      ];
+
+  items.forEach((item, idx) => {
+    const node = document.createElement("div");
+    node.style.position = "relative";
+    node.style.display = "flex";
+    node.style.alignItems = "center";
+    node.style.justifyContent = "center";
+    node.style.lineHeight = "1";
+    node.style.transform =
+      idx % 2 === 0 ? "translateX(0)" : isLeft ? "translateX(2px)" : "translateX(-2px)";
+
+    if (item.type === "medallion") {
+      node.innerText = item.glyph;
+      node.style.width = "16px";
+      node.style.height = "16px";
+      node.style.borderRadius = "50%";
+      node.style.fontSize = "9px";
+      node.style.color = "#ff5c7c";
+      node.style.background = "radial-gradient(circle, #4a0b1d 55%, #24050e 100%)";
+      node.style.border = "1.5px solid rgba(245, 214, 176, 0.9)";
+      node.style.boxShadow = `0 0 10px ${item.glow}`;
+    } else if (item.type === "star") {
+      node.innerText = item.glyph;
+      node.style.fontSize = "10px";
+      node.style.color = "#ffd166";
+      node.style.textShadow = "0 0 8px rgba(255, 209, 102, 0.7)";
+    } else {
+      node.innerText = item.glyph;
+      node.style.fontSize = item.type === "rose" ? "11px" : "10px";
+      node.style.filter = "drop-shadow(0 0 5px rgba(255, 133, 161, 0.5))";
+    }
+
+    rail.appendChild(node);
   });
 
   return rail;
 }
 
 function initRomanticSideRails() {
-  if (!document.body || isMobileViewport()) return;
-  if (document.querySelector(".ahmed-nigar-side-rail-left")) return;
+  if (!document.body) return;
+  document
+    .querySelectorAll(".ahmed-nigar-side-rail-left, .ahmed-nigar-side-rail-right")
+    .forEach((el) => el.remove());
+
   document.body.appendChild(buildSideRail("ahmed-nigar-side-rail-left", true));
   document.body.appendChild(buildSideRail("ahmed-nigar-side-rail-right", false));
 }
