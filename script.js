@@ -2466,7 +2466,6 @@ function openStory() {
 
   if (button) button.innerText = "حكايتنا اتفتحت ❤️";
 
-  // دفعة مطر رومانسي متناسقة عند فتح الحكاية (أسامي عربي وإنجليزي جنب بعض + ورد + قلوب)
   setTimeout(() => {
     createFloatingHeart();
     createRomanticRoseRain();
@@ -3565,4 +3564,3 @@ setInterval(() => {
   updateAhmedBirthdayCountdown();
   syncMusicPlaylistForDay(false, false);
 }, 1000);
-١
