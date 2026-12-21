@@ -140,9 +140,7 @@
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
     }
 
-    /* ============================================================
-       تصميم شاشة الترحيب الفخمة (عنابي وذهبي) — متجاوب مع الموبايل
-       ============================================================ */
+    /* تصميم شاشة الترحيب الفخمة (عنابي وذهبي) */
     #welcomeNoteScreen {
       position: fixed !important;
       inset: 0 !important;
@@ -181,7 +179,6 @@
       -webkit-backface-visibility: hidden;
     }
 
-    /* طبقة اللمعات / البوكيه (#4) */
     .welcome-bokeh-layer {
       position: absolute;
       inset: 0;
@@ -195,7 +192,6 @@
       backface-visibility: hidden;
     }
 
-    /* طبقة بتلات الورد الثابتة لتخفيف الحمل على الموبايل (#2) */
     .welcome-petals-layer {
       position: absolute;
       inset: 0;
@@ -214,41 +210,11 @@
       -webkit-backface-visibility: hidden;
     }
 
-    .welcome-petal-1 {
-      top: -8px;
-      right: 10px;
-      width: 58px;
-      transform: rotate(-18deg);
-      opacity: 0.9;
-    }
-    .welcome-petal-2 {
-      top: 122px;
-      right: -10px;
-      width: 54px;
-      transform: rotate(34deg);
-      opacity: 0.92;
-    }
-    .welcome-petal-3 {
-      bottom: 138px;
-      left: -6px;
-      width: 48px;
-      transform: rotate(-42deg);
-      opacity: 0.85;
-    }
-    .welcome-petal-4 {
-      bottom: 92px;
-      right: -10px;
-      width: 60px;
-      transform: rotate(16deg);
-      opacity: 0.9;
-    }
-    .welcome-petal-5 {
-      bottom: -14px;
-      left: 6px;
-      width: 64px;
-      transform: rotate(26deg);
-      opacity: 0.86;
-    }
+    .welcome-petal-1 { top: -8px; right: 10px; width: 58px; transform: rotate(-18deg); opacity: 0.9; }
+    .welcome-petal-2 { top: 122px; right: -10px; width: 54px; transform: rotate(34deg); opacity: 0.92; }
+    .welcome-petal-3 { bottom: 138px; left: -6px; width: 48px; transform: rotate(-42deg); opacity: 0.85; }
+    .welcome-petal-4 { bottom: 92px; right: -10px; width: 60px; transform: rotate(16deg); opacity: 0.9; }
+    .welcome-petal-5 { bottom: -14px; left: 6px; width: 64px; transform: rotate(26deg); opacity: 0.86; }
 
     .welcome-inner-content {
       position: relative;
@@ -272,7 +238,6 @@
       text-transform: uppercase;
     }
 
-    /* الفاصل الذهبي بالقلب (#3) */
     .welcome-gold-divider-img {
       display: block;
       width: min(260px, 78%);
@@ -303,7 +268,6 @@
       margin-inline-start: 4px;
     }
 
-    /* حاوية الوردة الرئيسية (#1) فوق الصندوق العنابي — ثابتة لتقليل الثقل */
     .welcome-card-stage {
       position: relative;
       margin-top: 18px;
@@ -324,7 +288,6 @@
       will-change: auto !important;
     }
 
-    /* الصندوق العنابي بالإطار الذهبي */
     #welcomeTypedText {
       position: relative !important;
       z-index: 4 !important;
@@ -370,7 +333,6 @@
       display: none !important;
     }
 
-    /* زر الدخول الوردي-الذهبي */
     #enterStoryBtn {
       width: min(300px, 92%) !important;
       min-height: 52px !important;
@@ -402,7 +364,6 @@
       letter-spacing: 0.4px;
     }
 
-    /* تنسيق زر التخطي الذي يضيفه script.js تلقائياً */
     #skipWelcomeNoteBtn {
       position: relative !important;
       z-index: 5 !important;
@@ -420,233 +381,11 @@
       box-shadow: 0 10px 22px rgba(28, 3, 9, 0.25) !important;
     }
 
-    /* ============================================================
-       إبقاء بطاقة الغلاف النبيتي مخفية افتراضياً حتى لا تعترض الدخول المباشر
-       ============================================================ */
     #romanceCoverScreen {
-      position: fixed;
-      inset: 0;
-      z-index: 9600;
       display: none !important;
       visibility: hidden !important;
-      align-items: center;
-      justify-content: center;
-      overflow-y: auto;
-      overflow-x: hidden;
-      -webkit-overflow-scrolling: touch;
-      padding: 20px 26px 32px;
-      background:
-        radial-gradient(circle at 50% 38%, rgba(214, 24, 62, 0.34), transparent 56%),
-        linear-gradient(180deg, #4b0714 0%, #27030b 52%, #120105 100%);
-      color: #fff2f4;
-      font-family: "Cairo", sans-serif;
       opacity: 0 !important;
       pointer-events: none !important;
-      transition: opacity 0.35s ease;
-    }
-
-    #romanceCoverScreen.is-open {
-      display: flex;
-      opacity: 1;
-    }
-
-    #romanceCoverScreen.is-closing {
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    #romanceCoverScreen .gold-rail {
-      position: fixed;
-      top: 0;
-      bottom: 0;
-      width: 22px;
-      pointer-events: none;
-      z-index: 1;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-evenly;
-      align-items: center;
-    }
-
-    #romanceCoverScreen .gold-rail-left { left: 6px; }
-    #romanceCoverScreen .gold-rail-right { right: 6px; }
-
-    #romanceCoverScreen .gold-rail::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      width: 2px;
-      background: linear-gradient(to bottom, transparent, #d8a648 14%, #ffe7a3 50%, #d8a648 86%, transparent);
-      opacity: 0.85;
-    }
-
-    #romanceCoverScreen .rail-heart {
-      position: relative;
-      z-index: 1;
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: #2b040c;
-      border: 1.5px solid #ffe7a3;
-      box-shadow: 0 0 8px rgba(255, 214, 118, 0.35);
-      display: grid;
-      place-items: center;
-      font-size: 10px;
-      color: #ff476e;
-    }
-
-    #romanceCoverScreen .romance-card {
-      position: relative;
-      z-index: 2;
-      width: 100%;
-      max-width: 430px;
-      margin: auto;
-      padding: 24px 18px 26px;
-      border-radius: 28px;
-      border: 1.5px solid rgba(255, 223, 145, 0.42);
-      background: linear-gradient(180deg, rgba(61, 6, 17, 0.52), rgba(18, 2, 6, 0.72));
-      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55), inset 0 0 24px rgba(216, 166, 72, 0.12);
-      text-align: center;
-    }
-
-    #romanceCoverScreen .top-hearts,
-    #romanceCoverScreen .flourish-line,
-    #romanceCoverScreen .bottom-divider {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      color: #ffe7a3;
-    }
-
-    #romanceCoverScreen .top-hearts .line,
-    #romanceCoverScreen .bottom-divider::before,
-    #romanceCoverScreen .bottom-divider::after,
-    #romanceCoverScreen .flourish-line::before,
-    #romanceCoverScreen .flourish-line::after {
-      content: "";
-      height: 1px;
-      flex: 1;
-      max-width: 105px;
-      background: linear-gradient(90deg, transparent, #ffe7a3, transparent);
-    }
-
-    #romanceCoverScreen .twin-hearts { font-size: 22px; letter-spacing: -4px; }
-    #romanceCoverScreen .eyebrow-en {
-      margin: 10px 0 8px;
-      font-family: "Playfair Display", serif;
-      font-size: clamp(11px, 3vw, 13.5px);
-      letter-spacing: 0.14em;
-      color: #ffe7a3;
-    }
-    #romanceCoverScreen .divider-gold { font-size: 13px; color: #d8a648; margin-bottom: 10px; }
-    #romanceCoverScreen .subtitle-ar { margin: 0 0 12px; font-size: clamp(14px, 4vw, 17px); font-weight: 600; }
-
-    #romanceCoverScreen .couple-title {
-      margin: 0;
-      font-family: "Playfair Display", serif;
-      font-size: clamp(24px, 7.2vw, 38px);
-      font-weight: 800;
-      letter-spacing: 0.06em;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      background: linear-gradient(180deg, #fff3c4 0%, #e4b457 55%, #9f6c1e 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-
-    #romanceCoverScreen .heart-3d {
-      -webkit-text-fill-color: #ff254e;
-      color: #ff254e;
-      animation: none !important;
-    }
-
-    #romanceCoverScreen .rose-showcase {
-      position: relative;
-      width: 150px;
-      height: 132px;
-      margin: 12px auto 14px;
-      display: grid;
-      place-items: center;
-    }
-
-    #romanceCoverScreen .rose-img {
-      position: relative;
-      z-index: 2;
-      width: 100px;
-      height: auto;
-      object-fit: contain;
-      filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55));
-      animation: none !important;
-      will-change: auto !important;
-    }
-
-    #romanceCoverScreen .glow-heart {
-      position: absolute;
-      color: #ffe7a3;
-      pointer-events: none;
-      animation: none !important;
-    }
-    #romanceCoverScreen .glow-heart.g1 { top: 8px; right: 10px; font-size: 18px; }
-    #romanceCoverScreen .glow-heart.g2 { top: 44px; right: 2px; font-size: 12px; }
-
-    #romanceCoverScreen .dedication-ar {
-      margin: 0 0 10px;
-      font-size: clamp(21px, 6.2vw, 29px);
-      line-height: 1.45;
-      font-weight: 800;
-      background: linear-gradient(180deg, #fff1c2 0%, #dfb052 65%, #a87220 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-
-    #romanceCoverScreen .swirl-heart { font-size: 24px; color: #ffe7a3; margin: 4px 0 10px; }
-    #romanceCoverScreen .closing-ar { margin: 0 0 16px; font-size: clamp(14px, 4.1vw, 17px); line-height: 1.8; }
-    #romanceCoverScreen .sparkles { color: #ffe7a3; font-size: 18px; }
-
-    #romanceCoverScreen .card-cta {
-      margin-top: 14px;
-      width: 100%;
-      padding: 12px 18px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 224, 145, 0.72);
-      background: linear-gradient(135deg, #7c0d24, #450614);
-      color: #fff3d1;
-      font-family: "Cairo", sans-serif;
-      font-size: 15px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    @media (max-width: 380px) {
-      #welcomeNoteScreen .welcome-note {
-        padding: 22px 14px 20px !important;
-        border-radius: 28px 28px 22px 22px !important;
-      }
-      .welcome-rose-hero {
-        width: 92px;
-        top: -30px;
-        left: -14px;
-      }
-      #welcomeTypedText {
-        padding: 28px 15px 22px !important;
-      }
-      #romanceCoverScreen {
-        padding: 14px 22px 24px;
-      }
-      #romanceCoverScreen .gold-rail {
-        width: 16px;
-      }
-      #romanceCoverScreen .rail-heart {
-        width: 14px;
-        height: 14px;
-        font-size: 8px;
-      }
     }
   </style>
 </head>
@@ -725,10 +464,9 @@
 
   <canvas id="celebrationCanvas" aria-hidden="true"></canvas>
 
-  <!-- شاشة الترحيب الهادئة (تظهر أولاً وتكتب الكلام كلمة كلمة) -->
+  <!-- شاشة الترحيب الهادئة (تبدأ بعد فك القفل فقط) -->
   <div id="welcomeNoteScreen">
     <div class="welcome-note">
-      <!-- #4 طبقة اللمعات والبوكيه -->
       <img
         class="welcome-bokeh-layer"
         src="https://i.postimg.cc/0yVKMHnT/file-00000000f620820a9e06efe43095ec12.png"
@@ -736,7 +474,6 @@
         aria-hidden="true"
       />
 
-      <!-- #2 طبقة بتلات الورد المتساقطة -->
       <div class="welcome-petals-layer" aria-hidden="true">
         <img class="welcome-petal-img welcome-petal-1" src="https://i.postimg.cc/Dwn1bGTk/file-000000004b68820aa1595f65c3b3065b.png" alt="" />
         <img class="welcome-petal-img welcome-petal-2" src="https://i.postimg.cc/Dwn1bGTk/file-000000004b68820aa1595f65c3b3065b.png" alt="" />
@@ -750,7 +487,6 @@
 
         <p class="note-date">A LITTLE MESSAGE FOR YOU</p>
 
-        <!-- #3 الفاصل الذهبي بالقلب (أعلى) -->
         <img
           class="welcome-gold-divider-img"
           src="https://i.postimg.cc/L5jZJ9QX/file-000000006dac8210bd6b73ea83387ff4.png"
@@ -760,7 +496,6 @@
 
         <h2>قبل ما تكمّلي... <span class="welcome-heading-heart">♡</span></h2>
 
-        <!-- #1 الوردة الرئيسية + الصندوق العنابي -->
         <div class="welcome-card-stage">
           <img
             class="welcome-rose-hero"
@@ -771,7 +506,6 @@
           <p id="welcomeTypedText" class="note-text"></p>
         </div>
 
-        <!-- #3 الفاصل الذهبي بالقلب (أسفل) -->
         <img
           class="welcome-gold-divider-img welcome-gold-divider-bottom"
           src="https://i.postimg.cc/L5jZJ9QX/file-000000006dac8210bd6b73ea83387ff4.png"
@@ -792,83 +526,91 @@
     </div>
   </div>
 
-  <!-- بطاقة الغلاف النبيتي الرئيسية (تبقى مخفية افتراضياً ولا تعترض الدخول المباشر) -->
-  <section id="romanceCoverScreen" aria-label="بطاقة أحمد ونوجا">
-    <aside class="gold-rail gold-rail-left" aria-hidden="true"></aside>
-    <aside class="gold-rail gold-rail-right" aria-hidden="true"></aside>
-
-    <div class="romance-card">
-      <div class="top-hearts" aria-hidden="true">
-        <span class="line"></span>
-        <span class="twin-hearts">♡♡</span>
-        <span class="line"></span>
-      </div>
-
-      <p class="eyebrow-en" dir="ltr">A LOVE STORY MADE WITH HEART</p>
-
-      <div class="divider-gold" aria-hidden="true"><span>♥</span></div>
-
-      <p class="subtitle-ar">تربجها .. حكاية طالعة من قلبي ليكي</p>
-
-      <h1 class="couple-title" dir="ltr">
-        <span>AHMED</span>
-        <span class="heart-3d" aria-label="love">♥</span>
-        <span>NIGAR</span>
-      </h1>
-
-      <div class="flourish-line" aria-hidden="true"><span>♥</span></div>
-
-      <div class="rose-showcase">
-        <img
-          src="https://i.postimg.cc/2S2t3vtW/file-0000000056fc820aa8aa130b337ea99b.png"
-          alt="وردة حمراء"
-          class="rose-img"
-          width="100"
-          height="120"
-          loading="eager"
-          decoding="async"
-        />
-        <span class="glow-heart g1" aria-hidden="true">♡</span>
-        <span class="glow-heart g2" aria-hidden="true">♡</span>
-      </div>
-
-      <h2 class="dedication-ar">
-        إلى نوجا.. أجمل صديقة
-        <br />
-        في حياتي
-      </h2>
-
-      <div class="swirl-heart" aria-hidden="true">♡</div>
-
-      <p class="closing-ar">
-        في حكايات تبدأ بكلمة .. وحكايتنا بدأت بيوم
-        <br />
-        مش هنساها. <span class="sparkles" aria-hidden="true">✦</span>
-      </p>
-
-      <div class="bottom-divider" aria-hidden="true"><span>♡</span></div>
-
-      <button type="button" id="continueToStoryFromCoverBtn" class="card-cta">
-        كمّلي إلى حكايتنا ❤️
-      </button>
-    </div>
-  </section>
-
   <div class="website">
-    <section class="cover">
-      <div class="sparkle">✦ ✧ ✦</div>
-      <p class="top-label">A LOVE STORY MADE WITH HEART</p>
-      <p class="ar-trans">ترجمتها — حكاية طالعة من قلبي ليكي</p>
-      <h1>AHMED <span>♥</span> NIGAR</h1>
-      <div class="rose">🌹</div>
-      <h2>إلى نوجا.. أجمل صدفة في حكايتي</h2>
-      <p class="intro">في حكايات بتبدأ بكلمة.. وحكايتنا بدأت بيوم مش هنساه.</p>
+    <!-- الغلاف الرئيسي الجديد (بديل الغلاف القديم بالكامل) -->
+    <section class="cover" aria-label="بطاقة أحمد ونوجا">
+      <div id="storyInlineCoverCard">
+        <aside class="nigar-cover-rail-left" aria-hidden="true">
+          <span class="nigar-cover-rail-gem">♥</span>
+          <span class="nigar-cover-rail-gem">♥</span>
+          <span class="nigar-cover-rail-gem">♥</span>
+          <span class="nigar-cover-rail-gem">♥</span>
+          <span class="nigar-cover-rail-gem">♥</span>
+        </aside>
+        <aside class="nigar-cover-rail-right" aria-hidden="true">
+          <span class="nigar-cover-rail-gem">♥</span>
+          <span class="nigar-cover-rail-gem">♥</span>
+          <span class="nigar-cover-rail-gem">♥</span>
+          <span class="nigar-cover-rail-gem">♥</span>
+          <span class="nigar-cover-rail-gem">♥</span>
+        </aside>
 
-      <div class="date-box">
-        <span>THE DAY WE MET</span>
-        <p class="ar-trans">ترجمتها — اليوم اللي شفتك فيه لأول مرة</p>
-        <strong>11 . 08 . 2026</strong>
-        <p>أول صفحة في حكايتنا ❤️</p>
+        <div class="nigar-cover-top-bar" aria-hidden="true">
+          <span class="nigar-cover-twin-hearts">♡♡</span>
+        </div>
+
+        <p class="nigar-cover-en-title" dir="ltr">A LOVE STORY MADE WITH HEART</p>
+        <div class="nigar-cover-gold-dot" aria-hidden="true">♥</div>
+        <p class="nigar-cover-sub-ar">تربجها .. حكاية طالعة من قلبي ليكي</p>
+
+        <h1 class="nigar-cover-couple" dir="ltr">
+          <span>AHMED</span>
+          <span class="heart-red">♥</span>
+          <span>NIGAR</span>
+        </h1>
+
+        <div class="nigar-cover-divider"></div>
+        <div class="nigar-cover-gold-dot" aria-hidden="true">♥</div>
+
+        <div class="nigar-cover-rose-wrap">
+          <span class="nigar-cover-rose-glow" aria-hidden="true"></span>
+          <img
+            src="https://i.postimg.cc/YC7QmsFh/file-000000008ba08210baef43b146b9c563.png"
+            alt=""
+            aria-hidden="true"
+            class="nigar-cover-petal-img nigar-cover-petal-tl"
+            loading="eager"
+            decoding="async"
+          />
+          <img
+            src="https://i.postimg.cc/YC7QmsFh/file-000000008ba08210baef43b146b9c563.png"
+            alt=""
+            aria-hidden="true"
+            class="nigar-cover-petal-img nigar-cover-petal-br"
+            loading="eager"
+            decoding="async"
+          />
+          <img
+            src="https://i.postimg.cc/YC7QmsFh/file-000000008ba08210baef43b146b9c563.png"
+            alt=""
+            aria-hidden="true"
+            class="nigar-cover-petal-img nigar-cover-petal-edge-l"
+            loading="eager"
+            decoding="async"
+          />
+          <img
+            src="https://i.postimg.cc/YC7QmsFh/file-000000008ba08210baef43b146b9c563.png"
+            alt=""
+            aria-hidden="true"
+            class="nigar-cover-petal-img nigar-cover-petal-edge-r"
+            loading="eager"
+            decoding="async"
+          />
+          <img
+            src="https://i.postimg.cc/2S2t3vtW/file-0000000056fc820aa8aa130b337ea99b.png"
+            alt="وردة حمراء"
+            class="nigar-cover-rose-img"
+            loading="eager"
+            decoding="async"
+          />
+          <span class="nigar-cover-mini-heart-1" aria-hidden="true">♡</span>
+          <span class="nigar-cover-mini-heart-2" aria-hidden="true">♡</span>
+        </div>
+
+        <h2 class="nigar-cover-dedication">إلى نوجا.. أجمل صديقة<br />في حياتي</h2>
+        <div class="nigar-cover-outline-heart" aria-hidden="true">♡</div>
+        <p class="nigar-cover-caption">في حكايات تبدأ بكلمة .. وحكايتنا بدأت بيوم<br />مش هنساها. ✦</p>
+        <div class="nigar-cover-divider"></div>
       </div>
 
       <section class="memories-timeline">
@@ -918,7 +660,7 @@
         <h2>موسيقى حكايتنا 🎶</h2>
 
         <div class="player-track-info">
-          <span class="player-badge" id="trackCounter">أغنية 1 من 16</span>
+          <span class="player-badge" id="trackCounter">أغنية 1 من 20</span>
           <div class="player-title" id="currentTrackTitle">يااجمل حلم ❤ حبك رزق _تامر عاشور</div>
         </div>
 
@@ -968,7 +710,7 @@
         </div>
 
         <p id="playerStatusText" class="player-status" aria-live="polite"></p>
-        <audio id="storyAudio" preload="auto" playsinline></audio>
+        <audio id="storyAudio" preload="none" playsinline></audio>
       </section>
 
       <section class="timer-section">
@@ -1041,15 +783,10 @@
 
         <div class="birthday-letter">
           <p>كل سنة وانتي طيبة يا نوجا يا أجمل بنت وأحن قلب وأحلى حاجة في حياتي. ❤️🎂</p>
-
           <p>النهارده يوم مميز جدًا بالنسبالي مش عشان عيد ميلادك وبس لكن عشان في يوم زي ده ربنا رزق الدنيا بيكي ورزقني أنا بإنسانة وجودها فرق معايا كتير. نفسي تعرفي إن فرحتك بتفرق معايا وإن ضحكتك من الحاجات اللي بتخليني مبسوط من قلبي وإن أمنية من أمنياتي أشوفك دايمًا أسعد واحدة في الدنيا. 🥹❤️</p>
-
           <p>يا نوجا أنا مش بتمنى أكون معاكي في عيد ميلاد السنة دي وبس أنا بتمنى نفضل نحتفل سوا كل سنة ونكبر ونحقق أحلامنا جنب بعض. ونفسي السنة الجاية وإحنا بنحتفل بعيد ميلادك تكوني معايا بشكل أحلى ونكون حققنا خطوة كبيرة من حلمنا ونبقى مخطوبين بإذن الله وأبقى ببصلك وأنا عارف إن البنت اللي كنت بتمنّاها بقت رسميًا شريكة حياتي اللي نفسي أكمل معاها عمري. 💍❤️</p>
-
           <p>وبصي للوقت اللي قدامك ده مش مجرد وقت لعيد ميلادك ده حكاية هتفضل مكملة كل ما سنة تخلص هيبدأ يمشي لسنة جديدة والسنة الجاية هتلاقي رسالة تانية مني مستنياكي ويمكن وقتها نكون بنقرأها وإحنا مخطوبين وبنضحك على الأيام اللي فاتت. والوقت عمره ما هيقف طول ما لسه قدامنا أحلام وذكريات وسنين نفسنا نعيشها سوا. ♾️❤️</p>
-
           <p>عايزك في سنتك الجديدة تفرحي وتضحكي وتحققي كل اللي نفسك فيه ومهما الدنيا حصل فيها متنسيش إن في حد بيتمنى يشوفك بخير وبيفرح لفرحتك وبيحلم بيوم يكون فيه جنبك ويشاركك كل تفاصيل حياتك.</p>
-
           <p>كل سنة وانتي حبيبتي ونوجا بتاعتي وكل سنة وانتي أجمل أعيادي ويا رب السنة الجاية أقولك كل سنة وانتي طيبة وأنا ماسك إيدك وبنبدأ مع بعض أجمل فصل في حكايتنا. 💍 بحبك يا نوجا واللي جاي لينا أجمل بإذن الله. ❤️❤️❤️</p>
         </div>
 
@@ -1101,9 +838,7 @@
 
         <div class="birthday-letter">
           <p>بصي يا نوجا.. مع إن اليوم يومي وكده، بس بجد أكتر حاجة بتفرحني وبتكمل يومي إنك موجودة في حياتي ومعايا في كل خطوة. ❤️</p>
-
           <p>الناس بتقولي كل سنة وإنت طيب النهارده، بس أنا شايف إن أكبر هدية جاتلي في سنتي الجديدة إنك جنبي وبتشاركيني فرحتي. وجودك بيخلي كل حاجة ليها طعم تاني. 🥹🌹</p>
-
           <p>كل سنة وإحنا سوا، وكل سنة وأنا حاسس إنك أماني وفرحتي وحكايتي اللي نفسي تكمل لآخر العمر. بحبك يا نوجا. ❤️❤️</p>
         </div>
       </section>
@@ -1149,38 +884,11 @@
         <p class="ar-trans">ترجمتها — كلام مني ليكي </p>
         <h2>حبيبتي نوجا.. ❤️</h2>
 
-        <p>
-          عارفة يا نوجا، يمكن مش كل مرة بعرف أقول كل اللي جوايا،
-          ويمكن ساعات الكلام ميكفيش يوصف إحساسي،
-          عشان كده حبيت أعملك المكان ده،
-          وأسيب فيه كلام يفضل معاكي.
-        </p>
-
-        <p>
-          من أول ما عرفتك، بقي فيه تفاصيل صغيرة بقت
-          ليها طعم مختلف. ضحكتك، كسوفك، طريقتك،
-          كلامك، وحتى أبسط لحظاتنا اللي بتفضل في بالي.
-        </p>
-
-        <p>
-          بحب إنك بقيتي جزء من يومي،
-          وإن فيه حد بحب أطمن عليه وأعرف أخباره،
-          وأشاركه تفاصيل يومي مهما كانت بسيطة.
-          وجودك بقى حاجة حلوة في حياتي.
-        </p>
-
-        <p>
-          أنا مش عايز أقولك إن كل الأيام هتكون سهلة،
-          لكن نفسي نفضل نختار نفهم بعض،
-          ونسمع بعض، ونحتوي بعض،
-          ونكون سند لبعض مهما الدنيا اتغيرت.
-        </p>
-
-        <p>
-          نفسي يكون لينا صور كتير،
-          وضحكات أكتر، وذكريات لما نفتكرها بعد سنين
-          نبتسم ونقول: فاكرة اليوم ده؟
-        </p>
+        <p>عارفة يا نوجا، يمكن مش كل مرة بعرف أقول كل اللي جوايا، ويمكن ساعات الكلام ميكفيش يوصف إحساسي، عشان كده حبيت أعملك المكان ده، وأسيب فيه كلام يفضل معاكي.</p>
+        <p>من أول ما عرفتك، بقي فيه تفاصيل صغيرة بقت ليها طعم مختلف. ضحكتك، كسوفك، طريقتك، كلامك، وحتى أبسط لحظاتنا اللي بتفضل في بالي.</p>
+        <p>بحب إنك بقيتي جزء من يومي، وإن فيه حد بحب أطمن عليه وأعرف أخباره، وأشاركه تفاصيل يومي مهما كانت بسيطة. وجودك بقى حاجة حلوة في حياتي.</p>
+        <p>أنا مش عايز أقولك إن كل الأيام هتكون سهلة، لكن نفسي نفضل نختار نفهم بعض، ونسمع بعض، ونحتوي بعض، ونكون سند لبعض مهما الدنيا اتغيرت.</p>
+        <p>نفسي يكون لينا صور كتير، وضحكات أكتر، وذكريات لما نفتكرها بعد سنين نبتسم ونقول: فاكرة اليوم ده؟</p>
 
         <div class="quote">
           <span>❝</span>
@@ -1189,11 +897,7 @@
           <span>❞</span>
         </div>
 
-        <p>
-          ولو في يوم حسيتي إن الكلام الحلو قل،
-          افتكري إن فيه أحمد حب يعملك موقع كامل،
-          بس عشان يشوف ابتسامتك وإنتِ بتفتحيه.
-        </p>
+        <p>ولو في يوم حسيتي إن الكلام الحلو قل، افتكري إن فيه أحمد حب يعملك موقع كامل، بس عشان يشوف ابتسامتك وإنتِ بتفتحيه.</p>
 
         <div class="divider">♡ ♡ ♡</div>
         <h2>بحبك يا نوجا 🌹</h2>
@@ -1230,13 +934,7 @@
         <p class="gold-label">A PROMISE FROM MY HEART</p>
         <p class="ar-trans">ترجمتها — كلمتي ليكي وهفضل قدها</p>
         <h2>حاجة نفسي تفضل بينا</h2>
-        <p>
-          إننا نفضل على طبيعتنا،
-          نضحك من قلبنا،
-          ونحكي لبعض من غير خوف،
-          ونحافظ على الاحترام والاهتمام،
-          ونفتكر دايمًا إننا في نفس الفريق.
-        </p>
+        <p>إننا نفضل على طبيعتنا، نضحك من قلبنا، ونحكي لبعض من غير خوف، ونحافظ على الاحترام والاهتمام، ونفتكر دايمًا إننا في نفس الفريق.</p>
         <div class="divider">✧ ♡ ✧</div>
       </section>
 
@@ -1246,11 +944,7 @@
         <p class="gold-label">TO MY FAVORITE PERSON</p>
         <p class="ar-trans">ترجمتها — إنتِ أحلى حاجة حصلتلي</p>
         <h2>إلى نوجا..</h2>
-        <p>
-          لو رجع بيا الزمن لأول يوم،
-          كنت هحب أعيش اللحظة دي تاني،
-          وأبدأ معاكي حكاية جديدة.
-        </p>
+        <p>لو رجع بيا الزمن لأول يوم، كنت هحب أعيش اللحظة دي تاني، وأبدأ معاكي حكاية جديدة.</p>
         <h2 class="final-title">لسه أجمل حكاياتنا قدامنا</h2>
         <div class="divider">♡ ───── ♡</div>
         <h2>AHMED <span>♥</span> NIGAR</h2>
@@ -1272,88 +966,5 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 
   <script src="script.js"></script>
-  <script>
-    (() => {
-      const cover = document.getElementById("romanceCoverScreen");
-      const welcome = document.getElementById("welcomeNoteScreen");
-      const lockOverlay = document.getElementById("birthdayLockScreen");
-      const enterBtn = document.getElementById("enterStoryBtn");
-      const continueBtn = document.getElementById("continueToStoryFromCoverBtn");
-
-      if (cover) {
-        cover.querySelectorAll(".gold-rail").forEach((rail) => {
-          if (rail.dataset.populated === "1") return;
-          rail.dataset.populated = "1";
-          const frag = document.createDocumentFragment();
-          for (let i = 0; i < 7; i += 1) {
-            const dot = document.createElement("span");
-            dot.className = "rail-heart";
-            dot.textContent = "♥";
-            frag.appendChild(dot);
-          }
-          rail.appendChild(frag);
-        });
-      }
-
-      function hideCoverAndOpenSite() {
-        if (cover) {
-          cover.classList.remove("is-open");
-          cover.classList.add("is-closing");
-          cover.style.setProperty("display", "none", "important");
-          cover.style.setProperty("visibility", "hidden", "important");
-          cover.style.setProperty("opacity", "0", "important");
-          cover.style.setProperty("pointer-events", "none", "important");
-        }
-        if (welcome) {
-          welcome.style.display = "none";
-          welcome.style.pointerEvents = "none";
-        }
-        if (typeof window.setStoryUnlockedState === "function") {
-          window.setStoryUnlockedState(true);
-        }
-        if (typeof window.openStory === "function") {
-          window.openStory();
-        }
-      }
-
-      if (enterBtn) {
-        enterBtn.addEventListener(
-          "click",
-          (ev) => {
-            ev.preventDefault();
-            ev.stopImmediatePropagation();
-            if (typeof window.enterOurStory === "function") {
-              window.enterOurStory();
-            } else {
-              hideCoverAndOpenSite();
-            }
-          },
-          true
-        );
-      }
-
-      if (continueBtn) {
-        continueBtn.addEventListener(
-          "click",
-          (ev) => {
-            ev.preventDefault();
-            hideCoverAndOpenSite();
-          },
-          { passive: false }
-        );
-      }
-
-      const lockVisible =
-        lockOverlay &&
-        window.getComputedStyle(lockOverlay).display !== "none" &&
-        window.getComputedStyle(lockOverlay).visibility !== "hidden";
-
-      if (!lockVisible && welcome && typeof window.startWelcomeWordByWordTyping === "function") {
-        welcome.style.display = "flex";
-        welcome.style.opacity = "1";
-        window.startWelcomeWordByWordTyping(false);
-      }
-    })();
-  </script>
 </body>
 </html>
