@@ -3503,3 +3503,92 @@ setInterval(() => {
   updateAhmedBirthdayCountdown();
   syncMusicPlaylistForDay(false, false);
 }, 1000);
+/* تشغيل مطر الأسامي والورد والقلوب من أول ثانية */
+(function initRomanticRainStorm() {
+  const RAIN_NAMES = [
+    "Ahmed ❤️ Nigar",
+    "Nigar 🌸",
+    "Ahmed 💕",
+    "Noga 🌹",
+    "يا روحي ❤️"
+  ];
+  const RAIN_ICONS = ["🌹", "❤️", "💕", "🌸", "✨", "🌷"];
+
+  let rainLayer = null;
+  let rainIntervalId = null;
+
+  function ensureRainLayer() {
+    if (rainLayer && document.body.contains(rainLayer)) return rainLayer;
+    rainLayer = document.getElementById("romanticRainLayer");
+    if (!rainLayer) {
+      rainLayer = document.createElement("div");
+      rainLayer.id = "romanticRainLayer";
+      rainLayer.setAttribute("aria-hidden", "true");
+      document.body.appendChild(rainLayer);
+    }
+    return rainLayer;
+  }
+
+  function spawnRainDrop(forceType) {
+    if (typeof document === "undefined" || document.hidden) return;
+    const layer = ensureRainLayer();
+    const isMobile = window.innerWidth <= 540;
+    const maxDrops = isMobile ? 28 : 45;
+
+    if (layer.childElementCount >= maxDrops) {
+      layer.firstElementChild?.remove();
+    }
+
+    const type = forceType || (Math.random() < 0.36 ? "name" : "icon");
+    const el = document.createElement("span");
+    el.className = `rain-drop rain-drop--${type}`;
+
+    if (type === "name") {
+      el.textContent = RAIN_NAMES[Math.floor(Math.random() * RAIN_NAMES.length)];
+      el.style.fontSize = isMobile
+        ? `${(12 + Math.random() * 3).toFixed(1)}px`
+        : `${(15 + Math.random() * 6).toFixed(1)}px`;
+      el.style.setProperty("--rain-opacity", (0.65 + Math.random() * 0.25).toFixed(2));
+    } else {
+      el.textContent = RAIN_ICONS[Math.floor(Math.random() * RAIN_ICONS.length)];
+      el.style.fontSize = isMobile
+        ? `${(15 + Math.random() * 9).toFixed(1)}px`
+        : `${(18 + Math.random() * 12).toFixed(1)}px`;
+      el.style.setProperty("--rain-opacity", (0.72 + Math.random() * 0.25).toFixed(2));
+    }
+
+    const leftPercent = 3 + Math.random() * 90;
+    const durationSec = 5.5 + Math.random() * 5.5;
+    const driftX = (Math.random() * 90 - 45).toFixed(0) + "px";
+    const rotStart = (Math.random() * 24 - 12).toFixed(0) + "deg";
+    const rotEnd = (Math.random() * 48 - 24).toFixed(0) + "deg";
+
+    el.style.left = `${leftPercent.toFixed(1)}%`;
+    el.style.animationDuration = `${durationSec.toFixed(2)}s`;
+    el.style.setProperty("--drift-x", driftX);
+    el.style.setProperty("--rot-start", rotStart);
+    el.style.setProperty("--rot-end", rotEnd);
+
+    layer.appendChild(el);
+    setTimeout(() => el.remove(), (durationSec + 0.4) * 1000);
+  }
+
+  function startRain() {
+    ensureRainLayer();
+    // دفعة فورية أول ما الصفحة تفتح
+    for (let i = 0; i < 12; i++) {
+      setTimeout(() => spawnRainDrop(i % 3 === 0 ? "name" : "icon"), i * 140);
+    }
+    if (rainIntervalId) clearInterval(rainIntervalId);
+    rainIntervalId = setInterval(() => {
+      spawnRainDrop();
+      if (Math.random() < 0.55) spawnRainDrop("icon");
+    }, 420);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", startRain, { once: true });
+  } else {
+    startRain();
+  }
+})();
