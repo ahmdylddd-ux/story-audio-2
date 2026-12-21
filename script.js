@@ -1234,6 +1234,15 @@ function initWelcomeNoteBackground() {
       0%, 100% { opacity: 1; }
       50% { opacity: 0.15; }
     }
+
+    .couple-rain-pair,
+    .floating-name {
+      display: none !important;
+    }
+
+    body:not(.birthday-confetti-active) #celebrationCanvas {
+      display: none !important;
+    }
   `;
 
   updateEnterButtonLabel();
@@ -1636,7 +1645,6 @@ function bindLockKeypadFallback() {
       ? e.target.closest("button")
       : null;
     if (!btn) return;
-    if (btn.hasAttribute("onclick")) return;
 
     const txt = (btn.innerText || btn.textContent || "").trim();
     if (/^[0-9]$/.test(txt)) pressLockDigit(txt);
@@ -1946,11 +1954,10 @@ function preloadNextTrack(fromIndex) {
 
     if (!preloadAudioEl && typeof Audio !== "undefined") {
       preloadAudioEl = new Audio();
-      preloadAudioEl.preload = "auto";
+      preloadAudioEl.preload = "none";
     }
     if (preloadAudioEl && preloadAudioEl.src !== nextTrack.src) {
       preloadAudioEl.src = nextTrack.src;
-      preloadAudioEl.load();
     }
   } catch (_) {}
 }
@@ -2426,6 +2433,10 @@ function initMusicPlayer() {
   }
 }
 
+function clearFloatingOverlays() {
+  document.querySelectorAll(".couple-rain-pair, .floating-name").forEach((el) => el.remove());
+}
+
 function openStory() {
   if (!lockScreenUnlocked) {
     hardStopAudioBeforeUnlock();
@@ -2433,6 +2444,7 @@ function openStory() {
   }
 
   setStoryUnlockedState(true);
+  clearFloatingOverlays();
 
   const welcome = document.getElementById("welcomeNoteScreen");
   if (welcome) {
@@ -2469,11 +2481,7 @@ function openStory() {
   setTimeout(() => {
     createFloatingHeart();
     createRomanticRoseRain();
-    setTimeout(() => {
-      createCoupleRainPair();
-      createFloatingName();
-    }, 650);
-  }, 300);
+  }, 400);
 
   const cairo = getCairoParts(new Date());
   const nextActive = isNigarsSpecialDay(cairo);
@@ -2759,7 +2767,11 @@ function spawnConfettiBatch(count) {
 
 function renderCelebrationFrame() {
   if (!celebrationCtx || !celebrationCanvas) return;
-  if (!document.body || !document.body.classList.contains("birthday-confetti-active")) {
+  if (
+    (typeof document !== "undefined" && document.hidden) ||
+    !document.body ||
+    !document.body.classList.contains("birthday-confetti-active")
+  ) {
     celebrationCtx.clearRect(0, 0, celebrationCanvas.width, celebrationCanvas.height);
     celebrationLoopId = null;
     return;
@@ -2800,7 +2812,7 @@ function renderCelebrationFrame() {
 function startCelebration() {
   setBirthdayConfettiActive(true);
   if (!celebrationCtx || !celebrationCanvas || celebrationLoopId) return;
-  if (!confetti.length) spawnConfettiBatch(90);
+  if (!confetti.length) spawnConfettiBatch(50);
   renderCelebrationFrame();
 }
 
@@ -2808,27 +2820,17 @@ function isMobileViewport() {
   return typeof window !== "undefined" && window.innerWidth <= 540;
 }
 
-function pickSafeFloatingLeftPercent(isName = false) {
+function pickSafeFloatingLeftPercent() {
   const mobile = isMobileViewport();
   if (mobile) {
-    const zones = isName
-      ? [
-          [4, 18],
-          [64, 78]
-        ]
-      : [
-          [5, 17],
-          [82, 92]
-        ];
-    const [minP, maxP] = zones[Math.floor(Math.random() * zones.length)];
-    return minP + Math.random() * (maxP - minP);
+    return Math.random() < 0.5 ? 3 + Math.random() * 7 : 88 + Math.random() * 7;
   }
   return 6 + Math.random() * 82;
 }
 
 function createFloatingHeart() {
   if (!storyUnlockedByReading || (typeof document !== "undefined" && document.hidden)) return;
-  const maxHearts = isMobileViewport() ? 7 : 11;
+  const maxHearts = isMobileViewport() ? 4 : 8;
   const activeHearts = document.querySelectorAll(".floating-heart").length;
   if (activeHearts >= maxHearts) return;
 
@@ -2837,14 +2839,14 @@ function createFloatingHeart() {
   heart.className = "floating-heart";
   const icons = ["🌹", "❤️", "💕", "🌸", "🌷", "✨", "💗"];
   heart.innerText = icons[Math.floor(Math.random() * icons.length)];
-  heart.style.left = `${pickSafeFloatingLeftPercent(false).toFixed(1)}vw`;
+  heart.style.left = `${pickSafeFloatingLeftPercent().toFixed(1)}vw`;
   heart.style.fontSize = mobile
-    ? `${(Math.random() * 6 + 12).toFixed(1)}px`
-    : `${(Math.random() * 10 + 15).toFixed(1)}px`;
-  heart.style.opacity = mobile ? "0.78" : "0.9";
+    ? `${(Math.random() * 4 + 11).toFixed(1)}px`
+    : `${(Math.random() * 8 + 14).toFixed(1)}px`;
+  heart.style.opacity = mobile ? "0.68" : "0.85";
   heart.style.pointerEvents = "none";
   heart.style.zIndex = "2";
-  const dur = (Math.random() * 2.8 + 7.2).toFixed(1);
+  const dur = (Math.random() * 2.5 + 7.5).toFixed(1);
   heart.style.animationDuration = `${dur}s`;
   document.body.appendChild(heart);
 
@@ -2853,7 +2855,7 @@ function createFloatingHeart() {
 
 function createRomanticRoseRain() {
   if (!storyUnlockedByReading || (typeof document !== "undefined" && document.hidden)) return;
-  const maxRoses = isMobileViewport() ? 5 : 8;
+  const maxRoses = isMobileViewport() ? 3 : 6;
   const activeRoses = document.querySelectorAll(".floating-heart.rose-drop").length;
   if (activeRoses >= maxRoses) return;
 
@@ -2862,88 +2864,25 @@ function createRomanticRoseRain() {
   rose.className = "floating-heart rose-drop";
   const roseIcons = ["🌹", "🌷", "🌺", "💐"];
   rose.innerText = roseIcons[Math.floor(Math.random() * roseIcons.length)];
-  rose.style.left = `${(4 + Math.random() * 88).toFixed(1)}vw`;
+  rose.style.left = `${pickSafeFloatingLeftPercent().toFixed(1)}vw`;
   rose.style.fontSize = mobile
-    ? `${(Math.random() * 6 + 13).toFixed(1)}px`
-    : `${(Math.random() * 9 + 16).toFixed(1)}px`;
-  rose.style.opacity = mobile ? "0.76" : "0.88";
+    ? `${(Math.random() * 4 + 12).toFixed(1)}px`
+    : `${(Math.random() * 7 + 15).toFixed(1)}px`;
+  rose.style.opacity = mobile ? "0.65" : "0.82";
   rose.style.pointerEvents = "none";
   rose.style.zIndex = "2";
-  const dur = (Math.random() * 3 + 8).toFixed(1);
+  const dur = (Math.random() * 3 + 8.5).toFixed(1);
   rose.style.animationDuration = `${dur}s`;
   document.body.appendChild(rose);
 
   setTimeout(() => rose.remove(), (Number(dur) + 1.2) * 1000);
 }
 
-const FLOATING_NAME_VARIANTS = [
-  { text: "Ahmed 💕 Nigar", className: "name-couple" },
-  { text: "Nigar", className: "name-nigar" },
-  { text: "Ahmed", className: "name-ahmed" },
-  { text: "Noga", className: "name-noga" }
-];
+function createCoupleRainPair() {}
+function createFloatingName() {}
 
-const COUPLE_RAIN_PAIRS = [
-  { ar: "أحمد", en: "Ahmed", icon: "🌹" },
-  { ar: "نوجا", en: "Noga", icon: "💕" },
-  { ar: "نيجار", en: "Nigar", icon: "🌸" },
-  { ar: "أحمد ❤️ نوجا", en: "Ahmed ❤️ Nigar", icon: "✨" }
-];
-
-function createCoupleRainPair() {
-  if (!storyUnlockedByReading || (typeof document !== "undefined" && document.hidden)) return;
-  const maxPairs = isMobileViewport() ? 2 : 4;
-  const activePairs = document.querySelectorAll(".couple-rain-pair").length;
-  if (activePairs >= maxPairs) return;
-
-  const mobile = isMobileViewport();
-  const pair = COUPLE_RAIN_PAIRS[Math.floor(Math.random() * COUPLE_RAIN_PAIRS.length)];
-  const el = document.createElement("div");
-  el.className = "couple-rain-pair";
-  el.innerHTML = `<span>${pair.ar}</span><span>${pair.icon}</span><span>${pair.en}</span>`;
-  el.style.left = `${pickSafeFloatingLeftPercent(true).toFixed(1)}vw`;
-  el.style.maxWidth = mobile ? "46vw" : "290px";
-  el.style.pointerEvents = "none";
-  el.style.zIndex = "2";
-  const dur = (Math.random() * 2.5 + 9.2).toFixed(1);
-  el.style.animationDuration = `${dur}s`;
-
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), (Number(dur) + 1.2) * 1000);
-}
-
-function createFloatingName() {
-  if (!storyUnlockedByReading || (typeof document !== "undefined" && document.hidden)) return;
-  const maxNames = isMobileViewport() ? 3 : 5;
-  const activeNames = document.querySelectorAll(".floating-name").length;
-  if (activeNames >= maxNames) return;
-
-  const mobile = isMobileViewport();
-  const variant = FLOATING_NAME_VARIANTS[Math.floor(Math.random() * FLOATING_NAME_VARIANTS.length)];
-  const nameEl = document.createElement("div");
-  nameEl.className = `floating-name ${variant.className}`;
-  nameEl.innerText = variant.text;
-  nameEl.style.left = `${pickSafeFloatingLeftPercent(true).toFixed(1)}vw`;
-  nameEl.style.maxWidth = mobile ? "36vw" : "240px";
-  nameEl.style.whiteSpace = "nowrap";
-  nameEl.style.overflow = "hidden";
-  nameEl.style.textOverflow = "ellipsis";
-  nameEl.style.fontSize = mobile ? "11.5px" : "16px";
-  nameEl.style.opacity = mobile ? "0.62" : "0.78";
-  nameEl.style.pointerEvents = "none";
-  nameEl.style.zIndex = "2";
-  const dur = (Math.random() * 2.5 + 8.8).toFixed(1);
-  nameEl.style.animationDuration = `${dur}s`;
-
-  document.body.appendChild(nameEl);
-
-  setTimeout(() => nameEl.remove(), (Number(dur) + 1.2) * 1000);
-}
-
-setInterval(createFloatingHeart, 2100);
-setInterval(createRomanticRoseRain, 2900);
-setInterval(createCoupleRainPair, 4200);
-setInterval(createFloatingName, 4800);
+setInterval(createFloatingHeart, 3400);
+setInterval(createRomanticRoseRain, 4600);
 
 function initDaysSecretVaultTrigger() {
   const daysEl = document.getElementById("days");
@@ -3259,7 +3198,7 @@ function renderSecretVaultModal() {
 }
 
 function initLottieAnimations() {
-  if (typeof lottie === "undefined") return;
+  if (isMobileViewport() || typeof lottie === "undefined") return;
 
   const roseEl = document.getElementById("roseLottie");
   if (roseEl && !roseEl.dataset.lottieLoaded) {
@@ -3377,7 +3316,7 @@ function initRoseBloom3DScene() {
 
   roseBloomRenderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
   roseBloomRenderer.setSize(width, height, false);
-  roseBloomRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  roseBloomRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 
   const ambient = new THREE.AmbientLight(0xffe4e6, 1.15);
   roseBloomScene.add(ambient);
@@ -3437,6 +3376,10 @@ function closeRoseBloomAndOpenStory() {
 
 function playRoseBloomIntro() {
   if (!lockScreenUnlocked) return;
+  if (isMobileViewport()) {
+    openStory();
+    return;
+  }
   const overlay = document.getElementById("roseBloomOverlay");
   if (!overlay || typeof THREE === "undefined") {
     openStory();
@@ -3491,19 +3434,18 @@ function playRoseBloomIntro() {
 }
 
 function initGsapScrollAnimations() {
-  if (typeof gsap === "undefined" || typeof ScrollTrigger === "undefined") return;
+  if (isMobileViewport() || typeof gsap === "undefined" || typeof ScrollTrigger === "undefined") return;
   gsap.registerPlugin(ScrollTrigger);
 
   gsap.utils.toArray("main section").forEach((sec) => {
     gsap.from(sec, {
       opacity: 0,
-      y: 28,
-      duration: 0.75,
-      ease: "power2.out",
-      clearProps: "transform",
+      duration: 0.45,
+      ease: "power1.out",
+      clearProps: "opacity",
       scrollTrigger: {
         trigger: sec,
-        start: "top 88%",
+        start: "top 92%",
         once: true
       }
     });
