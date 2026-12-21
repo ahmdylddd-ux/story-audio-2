@@ -2466,6 +2466,12 @@ function openStory() {
 
   if (button) button.innerText = "حكايتنا اتفتحت ❤️";
 
+  // دفعة رومانسية أولى خفيفة عند فتح الحكاية بدون تزاحم
+  setTimeout(() => {
+    createFloatingHeart();
+    setTimeout(() => createFloatingName(), 900);
+  }, 350);
+
   const cairo = getCairoParts(new Date());
   const nextActive = isNigarsSpecialDay(cairo);
   const modeChanged = nextActive !== isNigarDayTrackActive;
@@ -2804,13 +2810,12 @@ function pickSafeFloatingLeftPercent(isName = false) {
   if (mobile) {
     const zones = isName
       ? [
-          [4, 20],
-          [66, 82]
+          [4, 18],
+          [66, 80]
         ]
       : [
-          [5, 18],
-          [46, 56],
-          [80, 92]
+          [5, 17],
+          [82, 92]
         ];
     const [minP, maxP] = zones[Math.floor(Math.random() * zones.length)];
     return minP + Math.random() * (maxP - minP);
@@ -2831,15 +2836,15 @@ function createFloatingHeart() {
   heart.innerText = icons[Math.floor(Math.random() * icons.length)];
   heart.style.left = `${pickSafeFloatingLeftPercent(false).toFixed(1)}vw`;
   heart.style.fontSize = mobile
-    ? `${(Math.random() * 6 + 11).toFixed(1)}px`
-    : `${(Math.random() * 10 + 14).toFixed(1)}px`;
+    ? `${(Math.random() * 5 + 11).toFixed(1)}px`
+    : `${(Math.random() * 9 + 14).toFixed(1)}px`;
   heart.style.opacity = mobile ? "0.68" : "0.82";
   heart.style.pointerEvents = "none";
   heart.style.zIndex = "1";
-  heart.style.animationDuration = `${(Math.random() * 2.5 + 6.5).toFixed(1)}s`;
+  heart.style.animationDuration = `${(Math.random() * 2.5 + 6.8).toFixed(1)}s`;
   document.body.appendChild(heart);
 
-  setTimeout(() => heart.remove(), 9500);
+  setTimeout(() => heart.remove(), 9800);
 }
 
 const FLOATING_NAME_VARIANTS = [
@@ -2861,19 +2866,19 @@ function createFloatingName() {
   nameEl.className = `floating-name ${variant.className}`;
   nameEl.innerText = variant.text;
   nameEl.style.left = `${pickSafeFloatingLeftPercent(true).toFixed(1)}vw`;
-  nameEl.style.maxWidth = mobile ? "36vw" : "240px";
+  nameEl.style.maxWidth = mobile ? "32vw" : "240px";
   nameEl.style.whiteSpace = "nowrap";
   nameEl.style.overflow = "hidden";
   nameEl.style.textOverflow = "ellipsis";
-  nameEl.style.fontSize = mobile ? "12px" : "16px";
+  nameEl.style.fontSize = mobile ? "11.5px" : "16px";
   nameEl.style.opacity = mobile ? "0.42" : "0.62";
   nameEl.style.pointerEvents = "none";
   nameEl.style.zIndex = "1";
-  nameEl.style.animationDuration = `${(Math.random() * 2.5 + 8.5).toFixed(1)}s`;
+  nameEl.style.animationDuration = `${(Math.random() * 2.5 + 8.8).toFixed(1)}s`;
 
   document.body.appendChild(nameEl);
 
-  setTimeout(() => nameEl.remove(), 11500);
+  setTimeout(() => nameEl.remove(), 11800);
 }
 
 setInterval(createFloatingHeart, 3400);
