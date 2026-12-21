@@ -1959,9 +1959,8 @@ body.story-unlocked::after {
   }
 }
 /* =========================================================
-   ستايل محطات حكايتنا - نسخة واحدة خفيفة وسلسة
+   محطات حكايتنا - نسخة واحدة نظيفة وخفيفة
    ========================================================= */
-
 .memories-timeline {
   position: relative;
   width: 100%;
@@ -1971,25 +1970,21 @@ body.story-unlocked::after {
   border: 1px solid #7a1c36;
   background: #16050b;
 }
-
 .memories-timeline .gold-label {
   color: #ffd1dc;
   font-size: 11.5px;
   letter-spacing: 2px;
 }
-
 .memories-timeline .ar-trans {
   color: #ffb8c6 !important;
   font-size: 12px !important;
 }
-
 .memories-timeline h2 {
   margin: 6px 0;
   font-size: clamp(24px, 6.8vw, 30px);
   font-weight: 800;
   color: #ff6b8b;
 }
-
 .memories-timeline h2::after {
   content: "";
   display: block;
@@ -1998,14 +1993,12 @@ body.story-unlocked::after {
   margin: 8px auto 0;
   background: #ff4d6d;
 }
-
 .memories-timeline > p:not(.gold-label):not(.ar-trans) {
   color: #ffe3ea;
   font-size: 14px;
   line-height: 1.8;
   margin: 6px auto 16px;
 }
-
 .memory-item {
   position: relative;
   margin: 12px 2px;
@@ -2015,7 +2008,6 @@ body.story-unlocked::after {
   background: #2a0812;
   text-align: right;
 }
-
 .memory-item strong {
   display: inline-block;
   padding: 4px 14px;
@@ -2027,11 +2019,9 @@ body.story-unlocked::after {
   font-size: 14px;
   font-weight: 700;
 }
-
 .memory-item strong::before {
   content: "📅 ";
 }
-
 .memory-item p {
   margin: 0;
   color: #fff0f4;
@@ -2039,7 +2029,6 @@ body.story-unlocked::after {
   font-weight: 700;
   line-height: 1.7;
 }
-
 .memory-item::after {
   content: "";
   position: absolute;
@@ -2054,14 +2043,126 @@ body.story-unlocked::after {
   background-repeat: no-repeat;
   background-position: center;
 }
-
 @media (max-width: 380px) {
-  .memory-item {
-    padding: 12px 48px 12px 12px;
-  }
-  .memory-item::after {
-    width: 34px;
-    height: 34px;
-    right: 8px;
-  }
+  .memory-item { padding: 12px 48px 12px 12px; }
+  .memory-item::after { width: 34px; height: 34px; right: 8px; }
+}
+/* =========================================================
+   مشغل الموسيقى الجديد (نسخة الصورة) - خفيف جداً
+   ========================================================= */
+.music-player-section {
+  background: linear-gradient(180deg, #1a1206 0%, #0d0804 60%, #070402 100%) !important;
+  border-color: #5a3a1a !important;
+  padding: 24px 16px 26px !important;
+}
+
+.player-track-info {
+  border: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+  margin: 0 0 10px !important;
+}
+
+.player-badge {
+  display: none !important;
+}
+
+/* صورة الألبوم المربعة الكبيرة */
+.player-title {
+  display: block;
+  position: relative;
+  padding-top: 230px;
+  color: #fff8f0 !important;
+  font-size: 22px !important;
+  font-weight: 800 !important;
+  text-align: center;
+  line-height: 1.4;
+  letter-spacing: 0.3px;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.6);
+}
+.player-title::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(220px, 68vw);
+  height: 220px;
+  border-radius: 14px;
+  background: url("https://i.postimg.cc/nLNHthtR/file-0000000018e8821093b2c46a1296c854.png") center/cover no-repeat;
+  box-shadow: 0 10px 24px rgba(0,0,0,0.55);
+}
+
+/* شريط التقدم رفيع */
+.player-seek {
+  height: 3px !important;
+  margin: 12px 0 4px !important;
+  accent-color: #ffffff !important;
+  background: #4a3520 !important;
+  border-radius: 999px;
+}
+
+.player-time-row {
+  font-family: 'Cairo', sans-serif !important;
+  color: #d8c4a8 !important;
+  font-size: 11.5px !important;
+  margin-bottom: 18px !important;
+}
+
+/* الأزرار: 🔀 ⏮ ▶(كبيرة) ⏭ 🔁 */
+.player-controls {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 18px !important;
+  grid-template-columns: none !important;
+  margin-bottom: 14px !important;
+}
+
+.player-btn {
+  width: 40px !important;
+  height: 40px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  border: none !important;
+  background: transparent !important;
+  color: #fff8f0 !important;
+  font-size: 0 !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.player-btn::before {
+  font-size: 20px;
+  line-height: 1;
+  display: inline-block;
+}
+
+/* إخفاء زر السابق والتالي الأساسي والاعتماد على الأيقونات */
+#prevTrackBtn::before { content: "⏮"; }
+#nextTrackBtn::before { content: "⏭"; }
+
+/* زر التشغيل الكبير في دايرة */
+.player-btn-main {
+  width: 62px !important;
+  height: 62px !important;
+  border-radius: 50% !important;
+  border: 2px solid #ffffff !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+.player-btn-main::before {
+  font-size: 26px !important;
+  content: "▶";
+}
+.player-btn-main.playing::before {
+  content: "⏸";
+}
+
+/* إخفاء شريط الصوت القديم (اختياري: لو عايز تفضل تتحكم في الصوت، سيبه) */
+.player-volume-row {
+  background: transparent !important;
+  border: none !important;
+  padding: 6px 0 0 !important;
+  margin-top: 4px !important;
 }
