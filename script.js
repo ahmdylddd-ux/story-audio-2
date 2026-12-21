@@ -1674,8 +1674,12 @@ function formatAudioTime(sec) {
 function updatePlayPauseButton() {
   const audio = document.getElementById("storyAudio");
   const btn = document.getElementById("playPauseBtn");
-  if (!audio || !btn) return;
-  btn.innerText = lockScreenUnlocked && !audio.paused ? "⏸ إيقاف" : "▶ تشغيل";
+  const newBtn = document.getElementById("newPlayBtn");
+
+  const isPlaying = lockScreenUnlocked && audio && !audio.paused;
+
+  if (btn) btn.innerText = isPlaying ? "⏸ إيقاف" : "▶ تشغيل";
+  if (newBtn) newBtn.innerText = isPlaying ? "⏸" : "▶";
 }
 
 function updateVolumeUI() {
@@ -1894,9 +1898,78 @@ function toggleMute() {
 
 function initMusicPlayer() {
   const audio = document.getElementById("storyAudio");
+  if (!audio) return;
+
+  // ====== بناء تصميم المشغل الجديد تلقائياً ======
+  const section = document.getElementById("storyMusicPlayer");
+  if (section && section.dataset.newPlayerBuilt !== "1") {
+    section.dataset.newPlayerBuilt = "1";
+
+    // صورة الألبوم المربعة
+    const album = document.createElement("div");
+    album.className = "new-player-album";
+    album.style.cssText =
+      "width:min(220px,68vw);height:min(220px,68vw);margin:8px auto 14px;" +
+      "border-radius:14px;background:url('https://i.postimg.cc/nLNHthtR/file-0000000018e8821093b2c46a1296c854.png') center/cover no-repeat;" +
+      "box-shadow:0 10px 24px rgba(0,0,0,0.55);";
+    section.appendChild(album);
+
+    // اسم الأغنية
+    const title = document.getElementById("currentTrackTitle");
+    if (title) {
+      title.className = "new-player-title";
+      title.style.cssText =
+        "display:block;margin:0 auto 4px;color:#fff8f0;font-size:20px;" +
+        "font-weight:800;text-align:center;line-height:1.4;";
+      section.appendChild(title);
+    }
+
+    // شريط التقدم + صف الوقت
+    const seekBar = document.getElementById("playerSeekBar");
+    const timeRow = document.querySelector(".player-time-row");
+    if (seekBar && timeRow) {
+      seekBar.style.cssText =
+        "height:3px;margin:10px 0 4px;accent-color:#ffffff;width:100%;";
+      timeRow.style.cssText =
+        "display:flex;justify-content:space-between;color:#d8c4a8;" +
+        "font-size:11.5px;margin-bottom:16px;";
+      section.appendChild(seekBar);
+      section.appendChild(timeRow);
+    }
+
+    // الأزرار الجديدة (⏮ ▶/⏸ ⏭)
+    const controls = document.createElement("div");
+    controls.className = "new-player-controls";
+    controls.style.cssText =
+      "display:flex;align-items:center;justify-content:center;gap:18px;margin:6px 0 12px;";
+    controls.innerHTML =
+      '<button type="button" id="newPrevBtn" aria-label="السابق" ' +
+      'style="width:40px;height:40px;border:none;background:transparent;color:#fff8f0;font-size:20px;cursor:pointer;">⏮</button>' +
+      '<button type="button" id="newPlayBtn" aria-label="تشغيل" ' +
+      'style="width:62px;height:62px;border-radius:50%;border:2px solid #ffffff;background:rgba(255,255,255,0.08);color:#fff8f0;font-size:26px;cursor:pointer;">▶</button>' +
+      '<button type="button" id="newNextBtn" aria-label="التالي" ' +
+      'style="width:40px;height:40px;border:none;background:transparent;color:#fff8f0;font-size:20px;cursor:pointer;">⏭</button>';
+    section.appendChild(controls);
+
+    // إخفاء العناصر القديمة للحفاظ على السلاسة
+    const oldInfo = section.querySelector(".player-track-info");
+    if (oldInfo) oldInfo.style.display = "none";
+    const oldControls = section.querySelector(".player-controls");
+    if (oldControls) oldControls.style.display = "none";
+    const oldVolume = section.querySelector(".player-volume-row");
+    if (oldVolume) oldVolume.style.display = "none";
+
+    // ربط الأزرار الجديدة بنفس الدوال
+    const newPrev = controls.querySelector("#newPrevBtn");
+    const newPlay = controls.querySelector("#newPlayBtn");
+    const newNext = controls.querySelector("#newNextBtn");
+    newPrev.addEventListener("click", () => { if (typeof prevTrack === "function") prevTrack(); });
+    newNext.addEventListener("click", () => { if (typeof nextTrack === "function") nextTrack(); });
+    newPlay.addEventListener("click", () => { if (typeof togglePlayPause === "function") togglePlayPause(); });
+  }
+
   const seekBar = document.getElementById("playerSeekBar");
   const volBar = document.getElementById("playerVolumeBar");
-  if (!audio) return;
 
   lastSavedVolume = loadSavedVolumePreference();
   audio.preload = "none";
