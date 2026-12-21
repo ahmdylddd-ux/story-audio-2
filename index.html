@@ -1002,5 +1002,48 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 
   <script src="script.js"></script>
+  <script>
+  (function () {
+    const PIN = "20061214";
+    let digits = "";
+
+    const render = () => {
+      const s = ["-", "-", "-", "-", "-", "-", "-", "-"];
+      for (let i = 0; i < digits.length && i < 8; i++) s[i] = digits[i];
+      const el = document.getElementById("lockDateDisplay");
+      if (el) el.textContent = `${s.slice(0,4).join("")} / ${s.slice(4,6).join("")} / ${s.slice(6,8).join("")}`;
+    };
+
+    const lock = document.getElementById("birthdayLockScreen");
+    if (!lock) return;
+
+    lock.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      const t = (btn.textContent || "").trim();
+      const err = document.getElementById("lockErrorMsg");
+      if (err) err.textContent = "";
+
+      if (/^[0-9]$/.test(t) && digits.length < 8) {
+        digits += t;
+        render();
+      } else if (/^c$/i.test(t)) {
+        digits = "";
+        render();
+      } else if (t.includes("⌫") || t.includes("✖") || btn.classList.contains("backspace")) {
+        digits = digits.slice(0, -1);
+        render();
+      } else if (t.includes("مفاجأتك") || t.includes("افتح") || btn.classList.contains("unlock-btn")) {
+        if (digits === PIN) {
+          lock.style.display = "none";
+          document.body.classList.remove("locked-mode");
+          if (typeof startWelcomeWordByWordTyping === "function") startWelcomeWordByWordTyping(false);
+        } else if (err) {
+          err.textContent = "التاريخ مش مظبوط يا نوجا.. جربي تاني 💗";
+        }
+      }
+    }, true);
+  })();
+</script>
 </body>
 </html>
