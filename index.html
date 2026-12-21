@@ -74,6 +74,42 @@
       }
     }
 
+    /* مطر الأسامي العربية والإنجليزية جنب بعض */
+    .couple-rain-pair {
+      position: fixed;
+      bottom: -36px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(54, 9, 22, 0.72);
+      border: 1px solid rgba(255, 209, 102, 0.55);
+      color: #ffe9ec;
+      font-family: "Cairo", "Cormorant Garamond", serif;
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+      animation: coupleRainRise linear forwards;
+    }
+    @keyframes coupleRainRise {
+      0% {
+        transform: translateY(0) translateX(0) scale(0.92);
+        opacity: 0;
+      }
+      14% {
+        opacity: 0.86;
+      }
+      85% {
+        opacity: 0.82;
+      }
+      100% {
+        transform: translateY(-112vh) translateX(14px) scale(1.04);
+        opacity: 0;
+      }
+    }
+
     /* طبقة مشهد الوردة 3D بعد فتح القفل */
     #roseBloomOverlay {
       position: fixed;
