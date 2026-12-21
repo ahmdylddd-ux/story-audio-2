@@ -74,42 +74,6 @@
       }
     }
 
-    /* مطر الأسامي العربية والإنجليزية جنب بعض */
-    .couple-rain-pair {
-      position: fixed;
-      bottom: -36px;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 11px;
-      border-radius: 999px;
-      background: rgba(54, 9, 22, 0.72);
-      border: 1px solid rgba(255, 209, 102, 0.55);
-      color: #ffe9ec;
-      font-family: "Cairo", "Cormorant Garamond", serif;
-      font-size: 12.5px;
-      font-weight: 700;
-      white-space: nowrap;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
-      animation: coupleRainRise linear forwards;
-    }
-    @keyframes coupleRainRise {
-      0% {
-        transform: translateY(0) translateX(0) scale(0.92);
-        opacity: 0;
-      }
-      14% {
-        opacity: 0.86;
-      }
-      85% {
-        opacity: 0.82;
-      }
-      100% {
-        transform: translateY(-112vh) translateX(14px) scale(1.04);
-        opacity: 0;
-      }
-    }
-
     /* طبقة مشهد الوردة 3D بعد فتح القفل */
     #roseBloomOverlay {
       position: fixed;
@@ -508,14 +472,16 @@
         src="https://i.postimg.cc/0yVKMHnT/file-00000000f620820a9e06efe43095ec12.png"
         alt=""
         aria-hidden="true"
+        loading="lazy"
+        decoding="async"
       />
 
       <div class="welcome-petals-layer" aria-hidden="true">
-        <img class="welcome-petal-img welcome-petal-1" src="https://i.postimg.cc/Dwn1bGTk/file-000000004b68820aa1595f65c3b3065b.png" alt="" />
-        <img class="welcome-petal-img welcome-petal-2" src="https://i.postimg.cc/Dwn1bGTk/file-000000004b68820aa1595f65c3b3065b.png" alt="" />
-        <img class="welcome-petal-img welcome-petal-3" src="https://i.postimg.cc/Dwn1bGTk/file-000000004b68820aa1595f65c3b3065b.png" alt="" />
-        <img class="welcome-petal-img welcome-petal-4" src="https://i.postimg.cc/Dwn1bGTk/file-000000004b68820aa1595f65c3b3065b.png" alt="" />
-        <img class="welcome-petal-img welcome-petal-5" src="https://i.postimg.cc/Dwn1bGTk/file-000000004b68820aa1595f65c3b3065b.png" alt="" />
+        <img class="welcome-petal-img welcome-petal-1" src="https://i.postimg.cc/Dwn1bGTk/file-000000004b68820aa1595f65c3b3065b.png" alt="" loading="lazy" decoding="async" />
+        <img class="welcome-petal-img welcome-petal-2" src="https://i.postimg.cc/Dwn1bGTk/file-000000004b68820aa1595f65c3b3065b.png" alt="" loading="lazy" decoding="async" />
+        <img class="welcome-petal-img welcome-petal-3" src="https://i.postimg.cc/Dwn1bGTk/file-000000004b68820aa1595f65c3b3065b.png" alt="" loading="lazy" decoding="async" />
+        <img class="welcome-petal-img welcome-petal-4" src="https://i.postimg.cc/Dwn1bGTk/file-000000004b68820aa1595f65c3b3065b.png" alt="" loading="lazy" decoding="async" />
+        <img class="welcome-petal-img welcome-petal-5" src="https://i.postimg.cc/Dwn1bGTk/file-000000004b68820aa1595f65c3b3065b.png" alt="" loading="lazy" decoding="async" />
       </div>
 
       <div class="welcome-inner-content">
@@ -528,6 +494,8 @@
           src="https://i.postimg.cc/L5jZJ9QX/file-000000006dac8210bd6b73ea83387ff4.png"
           alt=""
           aria-hidden="true"
+          loading="lazy"
+          decoding="async"
         />
 
         <h2>قبل ما تكمّلي... <span class="welcome-heading-heart">♡</span></h2>
@@ -538,6 +506,8 @@
             src="https://i.postimg.cc/sfbc11xV/file-00000000a4848210bfb3daee53f737e2.png"
             alt=""
             aria-hidden="true"
+            loading="lazy"
+            decoding="async"
           />
           <p id="welcomeTypedText" class="note-text"></p>
         </div>
@@ -547,6 +517,8 @@
           src="https://i.postimg.cc/L5jZJ9QX/file-000000006dac8210bd6b73ea83387ff4.png"
           alt=""
           aria-hidden="true"
+          loading="lazy"
+          decoding="async"
         />
 
         <div id="welcomeNoteActions" class="welcome-actions">
@@ -605,7 +577,7 @@
             alt=""
             aria-hidden="true"
             class="nigar-cover-petal-img nigar-cover-petal-tl"
-            loading="eager"
+            loading="lazy"
             decoding="async"
           />
           <img
@@ -613,7 +585,7 @@
             alt=""
             aria-hidden="true"
             class="nigar-cover-petal-img nigar-cover-petal-br"
-            loading="eager"
+            loading="lazy"
             decoding="async"
           />
           <img
@@ -621,7 +593,7 @@
             alt=""
             aria-hidden="true"
             class="nigar-cover-petal-img nigar-cover-petal-edge-l"
-            loading="eager"
+            loading="lazy"
             decoding="async"
           />
           <img
@@ -629,7 +601,7 @@
             alt=""
             aria-hidden="true"
             class="nigar-cover-petal-img nigar-cover-petal-edge-r"
-            loading="eager"
+            loading="lazy"
             decoding="async"
           />
           <img
@@ -948,7 +920,7 @@
 
         <div class="gallery">
           <div class="photo-frame">
-            <img src="https://i.postimg.cc/tCnHDYps/IMG-20261013-022311-709.jpg" alt="Ahmed" />
+            <img src="https://i.postimg.cc/tCnHDYps/IMG-20261013-022311-709.jpg" alt="Ahmed" loading="lazy" decoding="async" />
             <div class="photo-caption">
               <h3>Ahmed ❤️</h3>
               <p>صاحب الحكاية</p>
@@ -956,7 +928,7 @@
           </div>
 
           <div class="photo-frame">
-            <img src="https://i.postimg.cc/yYLShp6x/IMG-20261013-021315-691.jpg" alt="Nigar" />
+            <img src="https://i.postimg.cc/yYLShp6x/IMG-20261013-021315-691.jpg" alt="Nigar" loading="lazy" decoding="async" />
             <div class="photo-caption">
               <h3>Nigar 🌸</h3>
               <p>نوجا أجمل تفاصيل الحكاية</p>
@@ -1003,47 +975,50 @@
 
   <script src="script.js"></script>
   <script>
-  (function () {
-    const PIN = "20061214";
-    let digits = "";
+    (function () {
+      const PIN = "20061214";
+      let digits = "";
 
-    const render = () => {
-      const s = ["-", "-", "-", "-", "-", "-", "-", "-"];
-      for (let i = 0; i < digits.length && i < 8; i++) s[i] = digits[i];
-      const el = document.getElementById("lockDateDisplay");
-      if (el) el.textContent = `${s.slice(0,4).join("")} / ${s.slice(4,6).join("")} / ${s.slice(6,8).join("")}`;
-    };
+      const render = () => {
+        const s = ["-", "-", "-", "-", "-", "-", "-", "-"];
+        for (let i = 0; i < digits.length && i < 8; i++) s[i] = digits[i];
+        const el = document.getElementById("lockDateDisplay");
+        if (el) el.textContent = `${s.slice(0, 4).join("")} / ${s.slice(4, 6).join("")} / ${s.slice(6, 8).join("")}`;
+      };
 
-    const lock = document.getElementById("birthdayLockScreen");
-    if (!lock) return;
+      const lock = document.getElementById("birthdayLockScreen");
+      if (!lock) return;
 
-    lock.addEventListener("click", (e) => {
-      const btn = e.target.closest("button");
-      if (!btn) return;
-      const t = (btn.textContent || "").trim();
-      const err = document.getElementById("lockErrorMsg");
-      if (err) err.textContent = "";
+      lock.addEventListener("click", (e) => {
+        const btn = e.target.closest("button");
+        if (!btn) return;
+        const t = (btn.textContent || "").trim();
+        const err = document.getElementById("lockErrorMsg");
+        if (err) err.textContent = "";
 
-      if (/^[0-9]$/.test(t) && digits.length < 8) {
-        digits += t;
-        render();
-      } else if (/^c$/i.test(t)) {
-        digits = "";
-        render();
-      } else if (t.includes("⌫") || t.includes("✖") || btn.classList.contains("backspace")) {
-        digits = digits.slice(0, -1);
-        render();
-      } else if (t.includes("مفاجأتك") || t.includes("افتح") || btn.classList.contains("unlock-btn")) {
-        if (digits === PIN) {
-          lock.style.display = "none";
-          document.body.classList.remove("locked-mode");
-          if (typeof startWelcomeWordByWordTyping === "function") startWelcomeWordByWordTyping(false);
-        } else if (err) {
-          err.textContent = "التاريخ مش مظبوط يا نوجا.. جربي تاني 💗";
+        if (/^[0-9]$/.test(t) && digits.length < 8) {
+          digits += t;
+          render();
+        } else if (/^c$/i.test(t)) {
+          digits = "";
+          render();
+        } else if (t.includes("⌫") || t.includes("✖") || btn.classList.contains("backspace")) {
+          digits = digits.slice(0, -1);
+          render();
+        } else if (t.includes("مفاجأتك") || t.includes("افتح") || btn.classList.contains("unlock-btn")) {
+          if (digits === PIN) {
+            if (typeof window.verifyLockPassword === "function") {
+              window.lockScreenUnlocked = true;
+            }
+            lock.style.display = "none";
+            document.body.classList.remove("locked-mode");
+            if (typeof startWelcomeWordByWordTyping === "function") startWelcomeWordByWordTyping(false);
+          } else if (err) {
+            err.textContent = "التاريخ مش مظبوط يا نوجا.. جربي تاني 💗";
+          }
         }
-      }
-    }, true);
-  })();
-</script>
+      }, true);
+    })();
+  </script>
 </body>
 </html>
