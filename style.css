@@ -1768,3 +1768,80 @@ body.birthday-confetti-active #celebrationCanvas {
     transition-duration: 0.01ms !important;
   }
 }
+/* طبقة المطر الرومانسي (أسامي + ورد + قلوب) */
+#romanticRainLayer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 3; /* فوق الخلفية، وتحت الكروت والأزرار */
+}
+
+.rain-drop {
+  position: fixed;
+  top: -12vh;
+  left: 0;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  will-change: transform, opacity;
+  animation-name: romanticRainFall;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.rain-drop--name {
+  font-family: "Cairo", system-ui, sans-serif;
+  font-weight: 700;
+  color: rgba(255, 216, 228, 0.88);
+  text-shadow: 0 2px 14px rgba(255, 77, 109, 0.65);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(58, 9, 24, 0.28);
+  border: 1px solid rgba(255, 182, 200, 0.25);
+}
+
+.rain-drop--icon {
+  filter: drop-shadow(0 3px 10px rgba(255, 64, 110, 0.45));
+}
+
+@keyframes romanticRainFall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -10vh, 0) rotate(var(--rot-start, -8deg)) scale(0.85);
+  }
+  12% {
+    opacity: var(--rain-opacity, 0.9);
+  }
+  85% {
+    opacity: var(--rain-opacity, 0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--drift-x, 28px), 112vh, 0) rotate(var(--rot-end, 14deg)) scale(1.05);
+  }
+}
+
+/* تأكد إن الكروت والشاشات التفاعلية فوق المطر */
+#birthdayLockScreen,
+#welcomeNoteScreen,
+#ahmedSecretVaultModal,
+#roseBloomOverlay {
+  z-index: 20;
+}
+
+.website,
+#story,
+.welcome-note,
+#lockWindow,
+.permanent-msg-card,
+.main-button {
+  position: relative;
+  z-index: 10;
+}
+
+@media (max-width: 540px) {
+  .rain-drop--name {
+    font-size: 13px !important;
+  }
+}
