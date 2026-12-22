@@ -2166,3 +2166,10 @@ body.story-unlocked::after {
   padding: 6px 0 0 !important;
   margin-top: 4px !important;
 }
+/* إخفاء الأزرار القديمة اللي فوق (المكررة) */
+#storyMusicPlayer > .player-controls {
+  display: none !important;
+}
+#storyMusicPlayer > .player-controls {
+  display: none !important;
+}
