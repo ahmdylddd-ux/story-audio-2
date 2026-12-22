@@ -1965,7 +1965,7 @@ function initMusicPlayer() {
     const controls = document.createElement("div");
     controls.className = "new-player-controls";
     controls.style.cssText =
-      "display:flex;align-items:center;justify-content:center;gap:18px;margin:6px 0 12px;";
+      "direction:ltr;display:flex;align-items:center;justify-content:center;gap:18px;margin:6px 0 12px;"; 
     controls.innerHTML =
       '<button type="button" id="newPrevBtn" aria-label="السابق" ' +
       'style="width:40px;height:40px;border:none;background:transparent;color:#fff8f0;font-size:20px;cursor:pointer;">⏮</button>' +
