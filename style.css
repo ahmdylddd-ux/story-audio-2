@@ -2170,3 +2170,177 @@ body.story-unlocked::after {
 #storyMusicPlayer > .player-controls {
   display: none !important;
 }
+/* =========================================================
+   تصميم العدّادات الجديد (كروت + ألوان + وردة) - خفيف وسلس
+   ========================================================= */
+
+/* الكارت الكبير (حاوية العدّاد) */
+.timer-section,
+.birthday-section {
+  position: relative;
+  margin: 18px 14px;
+  padding: 28px 16px 30px;
+  border-radius: 22px;
+  border: 1.5px solid rgba(255, 77, 109, 0.55);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 42, 85, 0.18), transparent 65%),
+    linear-gradient(180deg, #2a0710 0%, #17040a 60%, #0d0206 100%);
+  box-shadow: 0 0 18px rgba(255, 42, 85, 0.20);
+  text-align: center;
+  overflow: hidden;
+}
+
+/* العنوان الكبير */
+.timer-section h2,
+.birthday-section h2 {
+  position: relative;
+  color: #fff5f7;
+  font-size: clamp(22px, 6.4vw, 28px);
+  font-weight: 800;
+  margin: 6px auto 4px;
+  line-height: 1.4;
+}
+.timer-section h2::before,
+.birthday-section h2::before {
+  content: "❤️ ";
+  font-size: 0.9em;
+}
+
+/* الجملة الوردية تحت العنوان */
+.timer-section > p:not(.gold-label):not(.ar-trans):not(.timer-end),
+.birthday-section > p:not(.gold-label):not(.ar-trans):not(.countdown-label):not(.timer-end) {
+  color: #ff85a1;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.8;
+  margin: 6px auto 18px;
+  max-width: 92%;
+}
+
+/* شبكة الكروت الأربعة */
+.timer {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 8px 0 18px;
+  direction: ltr;
+}
+
+/* الكارت الصغير (كل وحدة زمنية) */
+.time-unit {
+  position: relative;
+  padding: 14px 4px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 77, 109, 0.55);
+  background: linear-gradient(180deg, #3a0b18 0%, #1d040a 100%);
+  box-shadow: 0 0 10px rgba(255, 42, 85, 0.18);
+  text-align: center;
+}
+
+/* الرقم الكبير */
+.time-unit strong {
+  display: block;
+  font-family: 'Cairo', 'Playfair Display', serif;
+  font-size: clamp(26px, 7.4vw, 34px);
+  font-weight: 800;
+  color: #ffd6e2;
+  line-height: 1.15;
+  text-shadow: 0 0 12px rgba(255, 77, 109, 0.45);
+}
+
+/* اسم الوحدة */
+.time-unit span {
+  display: block;
+  margin-top: 4px;
+  color: #ffb8c6;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* أيقونة صغيرة تحت كل وحدة (Unicode خفيف) */
+.time-unit::after {
+  display: block;
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0.95;
+}
+
+/* أيقونات الوحدات الأربعة بالترتيب */
+.time-unit:nth-child(1)::after { content: "📅"; }  /* يوم */
+.time-unit:nth-child(2)::after { content: "🕐"; }  /* ساعة */
+.time-unit:nth-child(3)::after { content: "⏱️"; }  /* دقيقة */
+.time-unit:nth-child(4)::after { content: "⚡"; }  /* ثانية */
+
+/* الكبسولة السفلية (تاريخ البداية) */
+.timer-section .timer-end,
+.birthday-section .timer-end {
+  display: inline-block;
+  margin: 6px auto 0;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 77, 109, 0.45);
+  background: linear-gradient(180deg, #2a0710 0%, #15030a 100%);
+  color: #ffd6e2 !important;
+  font-size: 12.5px !important;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  box-shadow: 0 0 10px rgba(255, 42, 85, 0.18);
+}
+
+/* وردة حمراء تحت الكارت الكبير (بصورة الوردة الموجودة في الموقع) */
+.timer-section::after,
+.birthday-section::after {
+  content: "";
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: 14px auto -6px;
+  background: url("https://i.postimg.cc/2S2t3vtW/file-0000000056fc820aa8aa130b337ea99b.png") center/contain no-repeat;
+  filter: drop-shadow(0 0 10px rgba(255, 42, 85, 0.5));
+  pointer-events: none;
+}
+
+/* عدّاد عيد ميلاد أحمد - نفس الستايل */
+.ahmed-birthday-section {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 42, 85, 0.16), transparent 65%),
+    linear-gradient(180deg, #2a0710 0%, #17040a 60%, #0d0206 100%) !important;
+  border-color: rgba(255, 77, 109, 0.55) !important;
+}
+.ahmed-birthday-section .time-unit {
+  background: linear-gradient(180deg, #3a0b18 0%, #1d040a 100%);
+  border-color: rgba(255, 77, 109, 0.55);
+}
+.ahmed-birthday-section .time-unit strong { color: #ffd6e2; }
+.ahmed-birthday-section .time-unit span { color: #ffb8c6; }
+.ahmed-birthday-section::after {
+  content: "";
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: 14px auto -6px;
+  background: url("https://i.postimg.cc/2S2t3vtW/file-0000000056fc820aa8aa130b337ea99b.png") center/contain no-repeat;
+  filter: drop-shadow(0 0 10px rgba(255, 42, 85, 0.5));
+  pointer-events: none;
+}
+
+/* تحسينات الموبايل الصغير جداً */
+@media (max-width: 380px) {
+  .timer {
+    gap: 6px;
+  }
+  .time-unit {
+    padding: 10px 2px 8px;
+    border-radius: 12px;
+  }
+  .time-unit strong {
+    font-size: 22px;
+  }
+  .time-unit span {
+    font-size: 10.5px;
+  }
+  .time-unit::after {
+    font-size: 12px;
+  }
+}
