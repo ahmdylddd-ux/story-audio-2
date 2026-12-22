@@ -2344,3 +2344,79 @@ body.story-unlocked::after {
     font-size: 12px;
   }
 }
+/* =========================================================
+   تحسين شكل أزرار المشغل الجديد (خفيف وفخم)
+   ========================================================= */
+
+.new-player-controls {
+  direction: ltr !important;
+}
+
+.new-player-controls button {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  outline: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #fff8f0 !important;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s ease, color 0.2s ease, background 0.2s ease;
+}
+
+.new-player-controls button:active,
+.new-player-controls button:focus,
+.new-player-controls button:focus-visible {
+  background: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+#newPrevBtn,
+#newNextBtn {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 50% !important;
+  color: #ffd6e2 !important;
+  font-size: 22px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+#newPrevBtn:active,
+#newNextBtn:active {
+  transform: scale(0.92);
+  color: #ff4d6d !important;
+}
+
+#newPlayBtn {
+  width: 64px !important;
+  height: 64px !important;
+  border-radius: 50% !important;
+  border: 2px solid #ffffff !important;
+  background: rgba(255, 77, 109, 0.12) !important;
+  color: #fff8f0 !important;
+  font-size: 26px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-shadow: 0 0 14px rgba(255, 77, 109, 0.35) !important;
+}
+
+#newPlayBtn:active {
+  transform: scale(0.94);
+  background: rgba(255, 77, 109, 0.25) !important;
+  box-shadow: 0 0 20px rgba(255, 77, 109, 0.55) !important;
+}
+
+#newPlayBtn.is-playing {
+  background: rgba(255, 77, 109, 0.22) !important;
+  box-shadow: 0 0 22px rgba(255, 77, 109, 0.65) !important;
+}
+
+#storyMusicPlayer button {
+  -webkit-tap-highlight-color: transparent;
+}
