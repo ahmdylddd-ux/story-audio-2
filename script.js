@@ -3609,16 +3609,3 @@ setInterval(() => {
   updateAhmedBirthdayCountdown();
   syncMusicPlaylistForDay(false, false);
 }, 1000);
-/* =========================================================
-   ضبط صورة الألبوم الجديدة (الميدالية القلب) - نسخة نهائية
-   ========================================================= */
-.new-player-album {
-  background-image: url("https://i.postimg.cc/MZFgSzPM/file-000000005948921094dc9a13b612d32b.png") !important;
-  background-size: cover !important;
-  background-position: center center !important;
-  background-repeat: no-repeat !important;
-  width: min(240px, 72vw) !important;
-  height: min(240px, 72vw) !important;
-  border-radius: 18px !important;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6) !important;
-}
