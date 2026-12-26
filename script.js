@@ -1917,12 +1917,12 @@ function initMusicPlayer() {
     if (oldSeek) oldSeek.style.display = "none";
     if (oldTimeRow) oldTimeRow.style.display = "none";
 
-    // 2) صورة الألبوم المربعة
+    // 2) صورة الألبوم المربعة (تم تبديلها لصورة الميداليتين)
     const album = document.createElement("div");
     album.className = "new-player-album";
     album.style.cssText =
       "width:min(220px,68vw);height:min(220px,68vw);margin:12px auto 14px;" +
-      "border-radius:14px;background:url('https://i.postimg.cc/nLNHthtR/file-0000000018e8821093b2c46a1296c854.png') center/cover no-repeat;" +
+      "border-radius:14px;background:url('https://i.postimg.cc/zfZgZ1N1/file-0000000005489210a5c3537cbc314bf2.png') center/cover no-repeat;" +
       "box-shadow:0 10px 24px rgba(0,0,0,0.55);";
     section.appendChild(album);
 
@@ -1965,7 +1965,7 @@ function initMusicPlayer() {
     const controls = document.createElement("div");
     controls.className = "new-player-controls";
     controls.style.cssText =
-      "direction:ltr;display:flex;align-items:center;justify-content:center;gap:18px;margin:6px 0 12px;"; 
+      "direction:ltr;display:flex;align-items:center;justify-content:center;gap:18px;margin:6px 0 12px;";
     controls.innerHTML =
       '<button type="button" id="newPrevBtn" aria-label="السابق" ' +
       'style="width:40px;height:40px;border:none;background:transparent;color:#fff8f0;font-size:20px;cursor:pointer;">⏮</button>' +
