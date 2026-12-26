@@ -1917,12 +1917,12 @@ function initMusicPlayer() {
     if (oldSeek) oldSeek.style.display = "none";
     if (oldTimeRow) oldTimeRow.style.display = "none";
 
-    // 2) صورة الألبوم المربعة (تم تبديلها لصورة الميداليتين)
+    // 2) صورة الألبوم المربعة (تم تبديلها لصورة القلب)
     const album = document.createElement("div");
     album.className = "new-player-album";
     album.style.cssText =
       "width:min(220px,68vw);height:min(220px,68vw);margin:12px auto 14px;" +
-      "border-radius:14px;background:url('https://i.postimg.cc/zfZgZ1N1/file-0000000005489210a5c3537cbc314bf2.png') center/cover no-repeat;" +
+      "border-radius:14px;background:url('https://i.postimg.cc/MZFgSzPM/file-000000005948921094dc9a13b612d32b.png') center/cover no-repeat;" +
       "box-shadow:0 10px 24px rgba(0,0,0,0.55);";
     section.appendChild(album);
 
