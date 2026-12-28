@@ -2420,3 +2420,310 @@ body.story-unlocked::after {
 #storyMusicPlayer button {
   -webkit-tap-highlight-color: transparent;
 }
+/* =========================================================
+   قسم "أمنياتنا" - الكتابان (إضافة جديدة)
+   ========================================================= */
+#wishesBooksSection {
+  position: relative;
+  margin: 22px 14px;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 77, 109, 0.55);
+  background:
+    url("https://i.postimg.cc/bvxhNMZ6/file-000000003f6c9210b40ea870db342435.png") center/cover no-repeat;
+  min-height: 420px;
+  padding: 26px 16px 30px;
+  text-align: center;
+}
+
+.wishes-bg-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 2, 6, 0.55) 0%, rgba(10, 1, 4, 0.85) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.wishes-content {
+  position: relative;
+  z-index: 2;
+}
+
+.wishes-title {
+  font-family: "Amiri", "Cairo", serif;
+  color: #ffe7a3;
+  font-size: clamp(28px, 8vw, 42px);
+  font-weight: 800;
+  margin: 4px 0 14px;
+  text-shadow: 0 0 18px rgba(255, 214, 118, 0.65), 0 2px 10px rgba(0, 0, 0, 0.55);
+}
+
+/* زر اختيار من اللي فاتح */
+.wishes-who-picker {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.who-btn {
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1.4px solid rgba(255, 214, 118, 0.75);
+  background: rgba(42, 8, 20, 0.85);
+  color: #ffe7a3;
+  font-family: "Cairo", sans-serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.who-btn.active {
+  background: linear-gradient(180deg, #b0123a, #7a0a24);
+  color: #fff;
+  box-shadow: 0 0 14px rgba(255, 77, 109, 0.55);
+}
+
+/* الكتابان */
+.wishes-books-row {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 14px;
+  flex-wrap: nowrap;
+}
+
+.book-cover-btn {
+  position: relative;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  width: min(44%, 170px);
+  transition: transform 0.2s ease;
+}
+.book-cover-btn img {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.65));
+  border-radius: 14px;
+}
+.book-cover-btn:active { transform: scale(0.96); }
+
+.book-cover-label {
+  display: block;
+  margin-top: 6px;
+  color: #ffe7a3;
+  font-family: "Cairo", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-shadow: 0 0 10px rgba(255, 214, 118, 0.55);
+}
+
+/* المشهد المنبثق لفتح الكتاب */
+#wishBookOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: radial-gradient(circle at 50% 30%, rgba(60, 8, 22, 0.96), rgba(10, 1, 4, 0.98));
+  overflow-y: auto;
+}
+#wishBookOverlay.is-open { display: flex; }
+
+.wish-book-modal {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  border-radius: 22px;
+  border: 1.6px solid rgba(246, 206, 128, 0.85);
+  background: #1c040c;
+  padding: 18px 14px 18px;
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.75);
+  text-align: center;
+}
+
+.wish-book-modal h3 {
+  margin: 2px 0 10px;
+  color: #ffe7a3;
+  font-family: "Amiri", "Cairo", serif;
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.wish-page-counter {
+  display: inline-block;
+  margin: 0 auto 10px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: #4b1526;
+  border: 1px solid #b98a51;
+  color: #ffe7a3;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* صفحة الكتاب (صورة الصفحة المسطرة) */
+.wish-page-view {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4.4;
+  margin: 0 auto 12px;
+  border-radius: 14px;
+  background: url("https://i.postimg.cc/SNHFLq8T/file-00000000e1949210b4777abf54ced6d6.png") center/contain no-repeat;
+  background-size: 100% 100%;
+  overflow: hidden;
+}
+
+.wish-page-textarea {
+  position: absolute;
+  left: 11%;
+  right: 11%;
+  top: 24%;
+  bottom: 16%;
+  width: 78%;
+  height: 60%;
+  border: none;
+  background: transparent;
+  color: #3b0714;
+  font-family: "Amiri", "Cairo", serif;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 2.05;
+  text-align: right;
+  resize: none;
+  outline: none;
+  padding: 4px 6px;
+}
+
+.wish-page-textarea:disabled {
+  color: #3b0714;
+  opacity: 0.92;
+}
+
+.wish-page-readonly-note {
+  margin: 0 auto 8px;
+  color: #ffb8c6;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.wish-nav-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 10px;
+}
+
+.wish-nav-btn {
+  flex: 1;
+  padding: 10px 12px;
+  border-radius: 999px;
+  border: 1.2px solid rgba(245, 198, 122, 0.75);
+  background: #2b0c16;
+  color: #ffe7a3;
+  font-family: "Cairo", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wish-nav-btn:disabled { opacity: 0.4; cursor: default; }
+
+.wish-save-btn {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 999px;
+  border: 1.6px solid #f5cb82;
+  background: linear-gradient(180deg, #b81d3d, #7d0d24);
+  color: #fff3e0;
+  font-family: "Cairo", sans-serif;
+  font-size: 14.5px;
+  font-weight: 800;
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+.wish-save-btn:active { transform: scale(0.97); }
+
+.wish-close-btn {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 162, 76, 0.55);
+  background: rgba(38, 6, 15, 0.96);
+  color: #ffe3e8;
+  font-family: "Cairo", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.wish-status-msg {
+  min-height: 20px;
+  margin: 4px 0 8px;
+  color: #ffd166;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.wish-pin-box {
+  text-align: center;
+}
+
+.wish-pin-box p {
+  color: #ffe7a3;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.8;
+  margin: 6px 0 12px;
+}
+
+.wish-pin-input {
+  width: 160px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1.5px solid #e8be76;
+  background: #170409;
+  color: #ffe7a3;
+  text-align: center;
+  font-family: "Playfair Display", monospace;
+  font-size: 22px;
+  letter-spacing: 8px;
+  margin: 0 auto 12px;
+  display: block;
+  outline: none;
+}
+
+.wish-pin-btn {
+  display: block;
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 999px;
+  border: 1.6px solid #f5cb82;
+  background: linear-gradient(180deg, #b81d3d, #7d0d24);
+  color: #fff3e0;
+  font-family: "Cairo", sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+
+.wish-pin-error {
+  color: #ff85a1;
+  font-size: 12px;
+  font-weight: 700;
+  min-height: 18px;
+  margin: 4px 0 6px;
+}
+
+@media (max-width: 380px) {
+  .book-cover-btn { width: min(46%, 150px); }
+  .wishes-title { font-size: 26px; }
+  .wish-book-modal { padding: 14px 10px 14px; }
+  .wish-page-textarea { font-size: 14px; }
+}
