@@ -3609,3 +3609,286 @@ setInterval(() => {
   updateAhmedBirthdayCountdown();
   syncMusicPlaylistForDay(false, false);
 }, 1000);
+/* =========================================================
+   قسم "أمنياتنا" - الكتابان (إضافة جديدة - لا تعدل القديم)
+   ========================================================= */
+(function initWishesBooksModule() {
+  const DB_PATH_PINS = "ahmed_nigar_wishes_pins";
+  const DB_PATH_PAGES = "ahmed_nigar_wishes_pages";
+  const DB_PATH_ATTEMPTS = "ahmed_nigar_wishes_attempts";
+  const LOCAL_WHO_KEY = "ahmed_nigar_wishes_who_v1";
+  const TOTAL_PAGES = 15;
+  const MAX_WRONG_ATTEMPTS = 4;
+
+  let currentWho = localStorage.getItem(LOCAL_WHO_KEY) || "";
+  let currentOwner = null;       // صاحب الكتاب المفتوح
+  let currentPage = 0;           // 0..14
+  let currentPinMap = {};        // { Ahmed: "1234", Nigar: "5678" }
+  let isOwner = false;           // هل الفاتح هو صاحب الكتاب؟
+  let overlayEl = null;
+
+  function db() {
+    try {
+      if (typeof firebase === "undefined") return null;
+      if (!firebase.apps.length) {
+        firebase.initializeApp(FIREBASE_CONFIG);
+      }
+      return firebase.database();
+    } catch (_) { return null; }
+  }
+
+  function createOverlayIfMissing() {
+    if (overlayEl) return overlayEl;
+    overlayEl = document.createElement("div");
+    overlayEl.id = "wishBookOverlay";
+    overlayEl.innerHTML = `<div class="wish-book-modal" id="wishBookModal"></div>`;
+    document.body.appendChild(overlayEl);
+    return overlayEl;
+  }
+
+  function showOverlay() {
+    const el = createOverlayIfMissing();
+    el.classList.add("is-open");
+  }
+  function hideOverlay() {
+    if (overlayEl) overlayEl.classList.remove("is-open");
+  }
+
+  function escapeHtmlSafe(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  function renderWhoPickerActive() {
+    document.querySelectorAll("#wishesWhoPicker .who-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.who === currentWho);
+    });
+  }
+
+  function loadPinMapFromFirebase() {
+    const r = db();
+    if (!r) return Promise.resolve({});
+    return r.ref(DB_PATH_PINS).once("value").then((snap) => {
+      currentPinMap = snap.val() || {};
+      return currentPinMap;
+    }).catch(() => ({}));
+  }
+
+  function savePinMapToFirebase() {
+    const r = db();
+    if (!r) return Promise.resolve();
+    return r.ref(DB_PATH_PINS).set(currentPinMap).catch(() => {});
+  }
+
+  function openPinPrompt(owner) {
+    currentOwner = owner;
+    const modal = document.getElementById("wishBookModal");
+    const isOwnerBook = currentWho === owner;
+
+    if (isOwnerBook && !currentPinMap[owner]) {
+      // صاحب الكتاب أول مرة -> يعمل رقم سري
+      modal.innerHTML = `
+        <div class="wish-pin-box">
+          <h3>${owner === "Ahmed" ? "كتاب أحمد" : "كتاب نيجار"}</h3>
+          <p>اعمل رقم سري (4 أرقام) لكتابك، هيتحفظ ومحدش يقدر يفتحه غيرك.</p>
+          <input id="wishNewPinInput" class="wish-pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" />
+          <div id="wishPinError" class="wish-pin-error"></div>
+          <button type="button" id="wishCreatePinBtn" class="wish-pin-btn">حفظ الرقم السري</button>
+          <button type="button" id="wishClosePinBtn" class="wish-close-btn">إغلاق</button>
+        </div>
+      `;
+      showOverlay();
+      document.getElementById("wishClosePinBtn").onclick = hideOverlay;
+      document.getElementById("wishCreatePinBtn").onclick = () => {
+        const v = (document.getElementById("wishNewPinInput").value || "").trim();
+        const err = document.getElementById("wishPinError");
+        if (!/^\d{4}$/.test(v)) { err.innerText = "اكتب 4 أرقام بالظبط"; return; }
+        currentPinMap[owner] = v;
+        savePinMapToFirebase().then(() => {
+          openWishBookPages(owner, true);
+        });
+      };
+      return;
+    }
+
+    // غير صاحب الكتاب أو صاحب الكتاب رجع -> يطلب الرقم السري
+    modal.innerHTML = `
+      <div class="wish-pin-box">
+        <h3>${owner === "Ahmed" ? "كتاب أحمد" : "كتاب نيجار"}</h3>
+        <p>${isOwnerBook ? "ادخل رقمك السري لفتح كتابك." : "عشان تشوف كتاب التاني، ادخل الرقم السري بتاعه."}</p>
+        <input id="wishPinInput" class="wish-pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" />
+        <div id="wishPinError" class="wish-pin-error"></div>
+        <button type="button" id="wishVerifyPinBtn" class="wish-pin-btn">فتح الكتاب</button>
+        <button type="button" id="wishClosePinBtn" class="wish-close-btn">إغلاق</button>
+      </div>
+    `;
+    showOverlay();
+    document.getElementById("wishClosePinBtn").onclick = hideOverlay;
+    document.getElementById("wishVerifyPinBtn").onclick = () => {
+      const v = (document.getElementById("wishPinInput").value || "").trim();
+      const err = document.getElementById("wishPinError");
+      const expected = currentPinMap[owner];
+      if (!/^\d{4}$/.test(v)) { err.innerText = "اكتب 4 أرقام"; return; }
+      if (v === expected) {
+        openWishBookPages(owner, isOwnerBook);
+      } else {
+        err.innerText = "الرقم السري غلط";
+        if (!isOwnerBook) {
+          logWrongAttempt(owner);
+        }
+      }
+    };
+  }
+
+  function logWrongAttempt(owner) {
+    const r = db();
+    if (!r) return;
+    const now = Date.now();
+    const ref = r.ref(`${DB_PATH_ATTEMPTS}/${owner}`);
+    ref.once("value").then((snap) => {
+      const val = snap.val() || { count: 0 };
+      const newCount = (Number(val.count) || 0) + 1;
+      ref.set({
+        count: newCount,
+        lastAttemptAt: now,
+        lastAttemptLabel: formatCairoTimestamp(new Date(now)),
+        notifiedOwner: newCount >= MAX_WRONG_ATTEMPTS
+      }).catch(() => {});
+      if (newCount >= MAX_WRONG_ATTEMPTS) {
+        // إشعار داخل الموقع
+        try {
+          logVaultStep("wishbook_wrong_pin", `عدد المحاولات الخاطئة على كتاب ${owner}: ${newCount}`);
+        } catch (_) {}
+      }
+    }).catch(() => {});
+  }
+
+  function openWishBookPages(owner, editable) {
+    currentOwner = owner;
+    currentPage = 0;
+    isOwner = Boolean(editable);
+    renderWishBookPage();
+  }
+
+  function renderWishBookPage() {
+    const modal = document.getElementById("wishBookModal");
+    const r = db();
+    const pageRef = r ? r.ref(`${DB_PATH_PAGES}/${currentOwner}/${currentPage}`) : null;
+
+    modal.innerHTML = `
+      <h3>${currentOwner === "Ahmed" ? "أمنيات أحمد" : "أمنيات نيجار"}</h3>
+      <div class="wish-page-counter" id="wishPageCounter">صفحة 1 من ${TOTAL_PAGES}</div>
+      <div class="wish-page-view">
+        <textarea id="wishPageTextarea" class="wish-page-textarea" ${isOwner ? "" : "disabled"} placeholder="${isOwner ? "اكتب أمنيتك هنا..." : ""}"></textarea>
+      </div>
+      ${!isOwner ? `<div class="wish-page-readonly-note">أنت بتقرأ كتاب ${currentOwner === "Ahmed" ? "أحمد" : "نيجار"} (قراءة فقط)</div>` : ``}
+      <div class="wish-status-msg" id="wishStatusMsg"></div>
+      <div class="wish-nav-row">
+        <button type="button" class="wish-nav-btn" id="wishPrevPageBtn">◀ السابق</button>
+        <button type="button" class="wish-nav-btn" id="wishNextPageBtn">التالي ▶</button>
+      </div>
+      ${isOwner ? `<button type="button" class="wish-save-btn" id="wishSaveBtn">حفظ الأمنية</button>` : ``}
+      <button type="button" class="wish-close-btn" id="wishCloseBookBtn">إغلاق الكتاب</button>
+    `;
+    showOverlay();
+
+    const ta = document.getElementById("wishPageTextarea");
+    const counter = document.getElementById("wishPageCounter");
+    const statusEl = document.getElementById("wishStatusMsg");
+    const prevBtn = document.getElementById("wishPrevPageBtn");
+    const nextBtn = document.getElementById("wishNextPageBtn");
+    const saveBtn = document.getElementById("wishSaveBtn");
+    const closeBtn = document.getElementById("wishCloseBookBtn");
+
+    if (pageRef) {
+      pageRef.once("value").then((snap) => {
+        const txt = (snap.val() && snap.val().text) || "";
+        ta.value = txt;
+      }).catch(() => {});
+    }
+
+    const updateButtons = () => {
+      prevBtn.disabled = currentPage <= 0;
+      nextBtn.disabled = currentPage >= TOTAL_PAGES - 1;
+      if (counter) counter.innerText = `صفحة ${currentPage + 1} من ${TOTAL_PAGES}`;
+    };
+    updateButtons();
+
+    prevBtn.onclick = () => {
+      if (currentPage > 0) { currentPage--; renderWishBookPage(); }
+    };
+    nextBtn.onclick = () => {
+      if (currentPage < TOTAL_PAGES - 1) { currentPage++; renderWishBookPage(); }
+    };
+
+    if (saveBtn) {
+      saveBtn.onclick = () => {
+        const r2 = db();
+        if (!r2) { statusEl.innerText = "تعذر الحفظ الآن"; return; }
+        const txt = (ta.value || "").trim();
+        if (!txt) { statusEl.innerText = "اكتب أمنيتك الأول"; return; }
+        r2.ref(`${DB_PATH_PAGES}/${currentOwner}/${currentPage}`).set({
+          text: txt,
+          updatedAt: Date.now(),
+          updatedLabel: formatCairoTimestamp(new Date())
+        }).then(() => {
+          statusEl.innerText = "تم حفظ الأمنية ♾️❤️";
+          setTimeout(() => { statusEl.innerText = ""; }, 1800);
+        }).catch(() => {
+          statusEl.innerText = "تعذر الحفظ الآن";
+        });
+      };
+    }
+
+    closeBtn.onclick = hideOverlay;
+
+    // Swipe بسيط
+    let sx = 0;
+    const view = modal.querySelector(".wish-page-view");
+    if (view) {
+      view.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; }, { passive: true });
+      view.addEventListener("touchend", (e) => {
+        const dx = (e.changedTouches[0].clientX || 0) - sx;
+        if (Math.abs(dx) > 50) {
+          if (dx < 0 && currentPage < TOTAL_PAGES - 1) { currentPage++; renderWishBookPage(); }
+          else if (dx > 0 && currentPage > 0) { currentPage--; renderWishBookPage(); }
+        }
+      }, { passive: true });
+    }
+  }
+
+  function bindWhoPicker() {
+    document.querySelectorAll("#wishesWhoPicker .who-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentWho = btn.dataset.who || "";
+        try { localStorage.setItem(LOCAL_WHO_KEY, currentWho); } catch (_) {}
+        renderWhoPickerActive();
+      });
+    });
+    renderWhoPickerActive();
+  }
+
+  function bindBookCovers() {
+    document.querySelectorAll(".book-cover-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const owner = btn.dataset.owner;
+        if (!currentWho) {
+          alert("اختار الأول: أنا أحمد ولا أنا نيجار؟");
+          return;
+        }
+        loadPinMapFromFirebase().then(() => openPinPrompt(owner));
+      });
+    });
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    if (!document.getElementById("wishesBooksSection")) return;
+    bindWhoPicker();
+    bindBookCovers();
+    loadPinMapFromFirebase();
+  });
+})();
