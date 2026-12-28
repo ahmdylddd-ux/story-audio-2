@@ -780,6 +780,7 @@ footer {
   font-size: 12px;
   font-weight: 700;
 }
+
 /* إلغاء مطر الكلام والورد نهائياً حسب قرارك */
 .floating-heart,
 .floating-name,
@@ -1177,6 +1178,7 @@ body.birthday-confetti-active #celebrationCanvas {
   pointer-events: none;
   z-index: 9998;
 }
+
 .ahmed-birthday-section {
   border-color: #d9b578;
 }
@@ -1756,6 +1758,7 @@ body.birthday-confetti-active #celebrationCanvas {
     transition-duration: 0.01ms !important;
   }
 }
+
 /* =========================================================
    توصيل الإطار الجانبي بالغلاف (فوق) والفوتر (تحت) - إضافة فقط
    ========================================================= */
@@ -1860,6 +1863,7 @@ footer::before {
     letter-spacing: 3px;
   }
 }
+
 /* =========================================================
    قفل الإطار العلوي والسفلي بشكل ثابت ومتصل بالخطوط الجانبية
    ========================================================= */
@@ -1927,7 +1931,8 @@ body.story-unlocked::after {
     letter-spacing: 3px;
   }
 }
-كارff0f4;
+.memory-item p {
+  color: #fff0f4;
   font-size: 15px;
   font-weight: 700;
   line-height: 1.7;
@@ -1958,6 +1963,7 @@ body.story-unlocked::after {
     right: 8px;
   }
 }
+
 /* =========================================================
    محطات حكايتنا - نسخة واحدة نظيفة وخفيفة
    ========================================================= */
@@ -2047,6 +2053,7 @@ body.story-unlocked::after {
   .memory-item { padding: 12px 48px 12px 12px; }
   .memory-item::after { width: 34px; height: 34px; right: 8px; }
 }
+
 /* =========================================================
    مشغل الموسيقى الجديد (نسخة الصورة) - خفيف جداً
    ========================================================= */
@@ -2170,6 +2177,7 @@ body.story-unlocked::after {
 #storyMusicPlayer > .player-controls {
   display: none !important;
 }
+
 /* =========================================================
    تصميم العدّادات الجديد (كروت + ألوان + وردة) - خفيف وسلس
    ========================================================= */
@@ -2344,6 +2352,7 @@ body.story-unlocked::after {
     font-size: 12px;
   }
 }
+
 /* =========================================================
    تحسين شكل أزرار المشغل الجديد (خفيف وفخم)
    ========================================================= */
@@ -2420,6 +2429,7 @@ body.story-unlocked::after {
 #storyMusicPlayer button {
   -webkit-tap-highlight-color: transparent;
 }
+
 /* =========================================================
    قسم "أمنياتنا" - الكتابان (إضافة جديدة)
    ========================================================= */
@@ -2726,4 +2736,4 @@ body.story-unlocked::after {
   .wishes-title { font-size: 26px; }
   .wish-book-modal { padding: 14px 10px 14px; }
   .wish-page-textarea { font-size: 14px; }
-}
+} 
