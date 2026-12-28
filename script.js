@@ -3578,6 +3578,7 @@ window.addEventListener("DOMContentLoaded", () => {
   updateTimer();
   updateBirthdayCountdown();
   updateAhmedBirthdayCountdown();
+  initWishesBooksModule();
 });
 
 window.addEventListener("pageshow", () => {
@@ -3609,11 +3610,11 @@ setInterval(() => {
   updateAhmedBirthdayCountdown();
   syncMusicPlaylistForDay(false, false);
 }, 1000);
-});
-     /* =========================================================
-   قسم "أمنياتنا" - كتابان برقم سري (نسخة مبسطة)
+
+/* =========================================================
+   قسم "أمنياتنا" - كتابان برقم سري (نسخة مبسطة وموحدة)
    ========================================================= */
-(function () {
+function initWishesBooksModule() {
   const DB_PATH_PINS = "ahmed_nigar_wishes_pins";
   const DB_PATH_PAGES = "ahmed_nigar_wishes_pages";
   const DB_PATH_ATTEMPTS = "ahmed_nigar_wishes_attempts";
@@ -3631,30 +3632,19 @@ setInterval(() => {
   function safeGetWho() {
     try { return localStorage.getItem(LOCAL_WHO_KEY) || ""; } catch (_) { return ""; }
   }
-
   function safeSetWho(val) {
     try { localStorage.setItem(LOCAL_WHO_KEY, val); } catch (_) {}
   }
-
   function getDb() {
     try {
       if (typeof firebase === "undefined") return null;
-      if (!firebase.apps.length) {
-        firebase.initializeApp(FIREBASE_CONFIG);
-      }
+      if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
       return firebase.database();
     } catch (_) { return null; }
   }
-
   function escapeHtmlSafe(str) {
-    return String(str || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#039;");
+    return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
   }
-
   function ensureOverlay() {
     if (overlayEl) return overlayEl;
     overlayEl = document.createElement("div");
@@ -3663,14 +3653,8 @@ setInterval(() => {
     document.body.appendChild(overlayEl);
     return overlayEl;
   }
-
-  function showOverlay() {
-    ensureOverlay().classList.add("is-open");
-  }
-
-  function hideOverlay() {
-    if (overlayEl) overlayEl.classList.remove("is-open");
-  }
+  function showOverlay() { ensureOverlay().classList.add("is-open"); }
+  function hideOverlay() { if (overlayEl) overlayEl.classList.remove("is-open"); }
 
   function loadPinMapFromFirebase() {
     const db = getDb();
@@ -3678,12 +3662,8 @@ setInterval(() => {
     return db.ref(DB_PATH_PINS).once("value").then(function (snap) {
       currentPinMap = snap.val() || {};
       return currentPinMap;
-    }).catch(function () {
-      currentPinMap = {};
-      return {};
-    });
+    }).catch(function () { currentPinMap = {}; return {}; });
   }
-
   function savePinMapToFirebase() {
     const db = getDb();
     if (!db) return Promise.resolve();
@@ -3706,16 +3686,13 @@ setInterval(() => {
         '<button type="button" id="wishClosePinBtn" class="wish-close-btn">إغلاق</button>' +
         '</div>';
       showOverlay();
-
       document.getElementById("wishClosePinBtn").onclick = hideOverlay;
       document.getElementById("wishCreatePinBtn").onclick = function () {
         const v = (document.getElementById("wishNewPinInput").value || "").trim();
         const err = document.getElementById("wishPinError");
         if (!/^\d{4}$/.test(v)) { err.innerText = "اكتب 4 أرقام"; return; }
         currentPinMap[owner] = v;
-        savePinMapToFirebase().then(function () {
-          openWishBookPages(owner, true);
-        });
+        savePinMapToFirebase().then(function () { openWishBookPages(owner, true); });
       };
       return;
     }
@@ -3730,7 +3707,6 @@ setInterval(() => {
       '<button type="button" id="wishClosePinBtn" class="wish-close-btn">إغلاق</button>' +
       '</div>';
     showOverlay();
-
     document.getElementById("wishClosePinBtn").onclick = hideOverlay;
     document.getElementById("wishVerifyPinBtn").onclick = function () {
       const v = (document.getElementById("wishPinInput").value || "").trim();
@@ -3753,11 +3729,7 @@ setInterval(() => {
     ref.once("value").then(function (snap) {
       const val = snap.val() || { count: 0 };
       const newCount = (Number(val.count) || 0) + 1;
-      ref.set({
-        count: newCount,
-        lastAttemptAt: Date.now(),
-        notifiedOwner: newCount >= MAX_WRONG_ATTEMPTS
-      }).catch(function () {});
+      ref.set({ count: newCount, lastAttemptAt: Date.now(), notifiedOwner: newCount >= MAX_WRONG_ATTEMPTS }).catch(function () {});
     }).catch(function () {});
   }
 
@@ -3811,12 +3783,8 @@ setInterval(() => {
     }
     updateButtons();
 
-    prevBtn.onclick = function () {
-      if (currentPage > 0) { currentPage--; renderWishBookPage(); }
-    };
-    nextBtn.onclick = function () {
-      if (currentPage < TOTAL_PAGES - 1) { currentPage++; renderWishBookPage(); }
-    };
+    prevBtn.onclick = function () { if (currentPage > 0) { currentPage--; renderWishBookPage(); } };
+    nextBtn.onclick = function () { if (currentPage < TOTAL_PAGES - 1) { currentPage++; renderWishBookPage(); } };
 
     if (saveBtn) {
       saveBtn.onclick = function () {
@@ -3824,15 +3792,10 @@ setInterval(() => {
         if (!db2) { statusEl.innerText = "تعذر الحفظ"; return; }
         const txt = (ta.value || "").trim();
         if (!txt) { statusEl.innerText = "اكتب أمنيتك الأول"; return; }
-        db2.ref(DB_PATH_PAGES + "/" + currentOwner + "/" + currentPage).set({
-          text: txt,
-          updatedAt: Date.now()
-        }).then(function () {
+        db2.ref(DB_PATH_PAGES + "/" + currentOwner + "/" + currentPage).set({ text: txt, updatedAt: Date.now() }).then(function () {
           statusEl.innerText = "تم حفظ الأمنية ♾️❤️";
           setTimeout(function () { statusEl.innerText = ""; }, 1800);
-        }).catch(function () {
-          statusEl.innerText = "تعذر الحفظ";
-        });
+        }).catch(function () { statusEl.innerText = "تعذر الحفظ"; });
       };
     }
 
@@ -3850,26 +3813,18 @@ setInterval(() => {
       });
     });
   }
-
   function bindBookCovers() {
     document.querySelectorAll(".book-cover-btn").forEach(function (btn) {
       btn.addEventListener("click", function () {
         const owner = btn.dataset.owner;
-        if (!currentWho) {
-          alert("اختار الأول: أنا أحمد ولا أنا نيجار؟");
-          return;
-        }
-        loadPinMapFromFirebase().then(function () {
-          openPinPrompt(owner);
-        });
+        if (!currentWho) { alert("اختار الأول: أنا أحمد ولا أنا نيجار؟"); return; }
+        loadPinMapFromFirebase().then(function () { openPinPrompt(owner); });
       });
     });
   }
 
   function initWishes() {
-    if (!document.getElementById("wishesBooksSection")) {
-      return;
-    }
+    if (!document.getElementById("wishesBooksSection")) return;
     currentWho = safeGetWho();
     document.querySelectorAll("#wishesWhoPicker .who-btn").forEach(function (b) {
       b.classList.toggle("active", b.dataset.who === currentWho);
@@ -3884,4 +3839,4 @@ setInterval(() => {
   } else {
     initWishes();
   }
-})(); 
+}
