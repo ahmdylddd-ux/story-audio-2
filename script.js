@@ -3610,11 +3610,10 @@ setInterval(() => {
   updateAhmedBirthdayCountdown();
   syncMusicPlaylistForDay(false, false);
 }, 1000);
-
 /* =========================================================
-   قسم "أمنياتنا" - كتابان برقم سري (نسخة مبسطة وموحدة)
+   بلوك إصلاح وربط قسم "أمنياتنا" - يضمن فتح الكتب
    ========================================================= */
-function initWishesBooksModule() {
+(function initWishesBooksFix() {
   const DB_PATH_PINS = "ahmed_nigar_wishes_pins";
   const DB_PATH_PAGES = "ahmed_nigar_wishes_pages";
   const DB_PATH_ATTEMPTS = "ahmed_nigar_wishes_attempts";
@@ -3839,4 +3838,4 @@ function initWishesBooksModule() {
   } else {
     initWishes();
   }
-}
+})();
